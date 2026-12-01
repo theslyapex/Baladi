@@ -32,7 +32,9 @@ class BaladiBazaarBilling(godot: Godot) : GodotPlugin(godot) {
         SignalInfo("purchase_started", String::class.java),
         SignalInfo("purchase_succeeded", String::class.java, String::class.java, String::class.java, String::class.java),
         SignalInfo("purchase_cancelled", String::class.java),
-        SignalInfo("purchase_failed", String::class.java, String::class.java)
+        SignalInfo("purchase_failed", String::class.java, String::class.java),
+        SignalInfo("consume_succeeded", String::class.java),
+        SignalInfo("consume_failed", String::class.java, String::class.java)
     )
 
     @UsedByGodot
@@ -210,6 +212,35 @@ class BaladiBazaarBilling(godot: Godot) : GodotPlugin(godot) {
                 }
             } catch (error: Throwable) {
                 emitSignal("purchase_failed", id, error.message ?: "شروع خرید از بازار ناموفق بود.")
+            }
+        }
+    }
+
+    @UsedByGodot
+    fun consumeProduct(purchaseToken: String) {
+        runOnHostThread {
+            val token = purchaseToken.trim()
+            val currentPayment = payment
+            if (token.isEmpty()) {
+                emitSignal("consume_failed", token, "توکن مصرف خرید خالی است.")
+                return@runOnHostThread
+            }
+            if (!connected || currentPayment == null) {
+                emitSignal("consume_failed", token, "اتصال به بازار برقرار نیست.")
+                return@runOnHostThread
+            }
+
+            try {
+                currentPayment.consumeProduct(token) {
+                    consumeSucceed {
+                        emitSignal("consume_succeeded", token)
+                    }
+                    consumeFailed { error ->
+                        emitSignal("consume_failed", token, error.message ?: "تکمیل خرید در بازار ناموفق بود.")
+                    }
+                }
+            } catch (error: Throwable) {
+                emitSignal("consume_failed", token, error.message ?: "تکمیل خرید در بازار ناموفق بود.")
             }
         }
     }
