@@ -1896,7 +1896,7 @@ func _show_profile() -> void:
 		)
 		tag_row.add_child(copy_tag)
 
-	_add_leaderboard_icon_text(content_box, "نام نمایشی", "icons8_profile_display_name", "https://img.icons8.com/3d-fluency/96/edit-user.png", 14, MUTED)
+	_add_leaderboard_icon_text(content_box, "نام نمایشی", "icons8_profile_display_name", "https://img.icons8.com/3d-fluency/96/edit.png", 14, MUTED)
 	profile_name_input = LineEdit.new()
 	profile_name_input.text = display_name
 	profile_name_input.placeholder_text = "نامی که در بازی نمایش داده می‌شود"
@@ -4279,13 +4279,13 @@ func _add_profile_stat(parent: GridContainer, caption: String, value: String, ac
 	caption_row.add_theme_constant_override("separation", 4)
 	stack.add_child(caption_row)
 	var icon_map := {
-		"مرحله فعلی": ["icons8_profile_current_stage", "https://img.icons8.com/3d-fluency/96/treasure-map.png"],
+		"مرحله فعلی": ["icons8_profile_current_stage", "https://img.icons8.com/3d-fluency/96/map.png"],
 		"مراحل کامل‌شده": ["icons8_profile_completed_stages", "https://img.icons8.com/3d-fluency/96/checked-checkbox.png"],
 		"واژه‌های پیدا‌شده": ["icons8_profile_words_found", "https://img.icons8.com/3d-fluency/96/book.png"],
 		"موجودی سکه": ["icons8_profile_coins", "https://img.icons8.com/3d-fluency/96/coins.png"],
 		"موجودی الماس": ["icons8_profile_diamonds", "https://img.icons8.com/3d-fluency/96/diamond.png"],
 		"برد دونفره": ["icons8_profile_duel_wins", "https://img.icons8.com/3d-fluency/96/trophy.png"],
-		"باخت دونفره": ["icons8_profile_duel_losses", "https://img.icons8.com/3d-fluency/96/broken-trophy.png"]
+		"باخت دونفره": ["icons8_profile_duel_losses", "https://img.icons8.com/3d-fluency/96/cancel.png"]
 	}
 	var icon_data: Array = icon_map.get(caption, ["icons8_profile_stat", "https://img.icons8.com/3d-fluency/96/statistics.png"])
 	var icon := TextureRect.new()
