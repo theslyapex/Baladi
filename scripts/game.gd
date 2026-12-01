@@ -1797,6 +1797,12 @@ func _show_profile() -> void:
 	var xp_header := HBoxContainer.new()
 	xp_header.add_theme_constant_override("separation", 8)
 	xp_box.add_child(xp_header)
+	var xp_level_icon := TextureRect.new()
+	xp_level_icon.custom_minimum_size = Vector2(30, 30)
+	xp_level_icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	xp_level_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	xp_header.add_child(xp_level_icon)
+	_set_icons8_texture_rect_icon(xp_level_icon, "icons8_profile_experience", "https://img.icons8.com/3d-fluency/96/level-up.png")
 	var xp_level_label := Label.new()
 	xp_level_label.text = "سطح تجربه  %d / ۵۰۰" % experience_level
 	xp_level_label.add_theme_font_size_override("font_size", 18)
@@ -1869,6 +1875,12 @@ func _show_profile() -> void:
 	var tag_row := HBoxContainer.new()
 	tag_row.add_theme_constant_override("separation", 8)
 	identity_info.add_child(tag_row)
+	var tag_icon := TextureRect.new()
+	tag_icon.custom_minimum_size = Vector2(23, 23)
+	tag_icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	tag_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tag_row.add_child(tag_icon)
+	_set_icons8_texture_rect_icon(tag_icon, "icons8_profile_player_tag", "https://img.icons8.com/3d-fluency/96/price-tag.png")
 	var tag_value := Label.new()
 	tag_value.text = "تگ بازیکن: " + (account_player_tag if not account_player_tag.is_empty() else "در حال دریافت")
 	tag_value.add_theme_font_size_override("font_size", 14)
@@ -1877,16 +1889,14 @@ func _show_profile() -> void:
 	if not account_player_tag.is_empty():
 		var copy_tag := _make_button("کپی", Color("#287c68"), CREAM)
 		copy_tag.custom_minimum_size = Vector2(68, 34)
+		_set_icons8_home_button_icon(copy_tag, "icons8_profile_copy_tag", "https://img.icons8.com/3d-fluency/96/copy.png")
 		copy_tag.pressed.connect(func():
 			DisplayServer.clipboard_set(account_player_tag)
 			_set_status("تگ بازیکن کپی شد.", GREEN)
 		)
 		tag_row.add_child(copy_tag)
 
-	var name_title := Label.new()
-	name_title.text = "نام نمایشی"
-	name_title.add_theme_color_override("font_color", MUTED)
-	content_box.add_child(name_title)
+	_add_leaderboard_icon_text(content_box, "نام نمایشی", "icons8_profile_display_name", "https://img.icons8.com/3d-fluency/96/edit-user.png", 14, MUTED)
 	profile_name_input = LineEdit.new()
 	profile_name_input.text = display_name
 	profile_name_input.placeholder_text = "نامی که در بازی نمایش داده می‌شود"
@@ -1895,6 +1905,7 @@ func _show_profile() -> void:
 	content_box.add_child(profile_name_input)
 	var rename_label := "ذخیره نام پروفایل · رایگان" if name_change_count == 0 else "تغییر نام · ۱ الماس"
 	profile_rename_button = _make_button(rename_label, Color("#287c68"), CREAM)
+	_set_icons8_home_button_icon(profile_rename_button, "icons8_profile_save_name", "https://img.icons8.com/3d-fluency/96/save.png")
 	profile_rename_button.pressed.connect(_save_profile_name)
 	content_box.add_child(profile_rename_button)
 
@@ -1928,6 +1939,12 @@ func _show_profile() -> void:
 	streak_title.add_theme_font_size_override("font_size", 17)
 	streak_title.add_theme_color_override("font_color", GOLD)
 	streak_box.add_child(streak_title)
+	var streak_icon := TextureRect.new()
+	streak_icon.custom_minimum_size = Vector2(34, 34)
+	streak_icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	streak_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	streak_box.add_child(streak_icon)
+	_set_icons8_texture_rect_icon(streak_icon, "icons8_profile_daily_streak", "https://img.icons8.com/3d-fluency/96/fire-element.png")
 	var cycle_day := ((daily_streak - 1) % 20) + 1 if daily_streak > 0 else 0
 	var streak_value := Label.new()
 	streak_value.text = "%d / 20 روز متوالی" % cycle_day
@@ -1945,20 +1962,25 @@ func _show_profile() -> void:
 
 	if avatar_unlocked:
 		var change_avatar := _make_button("انتخاب یا تغییر عکس پروفایل", Color("#765a31"), CREAM)
+		_set_icons8_home_button_icon(change_avatar, "icons8_profile_change_avatar", "https://img.icons8.com/3d-fluency/96/camera.png")
 		change_avatar.pressed.connect(_pick_avatar_from_gallery)
 		content_box.add_child(change_avatar)
 	var settings_button := _make_button("تنظیمات بازی", Color("#294c43"), GOLD)
+	_set_icons8_home_button_icon(settings_button, "icons8_profile_settings", "https://img.icons8.com/3d-fluency/96/settings.png")
 	settings_button.pressed.connect(_show_settings)
 	content_box.add_child(settings_button)
 	var shop_button := _make_button("فروشگاه قاب‌ها و تصویر پروفایل", Color("#765a31"), CREAM)
+	_set_icons8_home_button_icon(shop_button, "icons8_profile_cosmetic_shop", "https://img.icons8.com/3d-fluency/96/shop.png")
 	shop_button.pressed.connect(_show_cosmetic_shop)
 	content_box.add_child(shop_button)
 	var leaderboard_button := _make_button("جدول رتبه‌بندی بازیکنان", Color("#245448"), GOLD)
+	_set_icons8_home_button_icon(leaderboard_button, "icons8_profile_leaderboard", "https://img.icons8.com/3d-fluency/96/statistics-report.png")
 	leaderboard_button.pressed.connect(_show_leaderboard)
 	content_box.add_child(leaderboard_button)
 	var duel_hub_button := _make_button("ورود به میدان رقابت آنلاین", Color("#765a31"), CREAM)
 	duel_hub_button.custom_minimum_size.y = 60
 	duel_hub_button.add_theme_font_size_override("font_size", 17)
+	_set_icons8_home_button_icon(duel_hub_button, "icons8_profile_duel_hub", "https://img.icons8.com/3d-fluency/96/battle.png")
 	duel_hub_button.pressed.connect(_show_duel_hub)
 	content_box.add_child(duel_hub_button)
 
@@ -1968,6 +1990,7 @@ func _show_profile() -> void:
 	profile_status_label.add_theme_color_override("font_color", MUTED)
 	content_box.add_child(profile_status_label)
 	var back := _make_button("بازگشت به نقشه مراحل", Color("#294c43"), CREAM)
+	_set_icons8_home_button_icon(back, "icons8_profile_back_map", "https://img.icons8.com/3d-fluency/96/home.png")
 	back.pressed.connect(_show_map)
 	content_box.add_child(back)
 
@@ -4247,16 +4270,37 @@ func _add_profile_stat(parent: GridContainer, caption: String, value: String, ac
 	tile.add_child(stack)
 	var number := Label.new()
 	number.text = value
-	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	number.add_theme_font_size_override("font_size", 21)
 	number.add_theme_color_override("font_color", accent)
 	stack.add_child(number)
+	var caption_row := HBoxContainer.new()
+	caption_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	caption_row.add_theme_constant_override("separation", 4)
+	stack.add_child(caption_row)
+	var icon_map := {
+		"مرحله فعلی": ["icons8_profile_current_stage", "https://img.icons8.com/3d-fluency/96/treasure-map.png"],
+		"مراحل کامل‌شده": ["icons8_profile_completed_stages", "https://img.icons8.com/3d-fluency/96/checked-checkbox.png"],
+		"واژه‌های پیدا‌شده": ["icons8_profile_words_found", "https://img.icons8.com/3d-fluency/96/book.png"],
+		"موجودی سکه": ["icons8_profile_coins", "https://img.icons8.com/3d-fluency/96/coins.png"],
+		"موجودی الماس": ["icons8_profile_diamonds", "https://img.icons8.com/3d-fluency/96/diamond.png"],
+		"برد دونفره": ["icons8_profile_duel_wins", "https://img.icons8.com/3d-fluency/96/trophy.png"],
+		"باخت دونفره": ["icons8_profile_duel_losses", "https://img.icons8.com/3d-fluency/96/broken-trophy.png"]
+	}
+	var icon_data: Array = icon_map.get(caption, ["icons8_profile_stat", "https://img.icons8.com/3d-fluency/96/statistics.png"])
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(20, 20)
+	icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caption_row.add_child(icon)
+	_set_icons8_texture_rect_icon(icon, str(icon_data[0]), str(icon_data[1]))
 	var label := Label.new()
 	label.text = caption
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label.add_theme_font_size_override("font_size", 12)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 11)
 	label.add_theme_color_override("font_color", MUTED)
-	stack.add_child(label)
+	caption_row.add_child(label)
 
 func _save_profile_name() -> void:
 	var new_name := profile_name_input.text.strip_edges()
