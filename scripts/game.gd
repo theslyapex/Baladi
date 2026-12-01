@@ -1401,6 +1401,12 @@ func _show_map() -> void:
 	diamond_row.add_child(diamond_label)
 	content_box.add_child(diamond_row)
 
+	var coin_shop_home := _make_button("🪙  فروشگاه سکه  ·  خرید بسته‌های سکه", Color("#765a31"), CREAM)
+	coin_shop_home.custom_minimum_size = Vector2(0, 50)
+	coin_shop_home.add_theme_font_size_override("font_size", 15)
+	coin_shop_home.pressed.connect(func(): _show_coin_shop("map"))
+	content_box.add_child(coin_shop_home)
+
 	var guide_panel := _panel(Color("#927a48"))
 	guide_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content_box.add_child(guide_panel)
