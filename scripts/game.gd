@@ -127,6 +127,9 @@ var auth_signup_mode := false
 var auth_login_button: Button
 var auth_mode_toggle_button: Button
 var stage_scroll: ScrollContainer
+var current_stage_button: Button
+var stage_jump_button: Button
+var stage_jump_tween: Tween
 var stage_touch_active := false
 var stage_touch_start_y := 0.0
 var stage_touch_scroll_start := 0
@@ -1091,6 +1094,11 @@ func _play_page_entry() -> void:
 	tween.tween_property(content_box, "modulate:a", 1.0, 0.22)
 
 func _clear_content() -> void:
+	current_stage_button = null
+	if stage_jump_tween != null and stage_jump_tween.is_valid():
+		stage_jump_tween.kill()
+	if stage_jump_button != null and is_instance_valid(stage_jump_button):
+		stage_jump_button.visible = false
 	if bottom_nav_panel != null and is_instance_valid(bottom_nav_panel):
 		bottom_nav_panel.visible = current_page != "auth"
 		_refresh_bottom_nav()
@@ -1657,6 +1665,79 @@ func _show_map() -> void:
 			stage_button.add_theme_stylebox_override("disabled", node_style)
 			stage_button.pressed.connect(_open_level.bind(stage_index))
 			stage_grid.add_child(stage_button)
+			if is_current:
+				current_stage_button = stage_button
+
+	_add_stage_jump_button()
+
+func _add_stage_jump_button() -> void:
+	if current_stage_button == null or not is_instance_valid(current_stage_button):
+		return
+	if stage_jump_button != null and is_instance_valid(stage_jump_button):
+		stage_jump_button.queue_free()
+	stage_jump_button = Button.new()
+	stage_jump_button.name = "FloatingCurrentStageButton"
+	stage_jump_button.text = "ادامه از مرحله %d" % cloud_current_level
+	stage_jump_button.custom_minimum_size = Vector2(194, 56)
+	stage_jump_button.size = Vector2(194, 56)
+	stage_jump_button.anchor_left = 1.0
+	stage_jump_button.anchor_right = 1.0
+	stage_jump_button.anchor_top = 1.0
+	stage_jump_button.anchor_bottom = 1.0
+	stage_jump_button.offset_left = -210
+	stage_jump_button.offset_right = -16
+	stage_jump_button.offset_top = -140
+	stage_jump_button.offset_bottom = -84
+	stage_jump_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	stage_jump_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	stage_jump_button.z_index = 90
+	stage_jump_button.focus_mode = Control.FOCUS_NONE
+	stage_jump_button.add_theme_font_size_override("font_size", 14)
+	stage_jump_button.add_theme_color_override("font_color", Color("#fff4df"))
+	stage_jump_button.add_theme_color_override("font_hover_color", Color("#ffffff"))
+	stage_jump_button.add_theme_constant_override("icon_max_width", 30)
+	stage_jump_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	stage_jump_button.expand_icon = true
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("#236b58")
+	normal.border_color = Color("#e8c879")
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(22)
+	normal.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	normal.shadow_size = 12
+	normal.shadow_offset = Vector2(0, 4)
+	normal.content_margin_left = 12
+	normal.content_margin_right = 12
+	stage_jump_button.add_theme_stylebox_override("normal", normal)
+	var hover := normal.duplicate()
+	hover.bg_color = Color("#2d8068")
+	hover.shadow_size = 16
+	stage_jump_button.add_theme_stylebox_override("hover", hover)
+	var pressed := normal.duplicate()
+	pressed.bg_color = Color("#174f43")
+	pressed.shadow_size = 4
+	stage_jump_button.add_theme_stylebox_override("pressed", pressed)
+	stage_jump_button.pressed.connect(_jump_to_current_stage)
+	add_child(stage_jump_button)
+	_set_icons8_home_button_icon(stage_jump_button, "icons8_jump_to_current_stage", "https://img.icons8.com/fluency/96/center-direction.png")
+	stage_jump_tween = create_tween()
+	stage_jump_tween.set_loops()
+	stage_jump_tween.tween_property(stage_jump_button, "scale", Vector2(1.035, 1.035), 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	stage_jump_tween.tween_property(stage_jump_button, "scale", Vector2.ONE, 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _jump_to_current_stage() -> void:
+	if current_page != "map" or stage_scroll == null or not is_instance_valid(stage_scroll):
+		return
+	if current_stage_button == null or not is_instance_valid(current_stage_button):
+		return
+	await get_tree().process_frame
+	if not is_instance_valid(current_stage_button) or not is_instance_valid(stage_scroll):
+		return
+	var target_y := current_stage_button.get_global_rect().position.y - stage_scroll.get_global_rect().position.y + stage_scroll.scroll_vertical
+	var destination := maxi(0, int(target_y - stage_scroll.size.y * 0.34))
+	var scroll_tween := create_tween()
+	scroll_tween.tween_property(stage_scroll, "scroll_vertical", destination, 0.65).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_play_sfx("select")
 
 func _show_settings() -> void:
 	current_page = "settings"
