@@ -2708,10 +2708,12 @@ func _show_global_chat() -> void:
 	game_actions.add_theme_constant_override("separation", 8)
 	content_box.add_child(game_actions)
 	var invites := _make_button("دعوت‌های بازی", Color("#294c43"), GOLD)
+	_set_icons8_home_button_icon(invites, "icons8_global_chat_game_invites", "https://img.icons8.com/3d-fluency/96/mail.png")
 	invites.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	invites.pressed.connect(_show_duel_invites)
 	game_actions.add_child(invites)
 	var back := _make_button("بازگشت به نقشه مراحل", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(back, "icons8_global_chat_back_to_map", "https://img.icons8.com/3d-fluency/96/home.png")
 	back.pressed.connect(_show_map)
 	content_box.add_child(back)
 
