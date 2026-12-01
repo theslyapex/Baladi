@@ -1505,6 +1505,7 @@ func _show_map() -> void:
 	special_offer_price_note.add_theme_font_size_override("font_size", 11)
 	special_offer_price_note.add_theme_color_override("font_color", Color("#f8e6bf"))
 	special_offer_panel.add_child(special_offer_price_note)
+	_refresh_coin_shop_buttons()
 
 	var free_coins_home := _make_button("🎁  سکه رایگان  ·  دعوت دوستان و مأموریت‌ها", Color("#28664e"), CREAM)
 	free_coins_home.custom_minimum_size = Vector2(0, 50)
