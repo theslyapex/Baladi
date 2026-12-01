@@ -2521,10 +2521,6 @@ func _show_global_chat() -> void:
 	invites.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	invites.pressed.connect(_show_duel_invites)
 	game_actions.add_child(invites)
-	var stickers := _make_button("استیکرهای بلدی؟", Color("#765a31"), CREAM)
-	stickers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stickers.pressed.connect(_show_sticker_picker)
-	game_actions.add_child(stickers)
 	var back := _make_button("بازگشت به نقشه مراحل", PANEL_ALT, CREAM)
 	back.pressed.connect(_show_map)
 	content_box.add_child(back)
