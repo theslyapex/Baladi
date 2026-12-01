@@ -466,7 +466,7 @@ Deno.serve(async (req: Request) => {
       if (!membership || membership.role !== "leader")
         return out({ error: "فقط رهبر گروه می‌تواند توضیحات باشگاه را ویرایش کند." }, 403, origin);
       const { error: updateError } = await db.from("baladi_groups")
-        .update({ description, updated_at: new Date().toISOString() }).eq("id", groupId);
+        .update({ description }).eq("id", groupId);
       if (updateError) throw updateError;
       return out({ ok: true, description }, 200, origin);
     }
