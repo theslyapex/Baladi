@@ -23,10 +23,13 @@ class AndroidExportPlugin extends EditorExportPlugin:
         return PackedStringArray(["res://addons/baladi_media_picker/bin/release/BaladiMediaPicker-release.aar"])
 
     func _get_android_dependencies(platform, debug):
-        return PackedStringArray(["com.google.firebase:firebase-messaging:24.1.2"])
+        return PackedStringArray([
+            "com.google.firebase:firebase-messaging:24.1.2",
+            "com.github.cafebazaar.Poolakey:poolakey:2.3.0"
+        ])
 
     func _get_android_dependencies_maven_repos(platform, debug):
-        return PackedStringArray(["https://maven.google.com"])
+        return PackedStringArray(["https://maven.google.com", "https://jitpack.io"])
 
     func _get_name():
         return PLUGIN_NAME
