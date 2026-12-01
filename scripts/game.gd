@@ -3493,9 +3493,13 @@ func _load_group_directory(search_text: String, results_box: VBoxContainer, is_m
 		title.add_theme_font_size_override("font_size", 17)
 		title.add_theme_color_override("font_color", CREAM)
 		body.add_child(title)
-		var tag := Label.new()
-		tag.text = "کد اختصاصی: " + str(group.get("tag", "#--------"))
-		tag.add_theme_color_override("font_color", GOLD)
+		var group_tag := str(group.get("tag", "#--------"))
+		var tag := _make_button("کد اختصاصی: " + group_tag, Color("#385b75"), GOLD)
+		_set_icons8_home_button_icon(tag, "icons8_group_directory_copy_tag", "https://img.icons8.com/3d-fluency/96/copy.png")
+		tag.pressed.connect(func():
+			DisplayServer.clipboard_set(group_tag)
+			_set_status("کد گروه کپی شد: " + group_tag, GOLD)
+		)
 		body.add_child(tag)
 		var info := Label.new()
 		info.text = "رهبر: %s%s  ·  اعضا: %d / %d  ·  سطح %d" % [_safe_player_name(group.get("leader_name", null)), ("  ✓" if bool(group.get("leader_is_verified", false)) else ""), int(group.get("member_count", 0)), int(group.get("capacity", 20)), int(group.get("group_level", 1))]
