@@ -378,6 +378,35 @@ func get_cosmetics_catalog() -> Dictionary:
 func purchase_cosmetic(cosmetic_id: String) -> Dictionary:
 	return await api("purchase_cosmetic", {"cosmetic_id": cosmetic_id})
 
+func submit_bazaar_purchase(product_id: String, purchase_token: String, order_id: String, developer_payload: String) -> Dictionary:
+	if not is_authenticated():
+		return {"ok": false, "error": "برای ثبت خرید بازار باید وارد حساب بازی شوی."}
+	if product_id.is_empty() or purchase_token.strip_edges().is_empty():
+		return {"ok": false, "error": "اطلاعات تراکنش بازار کامل نیست."}
+	if developer_payload != "baladi:" + user_id:
+		return {"ok": false, "error": "این خرید به حساب فعلی تعلق ندارد."}
+	var session_valid: bool = await _refresh_if_needed()
+	if not session_valid:
+		return {"ok": false, "error": "نشست حساب کاربری منقضی شده است. دوباره وارد شو."}
+	var result: Dictionary = await _request_json(
+		SUPABASE_URL + "/functions/v1/baladi-bazaar-purchase",
+		HTTPClient.METHOD_POST,
+		_headers(true),
+		{
+			"product_id": product_id,
+			"purchase_token": purchase_token,
+			"order_id": order_id,
+			"developer_payload": developer_payload
+		}
+	)
+	if not result.get("ok", false):
+		return result
+	var data: Dictionary = result.get("data", {})
+	if not data.get("ok", false):
+		return {"ok": false, "error": str(data.get("error", "اعتبارسنجی خرید بازار ناموفق بود."))}
+	return data
+
+
 func equip_frame(frame_id: String) -> Dictionary:
 	return await api("equip_frame", {"frame_id": frame_id})
 func equip_avatar(avatar_id: String) -> Dictionary:
