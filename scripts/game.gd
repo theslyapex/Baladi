@@ -117,6 +117,7 @@ var duel_round_number := 1
 var duel_answer_count := 0
 var duel_current_letters: Array = []
 var duel_found_words: Array = []
+var duel_submission_pending := false
 var duel_poll_timer: Timer
 var duel_poll_busy := false
 var crop_source_image: Image
@@ -2515,6 +2516,7 @@ func _show_duel_game(match_id: String) -> void:
 	current_page = "duel_game"
 	duel_mode = true
 	duel_match_id = match_id
+	duel_submission_pending = false
 	await _refresh_duel_round()
 	if duel_mode:
 		_show_game()
@@ -6108,12 +6110,19 @@ func _submit_word() -> void:
 		return
 	var candidate := _normalize_word(selected_word)
 	if duel_mode:
-		# Release the selected letters immediately. Server validation continues asynchronously.
+		# Clear the highlighted letters immediately while the server validates the word.
+		if duel_submission_pending:
+			_clear_selection()
+			_set_status("واژه قبلی هنوز در حال بررسی است؛ لحظه‌ای صبر کن.", GOLD)
+			return
 		var submitted_match_id := duel_match_id
 		var submitted_round := duel_round_number
+		duel_submission_pending = true
 		_clear_selection()
 		_set_status("در حال بررسی واژه...", GOLD)
 		var duel_result: Dictionary = await CloudAccount.submit_duel_word(submitted_match_id, candidate)
+		if duel_match_id == submitted_match_id and duel_round_number == submitted_round:
+			duel_submission_pending = false
 		if not duel_mode or duel_match_id != submitted_match_id or duel_round_number != submitted_round:
 			return
 		if not duel_result.get("ok", false):
