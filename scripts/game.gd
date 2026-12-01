@@ -2817,6 +2817,7 @@ func _refresh_global_chat() -> void:
 			card.add_theme_stylebox_override("panel", bubble_style)
 			chat_messages_box.add_child(card)
 			var body := VBoxContainer.new()
+			body.mouse_filter = Control.MOUSE_FILTER_PASS
 			body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			body.add_theme_constant_override("separation", 9)
 			card.add_child(body)
@@ -2828,6 +2829,7 @@ func _refresh_global_chat() -> void:
 				card.gui_input.connect(_on_chat_message_gui_input.bind(long_press_message_id, player_id, long_press_is_own, long_press_text))
 
 			var sender_row := HBoxContainer.new()
+			sender_row.mouse_filter = Control.MOUSE_FILTER_PASS
 			sender_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			sender_row.add_theme_constant_override("separation", 8)
 			body.add_child(sender_row)
@@ -2845,6 +2847,7 @@ func _refresh_global_chat() -> void:
 			avatar_button.pressed.connect(_open_chat_public_profile.bind(player_id))
 			sender_row.add_child(avatar_button)
 			var sender_info := VBoxContainer.new()
+			sender_info.mouse_filter = Control.MOUSE_FILTER_PASS
 			sender_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			sender_row.add_child(sender_info)
 			var name_label := _make_button(_safe_player_name(player.get("display_name", null)) + ("  ✓" if bool(player.get("is_verified", false)) else ""), Color("#294c43"), GOLD)
@@ -2858,6 +2861,7 @@ func _refresh_global_chat() -> void:
 			var created_at := str(message.get("created_at", ""))
 			var time_label := Label.new()
 			time_label.text = created_at.substr(11, 5) if created_at.length() >= 16 else ""
+			time_label.mouse_filter = Control.MOUSE_FILTER_PASS
 			time_label.add_theme_font_size_override("font_size", 10)
 			time_label.add_theme_color_override("font_color", MUTED)
 			sender_info.add_child(time_label)
@@ -2866,6 +2870,7 @@ func _refresh_global_chat() -> void:
 			var sticker_id := "" if sticker_value == null else str(sticker_value).strip_edges()
 			if not sticker_id.is_empty():
 				var sticker_panel := PanelContainer.new()
+				sticker_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 				sticker_panel.custom_minimum_size = Vector2(0, 166)
 				sticker_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 				var sticker_style := StyleBoxFlat.new()
@@ -2897,6 +2902,7 @@ func _refresh_global_chat() -> void:
 						message_text = str(message_value).strip_edges()
 						break
 				var message_label := RichTextLabel.new()
+				message_label.mouse_filter = Control.MOUSE_FILTER_PASS
 				message_label.bbcode_enabled = false
 				message_label.fit_content = true
 				message_label.scroll_active = false
@@ -2915,6 +2921,7 @@ func _refresh_global_chat() -> void:
 
 			if not requested_group_id.is_empty():
 				var actions := HBoxContainer.new()
+				actions.mouse_filter = Control.MOUSE_FILTER_PASS
 				actions.add_theme_constant_override("separation", 6)
 				body.add_child(actions)
 				if not is_own_message:
