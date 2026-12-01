@@ -376,7 +376,7 @@ Deno.serve(async (req: Request) => {
       const ids = (groups || []).map((group: any) => group.id);
       const { data: activeAds, error: adsError } = ids.length
         ? await db.from("baladi_group_ads")
-          .select("id,group_id,starts_at,ends_at,duration_hours")
+          .select("id,group_id,starts_at,ends_at,duration_hours,ad_title,ad_description,ad_color")
           .in("group_id", ids).lte("starts_at", new Date().toISOString()).gt("ends_at", new Date().toISOString())
           .order("ends_at", { ascending: false })
         : { data: [], error: null };
@@ -407,7 +407,10 @@ Deno.serve(async (req: Request) => {
           leader_is_verified: Boolean(leaderMap.get(group.leader_id)?.is_verified),
           is_promoted: Boolean(ad),
           promotion_ends_at: ad?.ends_at || null,
-          promotion_starts_at: ad?.starts_at || null
+          promotion_starts_at: ad?.starts_at || null,
+          promotion_title: ad?.ad_title || group.name,
+          promotion_description: ad?.ad_description || "",
+          promotion_color: ad?.ad_color || "#1F8A70"
         };
       }).sort((a: any, b: any) => {
         if (a.is_promoted !== b.is_promoted) return a.is_promoted ? -1 : 1;
@@ -421,10 +424,21 @@ Deno.serve(async (req: Request) => {
     if (action === "purchase_group_ad") {
       const groupId = String(body?.group_id || "");
       const durationHours = Number(body?.duration_hours || 0);
+      const adTitle = String(body?.ad_title || "").trim();
+      const adDescription = String(body?.ad_description || "").trim();
+      const adColor = String(body?.ad_color || "");
+      const allowedAdColors = new Set(["#1F8A70", "#2673C9", "#7956B8", "#B83D52", "#B7791F", "#455A64", "#C04E78"]);
       if (!uuid(groupId) || !Number.isInteger(durationHours))
         return out({ error: "شناسه گروه یا مدت تبلیغ معتبر نیست." }, 400, origin);
+      if (Array.from(adTitle).length < 1 || Array.from(adTitle).length > 32)
+        return out({ error: "نام نمایشی تبلیغ باید بین ۱ تا ۳۲ نویسه باشد." }, 400, origin);
+      if (Array.from(adDescription).length > 220)
+        return out({ error: "توضیحات تبلیغ نباید بیشتر از ۲۲۰ نویسه باشد." }, 400, origin);
+      if (!allowedAdColors.has(adColor))
+        return out({ error: "رنگ انتخاب‌شده برای تبلیغ معتبر نیست." }, 400, origin);
       const { data, error } = await db.rpc("baladi_purchase_group_ad", {
-        p_user_id: user.id, p_group_id: groupId, p_duration_hours: durationHours
+        p_user_id: user.id, p_group_id: groupId, p_duration_hours: durationHours,
+        p_ad_title: adTitle, p_ad_description: adDescription, p_ad_color: adColor
       });
       if (error) return out({ error: error.message || "خرید تبلیغ گروه انجام نشد." }, 409, origin);
       return out({ ok: true, ...data }, 200, origin);
