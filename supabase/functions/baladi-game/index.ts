@@ -357,9 +357,21 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "groups_list") {
-      const { data: groups, error } = await db.from("baladi_groups")
-        .select("id,name,description,leader_id,capacity,group_level,upgrade_progress,created_at")
-        .order("created_at", { ascending: false }).limit(100);
+      const rawSearch = String(body?.search || "").trim();
+      const isTagSearch = rawSearch.startsWith("#") || /^[A-Fa-f0-9]{1,8}$/.test(rawSearch);
+      const cleanSearch = rawSearch.replace(/^#/, "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 8);
+      let groupsQuery = db.from("baladi_groups")
+        .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,created_at")
+        .order("created_at", { ascending: false });
+      if (rawSearch.length > 0) {
+        if (isTagSearch && cleanSearch.length > 0) {
+          groupsQuery = groupsQuery.ilike("tag", "#" + cleanSearch + "%");
+        } else {
+          const safeName = rawSearch.replace(/[%_]/g, " ").slice(0, 50);
+          groupsQuery = groupsQuery.ilike("name", "%" + safeName + "%");
+        }
+      }
+      const { data: groups, error } = await groupsQuery.limit(100);
       if (error) throw error;
       const ids = (groups || []).map((group: any) => group.id);
       const { data: members, error: memberError } = ids.length
@@ -387,7 +399,7 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       if (!membership) return out({ ok: true, group: null, members: [] }, 200, origin);
       const { data: group, error: groupError } = await db.from("baladi_groups")
-        .select("id,name,description,leader_id,capacity,group_level,upgrade_progress,created_at").eq("id", membership.group_id).single();
+        .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,created_at").eq("id", membership.group_id).single();
       if (groupError) throw groupError;
       const todayTehran = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
       const { data: dailyClaim, error: dailyClaimError } = await db.from("baladi_group_daily_claims")
