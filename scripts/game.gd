@@ -105,6 +105,8 @@ var active_group_chat_id := ""
 var active_group_chat_name := ""
 var active_group_role := ""
 var group_ad_purchase_busy := false
+var group_duel_accepting := false
+var group_chat_interaction_active := false
 var public_profile_return_page := "leaderboard"
 var leaderboard_render_id := 0
 var premium_sticker_bundle: Dictionary = {}
@@ -2872,7 +2874,22 @@ func _refresh_global_chat() -> void:
 		result = await CloudAccount.get_group_chat_messages(requested_group_id)
 	else:
 		result = await CloudAccount.get_global_chat_messages()
+	# Never rebuild chat controls while the player is pressing the accept button.
+	if group_duel_accepting or group_chat_interaction_active:
+		chat_poll_busy = false
+		return
 	var still_same_chat := current_page == requested_page and active_group_chat_id == requested_group_id
+	if result.get("ok", false) and still_same_chat and requested_page == "group_chat":
+		# Both participants enter the same match automatically once the server confirms acceptance.
+		for chat_message in result.get("messages", []):
+			var accepted_request: Variant = chat_message.get("group_duel_request", null)
+			if accepted_request is Dictionary and str(accepted_request.get("status", "")) == "accepted":
+				var accepted_participants := [str(accepted_request.get("requester_id", "")), str(accepted_request.get("accepted_by", ""))]
+				var accepted_match_id := str(accepted_request.get("match_id", ""))
+				if CloudAccount.user_id in accepted_participants and not accepted_match_id.is_empty():
+					chat_poll_busy = false
+					_show_duel_game(accepted_match_id)
+					return
 	if result.get("ok", false) and still_same_chat and chat_messages_box != null and is_instance_valid(chat_messages_box):
 		if requested_page == "group_chat":
 			active_group_role = str(result.get("role", "")).strip_edges().to_lower()
@@ -3047,6 +3064,16 @@ func _refresh_global_chat() -> void:
 						request_box.add_child(pending_label)
 						if str(group_request.get("requester_id", "")) != CloudAccount.user_id:
 							var accept_button := _make_button("پذیرش و شروع مسابقه", Color("#287c68"), CREAM)
+							accept_button.button_down.connect(func():
+								group_chat_interaction_active = true
+								if chat_poll_timer != null and is_instance_valid(chat_poll_timer):
+									chat_poll_timer.stop()
+							)
+							accept_button.button_up.connect(func():
+								group_chat_interaction_active = false
+								if not group_duel_accepting and chat_poll_timer != null and is_instance_valid(chat_poll_timer) and current_page == "group_chat":
+									chat_poll_timer.start()
+							)
 							accept_button.pressed.connect(_accept_group_duel_request.bind(request_id))
 							request_box.add_child(accept_button)
 					elif request_status == "accepted":
@@ -4430,16 +4457,27 @@ func _send_group_duel_request(group_id: String) -> void:
 	await _refresh_global_chat()
 
 func _accept_group_duel_request(request_id: String) -> void:
-	if guest_mode or request_id.is_empty():
+	if guest_mode or request_id.is_empty() or group_duel_accepting:
 		return
+	group_duel_accepting = true
+	group_chat_interaction_active = false
+	if chat_poll_timer != null and is_instance_valid(chat_poll_timer):
+		chat_poll_timer.stop()
+	_set_status("در حال ثبت پذیرش و آماده‌سازی مسابقه…", TEAL)
 	var result: Dictionary = await CloudAccount.accept_group_duel_request(request_id)
+	group_duel_accepting = false
 	if not result.get("ok", false):
 		_set_status(str(result.get("error", "پذیرش درخواست بازی ناموفق بود.")), RED)
 		await _refresh_global_chat()
+		if current_page == "group_chat" and chat_poll_timer != null and is_instance_valid(chat_poll_timer):
+			chat_poll_timer.start()
 		return
 	var match_id := str(result.get("match_id", ""))
 	if match_id.is_empty():
-		_set_status("مسابقه ساخته شد اما شناسه آن دریافت نشد.", RED)
+		_set_status("پذیرش ثبت شد، اما شناسه مسابقه دریافت نشد. وضعیت درخواست را دوباره بررسی می‌کنیم.", RED)
+		await _refresh_global_chat()
+		if current_page == "group_chat" and chat_poll_timer != null and is_instance_valid(chat_poll_timer):
+			chat_poll_timer.start()
 		return
 	_show_duel_game(match_id)
 
