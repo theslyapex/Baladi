@@ -319,8 +319,14 @@ func get_group_details(group_id: String) -> Dictionary:
 func update_group_description(group_id: String, description: String) -> Dictionary:
 	return await api("update_group_description", {"group_id": group_id, "description": description})
 
-func purchase_group_ad(group_id: String, duration_hours: int) -> Dictionary:
-	return await api("purchase_group_ad", {"group_id": group_id, "duration_hours": duration_hours})
+func purchase_group_ad(group_id: String, duration_hours: int, ad_title: String, ad_description: String, ad_color: String) -> Dictionary:
+	return await api("purchase_group_ad", {
+		"group_id": group_id,
+		"duration_hours": duration_hours,
+		"ad_title": ad_title,
+		"ad_description": ad_description,
+		"ad_color": ad_color
+	})
 
 func create_group(group_name: String, description: String = "") -> Dictionary:
 	return await api("create_group", {"name": group_name, "description": description})
