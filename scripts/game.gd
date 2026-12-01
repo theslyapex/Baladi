@@ -2149,7 +2149,9 @@ func _submit_admin_free_coin_award(tag_input: LineEdit, task_select: OptionButto
 	if not is_instance_valid(tag_input) or not is_instance_valid(task_select) or not is_instance_valid(reason_input) or not is_instance_valid(status) or not is_instance_valid(submit):
 		return
 	var player_tag := tag_input.text.strip_edges().to_upper()
-	if not player_tag.matches("BLD-[0-9]{8}"):
+	var tag_regex := RegEx.new()
+	tag_regex.compile("^BLD-[0-9]{8}$")
+	if tag_regex.search(player_tag) == null:
 		status.text = "کد بازیکن معتبر نیست. قالب صحیح: BLD-12345678"
 		status.add_theme_color_override("font_color", RED)
 		return
