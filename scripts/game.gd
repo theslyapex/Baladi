@@ -6108,12 +6108,21 @@ func _submit_word() -> void:
 		return
 	var candidate := _normalize_word(selected_word)
 	if duel_mode:
-		var duel_result: Dictionary = await CloudAccount.submit_duel_word(duel_match_id, candidate)
+		# Release the selected letters immediately. Server validation continues asynchronously.
+		var submitted_match_id := duel_match_id
+		var submitted_round := duel_round_number
+		_clear_selection()
+		_set_status("در حال بررسی واژه...", GOLD)
+		var duel_result: Dictionary = await CloudAccount.submit_duel_word(submitted_match_id, candidate)
+		if not duel_mode or duel_match_id != submitted_match_id or duel_round_number != submitted_round:
+			return
 		if not duel_result.get("ok", false):
 			_set_status(str(duel_result.get("error", "بررسی واژه در مسابقه انجام نشد.")), RED)
 		else:
 			var duel_data: Dictionary = duel_result.get("result", {})
-			_apply_cloud_profile(duel_result.get("profile", {}))
+			var returned_profile: Dictionary = duel_result.get("profile", {})
+			if not returned_profile.is_empty():
+				_apply_cloud_profile(returned_profile)
 			if not duel_data.get("correct", false):
 				_set_status("این واژه پاسخ این مرحله نیست.", RED)
 			elif duel_data.get("already_found", false):
@@ -6125,12 +6134,15 @@ func _submit_word() -> void:
 				_play_sfx("complete")
 				await _refresh_duel_round()
 			else:
-				duel_found_words = duel_data.get("found_words", duel_found_words)
+				var server_words: Array = duel_data.get("found_words", [])
+				for found_word in server_words:
+					if not duel_found_words.has(found_word):
+						duel_found_words.append(found_word)
+				if not duel_found_words.has(candidate):
+					duel_found_words.append(candidate)
 				_play_sfx("found")
 				_set_status("واژه پیدا شد! ادامه بده.", GREEN)
 				_render_board()
-		_clear_selection()
-		_update_controls()
 		return
 	var stage_id := int(levels[level_index].get("id", level_index + 1))
 	var answers: Array = levels[level_index].get("answers", [])
