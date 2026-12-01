@@ -56,6 +56,7 @@ var trace_line: Line2D
 var auth_email_input: LineEdit
 var auth_password_input: LineEdit
 var auth_name_input: LineEdit
+var auth_referral_input: LineEdit
 var auth_status_label: Label
 var session_timer: Timer
 var notification_poll_timer: Timer
@@ -153,7 +154,7 @@ var back_confirm: ConfirmationDialog
 var back_navigation := {
 	"profile": "map", "global_chat": "map", "groups": "map", "group_info": "group_chat", "settings": "map", "privacy": "settings", "faq": "settings",
 	"group_chat": "groups", "sticker_picker": "global_chat",
-	"cosmetic_shop": "profile", "leaderboard": "map",
+	"cosmetic_shop": "profile", "free_coins": "map", "leaderboard": "map",
 	"duel_invites": "duel_hub", "duel_hub": "profile", "duel_game": "duel_hub",
 	"matchmaking": "map", "matchmaking_tag": "matchmaking", "matchmaking_wait": "matchmaking",
 	"duel_result": "duel_invites", "public_profile": "leaderboard",
@@ -1192,6 +1193,13 @@ func _show_auth(message: String = "") -> void:
 	_style_input(auth_name_input)
 	fields.add_child(auth_name_input)
 
+	auth_referral_input = LineEdit.new()
+	auth_referral_input.placeholder_text = "کد دعوت دوست (اختیاری)"
+	auth_referral_input.custom_minimum_size.y = 48
+	auth_referral_input.visible = false
+	_style_input(auth_referral_input)
+	fields.add_child(auth_referral_input)
+
 	auth_email_input = LineEdit.new()
 	auth_email_input.placeholder_text = "ایمیل حساب کاربری"
 	auth_email_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
@@ -1314,6 +1322,7 @@ func _show_guest_warning() -> void:
 func _toggle_signup_mode() -> void:
 	auth_signup_mode = not auth_signup_mode
 	auth_name_input.visible = auth_signup_mode
+	auth_referral_input.visible = auth_signup_mode
 	auth_login_button.text = "ثبت‌نام و ساخت حساب" if auth_signup_mode else "ورود به حساب"
 	auth_mode_toggle_button.text = "بازگشت به ورود" if auth_signup_mode else "ساخت حساب جدید"
 	auth_status_label.text = "نام نمایشی را هم وارد کن." if auth_signup_mode else "ایمیل و رمز عبور حساب را وارد کن."
@@ -1343,7 +1352,7 @@ func _on_signup_pressed() -> void:
 		auth_status_label.add_theme_color_override("font_color", RED)
 		return
 	auth_status_label.text = "در حال ساخت حساب…"
-	var result: Dictionary = await CloudAccount.sign_up(auth_email_input.text, auth_password_input.text, auth_name_input.text)
+	var result: Dictionary = await CloudAccount.sign_up(auth_email_input.text, auth_password_input.text, auth_name_input.text, auth_referral_input.text.strip_edges())
 	if not result.get("ok", false):
 		auth_status_label.text = str(result.get("error", "ساخت حساب انجام نشد."))
 		auth_status_label.add_theme_color_override("font_color", RED)
@@ -1461,6 +1470,12 @@ func _show_map() -> void:
 	coin_shop_home.add_theme_font_size_override("font_size", 15)
 	coin_shop_home.pressed.connect(func(): _show_coin_shop("map"))
 	content_box.add_child(coin_shop_home)
+
+	var free_coins_home := _make_button("🎁  سکه رایگان  ·  دعوت دوستان و مأموریت‌ها", Color("#28664e"), CREAM)
+	free_coins_home.custom_minimum_size = Vector2(0, 50)
+	free_coins_home.add_theme_font_size_override("font_size", 15)
+	free_coins_home.pressed.connect(_show_free_coins)
+	content_box.add_child(free_coins_home)
 
 	var guide_panel := _panel(Color("#927a48"))
 	guide_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1936,6 +1951,156 @@ func _confirm_delete_game_account() -> void:
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.popup_centered()
+
+
+func _show_free_coins() -> void:
+	if guest_mode or not CloudAccount.is_authenticated():
+		_show_auth("برای دریافت سکه رایگان ابتدا با حساب کاربری وارد شو.")
+		return
+	current_page = "free_coins"
+	_clear_content()
+	_add_page_heading("سکه رایگان", "با دعوت دوستان و انجام مأموریت‌ها سکه بگیر")
+	var loading := Label.new()
+	loading.text = "در حال دریافت اطلاعات مأموریت‌ها…"
+	loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loading.add_theme_color_override("font_color", MUTED)
+	content_box.add_child(loading)
+	var result: Dictionary = await CloudAccount.get_free_coins_status()
+	if current_page != "free_coins" or not is_instance_valid(loading):
+		return
+	loading.queue_free()
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "اطلاعات سکه رایگان بارگذاری نشد.")), RED)
+		return
+
+	var referral_panel := _panel(Color("#a77a35"))
+	content_box.add_child(referral_panel)
+	var referral_box := VBoxContainer.new()
+	referral_box.add_theme_constant_override("separation", 8)
+	referral_panel.add_child(referral_box)
+	var referral_title := Label.new()
+	referral_title.text = "دعوت دوستان"
+	referral_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	referral_title.add_theme_font_size_override("font_size", 20)
+	referral_title.add_theme_color_override("font_color", GOLD)
+	referral_box.add_child(referral_title)
+	var referral_desc := Label.new()
+	referral_desc.text = "دوستت هنگام ثبت‌نام کد تو را وارد کند. پس از ورود و تأیید حساب او، هر دوی شما ۳٬۵۰۰ سکه می‌گیرید."
+	referral_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	referral_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	referral_desc.add_theme_color_override("font_color", CREAM)
+	referral_box.add_child(referral_desc)
+	var referral_tag := str(result.get("player_tag", account_player_tag))
+	var referral_code := Label.new()
+	referral_code.text = referral_tag if not referral_tag.is_empty() else "کد دعوت هنوز در دسترس نیست"
+	referral_code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	referral_code.add_theme_font_size_override("font_size", 22)
+	referral_code.add_theme_color_override("font_color", GOLD)
+	referral_box.add_child(referral_code)
+	if not referral_tag.is_empty():
+		var copy_referral := _make_button("کپی کد دعوت", Color("#287c68"), CREAM)
+		copy_referral.pressed.connect(func():
+			DisplayServer.clipboard_set(referral_tag)
+			_set_status("کد دعوت کپی شد. برای دوستانت بفرست.", GREEN)
+		)
+		referral_box.add_child(copy_referral)
+	var invited_count := int(result.get("successful_referrals", 0))
+	var referral_count := Label.new()
+	referral_count.text = "دعوت‌های موفق: %d نفر  ·  دریافتی تو: %s سکه" % [invited_count, _format_coin_price(invited_count * 3500)]
+	referral_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	referral_count.add_theme_color_override("font_color", TEAL)
+	referral_box.add_child(referral_count)
+
+	var insta_panel := _panel(Color("#8d7548"))
+	content_box.add_child(insta_panel)
+	var insta_box := VBoxContainer.new()
+	insta_box.add_theme_constant_override("separation", 7)
+	insta_panel.add_child(insta_box)
+	var insta_title := Label.new()
+	insta_title.text = "ما را در اینستاگرام دنبال کن"
+	insta_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	insta_title.add_theme_font_size_override("font_size", 17)
+	insta_title.add_theme_color_override("font_color", GOLD)
+	insta_box.add_child(insta_title)
+	var insta_desc := Label.new()
+	insta_desc.text = "با بازکردن صفحه استودیو دیجیتال علی شمس، ۵۵۰ سکه دریافت می‌کنی. این پاداش فقط یک بار برای هر حساب فعال است."
+	insta_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	insta_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	insta_desc.add_theme_color_override("font_color", CREAM)
+	insta_box.add_child(insta_desc)
+	var insta_done := bool(result.get("instagram_claimed", false))
+	var insta_button := _make_button("پاداش دریافت شده" if insta_done else "رفتن به اینستاگرام و دریافت ۵۵۰ سکه", Color("#765a31"), CREAM)
+	insta_button.disabled = insta_done
+	insta_button.pressed.connect(_claim_instagram_reward)
+	insta_box.add_child(insta_button)
+
+	var order_panel := _panel()
+	content_box.add_child(order_panel)
+	var order_box := VBoxContainer.new()
+	order_box.add_theme_constant_override("separation", 7)
+	order_panel.add_child(order_box)
+	var order_title := Label.new()
+	order_title.text = "ثبت سفارش در alishams.ir"
+	order_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	order_title.add_theme_font_size_override("font_size", 17)
+	order_title.add_theme_color_override("font_color", GOLD)
+	order_box.add_child(order_title)
+	var order_desc := Label.new()
+	order_desc.text = "پس از ثبت سفارش و هنگام تحویل پروژه، به تیم اجرا اعلام کن که از طرف بازی بلدی؟ آمده‌ای. پس از تأیید تحویل، ۱۵٬۰۰۰ سکه به حسابت اضافه می‌شود. هر حساب فقط یک بار می‌تواند این پاداش را دریافت کند."
+	order_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	order_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	order_desc.add_theme_color_override("font_color", CREAM)
+	order_box.add_child(order_desc)
+	var order_button := _make_button("رفتن به سایت و ثبت سفارش", Color("#287c68"), CREAM)
+	order_button.pressed.connect(func(): OS.shell_open("https://alishams.ir"))
+	order_box.add_child(order_button)
+
+	var review_panel := _panel(Color("#8d7548"))
+	content_box.add_child(review_panel)
+	var review_box := VBoxContainer.new()
+	review_box.add_theme_constant_override("separation", 7)
+	review_panel.add_child(review_box)
+	var review_title := Label.new()
+	review_title.text = "ثبت نظر در کافه‌بازار"
+	review_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	review_title.add_theme_font_size_override("font_size", 17)
+	review_title.add_theme_color_override("font_color", GOLD)
+	review_box.add_child(review_title)
+	var review_desc := Label.new()
+	review_desc.text = "برای هر برنامه یک نظر ثبت کن، از نظر خود اسکرین‌شات بگیر و آن را در گفت‌وگو با پشتیبانی سایت alishams.ir ارسال کن. پس از بررسی، برای هر برنامه ۱٬۰۰۰ سکه دریافت می‌کنی."
+	review_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	review_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	review_desc.add_theme_color_override("font_color", CREAM)
+	review_box.add_child(review_desc)
+	var bazaar_app_one := _make_button("ثبت نظر برای استودیو سفارش", Color("#28664e"), CREAM)
+	bazaar_app_one.pressed.connect(func(): OS.shell_open("http://cafebazaar.ir/app/?id=com.fluttergo.alishams_mobile&ref=share"))
+	review_box.add_child(bazaar_app_one)
+	var bazaar_app_two := _make_button("ثبت نظر برای سخت‌افزارشناس", Color("#28664e"), CREAM)
+	bazaar_app_two.pressed.connect(func(): OS.shell_open("http://cafebazaar.ir/app/?id=ir.alishams.hardwareshenas&ref=share"))
+	review_box.add_child(bazaar_app_two)
+	var support_button := _make_button("ارسال مستندات به پشتیبانی سایت", Color("#765a31"), CREAM)
+	support_button.pressed.connect(func(): OS.shell_open("https://alishams.ir/contact-center.html"))
+	review_box.add_child(support_button)
+
+	var back := _make_button("بازگشت به مراحل", PANEL_ALT, CREAM)
+	back.pressed.connect(_show_map)
+	content_box.add_child(back)
+
+func _claim_instagram_reward() -> void:
+	if guest_mode or not CloudAccount.is_authenticated():
+		_show_auth("برای دریافت پاداش وارد حساب شو.")
+		return
+	OS.shell_open("https://instagram.com/alishams.studio")
+	var result: Dictionary = await CloudAccount.claim_free_coins_instagram()
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "ثبت پاداش انجام نشد.")), RED)
+		return
+	if bool(result.get("already_claimed", false)):
+		_set_status("پاداش اینستاگرام را قبلاً دریافت کرده‌ای.", GOLD)
+		return
+	_apply_cloud_profile(result.get("profile", {}))
+	_animate_coin_reward(550)
+	_show_free_coins()
 
 func _show_profile() -> void:
 	current_page = "profile"
