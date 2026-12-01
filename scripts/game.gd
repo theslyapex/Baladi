@@ -29,6 +29,7 @@ var level_bonus_found: Dictionary = {}
 var hint_history: Dictionary = {}
 var guest_mode := false
 var sfx_player: AudioStreamPlayer
+var music_player: AudioStreamPlayer
 var selected_indices: Array[int] = []
 var selected_word := ""
 var is_dragging := false
@@ -1689,6 +1690,7 @@ func _show_settings() -> void:
 	sound_toggle.toggled.connect(func(enabled: bool):
 		sound_enabled = enabled
 		_save()
+		_set_background_music_enabled(enabled)
 		if enabled:
 			_play_sfx("select")
 	)
@@ -4884,6 +4886,63 @@ func _init_audio() -> void:
 	sfx_player = AudioStreamPlayer.new()
 	sfx_player.volume_db = -7.0
 	add_child(sfx_player)
+	music_player = AudioStreamPlayer.new()
+	music_player.volume_db = -19.0
+	music_player.bus = "Master"
+	music_player.stream = _make_background_music()
+	add_child(music_player)
+	if sound_enabled:
+		music_player.play()
+
+func _set_background_music_enabled(enabled: bool) -> void:
+	if music_player == null or not is_instance_valid(music_player):
+		return
+	if enabled:
+		if not music_player.playing:
+			music_player.play()
+	elif music_player.playing:
+		music_player.stop()
+
+func _make_background_music() -> AudioStreamWAV:
+	# Original, gentle instrumental loop: warm sustained chords with a light pentatonic motif.
+	var sample_rate := 16000
+	var seconds := 12.0
+	var total_samples := int(sample_rate * seconds)
+	var pcm := PackedByteArray()
+	pcm.resize(total_samples * 2)
+	var chord_roots := [130.81, 110.0, 174.61, 146.83]
+	var melody := [392.0, 440.0, 523.25, 440.0, 392.0, 329.63, 293.66, 329.63,
+		349.23, 392.0, 440.0, 392.0, 329.63, 293.66, 261.63, 293.66]
+	var beat_seconds := 0.5
+	for sample_index in range(total_samples):
+		var time := float(sample_index) / float(sample_rate)
+		var bar_index := int(time / 3.0) % 4
+		var chord_phase := fposmod(time, 3.0)
+		var root := chord_roots[bar_index]
+		var pad := sin(TAU * root * time) * 0.34
+		pad += sin(TAU * root * 1.5 * time) * 0.13
+		pad += sin(TAU * root * 2.0 * time) * 0.09
+		pad += sin(TAU * root * 2.5 * time) * 0.045
+		var beat_index := int(time / beat_seconds) % melody.size()
+		var note_frequency: float = melody[beat_index]
+		var note_phase := fposmod(time, beat_seconds)
+		var attack := minf(1.0, note_phase / 0.035)
+		var decay := exp(-note_phase * 3.2)
+		var pluck := sin(TAU * note_frequency * time) * attack * decay * 0.22
+		pluck += sin(TAU * note_frequency * 2.0 * time) * attack * decay * 0.045
+		var bass := sin(TAU * root * 0.5 * time) * 0.10
+		var edge_fade := minf(1.0, minf(time / 0.12, (seconds - time) / 0.12))
+		var sample := clampf((pad + pluck + bass) * edge_fade * 0.48, -0.95, 0.95)
+		pcm.encode_s16(sample_index * 2, int(sample * 32767.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = sample_rate
+	stream.stereo = false
+	stream.data = pcm
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = total_samples
+	return stream
 
 func _play_sfx(kind: String) -> void:
 	if sfx_player == null or not sound_enabled:
