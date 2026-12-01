@@ -307,8 +307,8 @@ func submit_duel_word(match_id: String, word: String) -> Dictionary:
 func spend_duel_hint(match_id: String, hint_type: String) -> Dictionary:
 	return await api("duel_spend_hint", {"match_id": match_id, "hint_type": hint_type})
 
-func fetch_groups() -> Dictionary:
-	return await api("groups_list")
+func fetch_groups(search_text: String = "") -> Dictionary:
+	return await api("groups_list", {"search": search_text})
 
 func get_my_group() -> Dictionary:
 	return await api("my_group")
