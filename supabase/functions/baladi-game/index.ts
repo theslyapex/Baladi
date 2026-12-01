@@ -73,6 +73,39 @@ Deno.serve(async (req: Request) => {
 
     const db = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
 
+    if (action === "admin_free_coin_award") {
+      const adminId = "20e3df23-9f5a-4d88-8adc-093f75feb5df";
+      if (user.id !== adminId || String(user.email || "").toLowerCase() !== "theslyapex@gmail.com") {
+        return out({ error: "دسترسی به پنل مدیریت مجاز نیست." }, 403, origin);
+      }
+      const playerTag = String(body?.player_tag || "").trim().toUpperCase();
+      const taskKey = String(body?.task_key || "");
+      const reason = String(body?.reason || "").trim().slice(0, 500);
+      if (!/^BLD-[0-9]{8}$/.test(playerTag)) {
+        return out({ error: "شناسه بازیکن معتبر نیست. کد بازیکن را با قالب BLD-00000000 وارد کن." }, 400, origin);
+      }
+      if (!["website_order", "bazaar_review_studio", "bazaar_review_hardware"].includes(taskKey)) {
+        return out({ error: "نوع پاداش معتبر نیست." }, 400, origin);
+      }
+      const { data: target, error: targetError } = await db.from("baladi_game_profiles")
+        .select("user_id,player_tag,display_name,coins")
+        .eq("player_tag", playerTag).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target) return out({ error: "بازیکنی با این کد پیدا نشد." }, 404, origin);
+      const { data: award, error: awardError } = await db.rpc("baladi_admin_award_free_coin_task", {
+        p_user_id: target.user_id, p_task_key: taskKey, p_reason: reason
+      });
+      if (awardError) return out({ error: awardError.message || "ثبت پاداش انجام نشد." }, 409, origin);
+      if (award?.already_awarded) {
+        return out({ ok: true, already_awarded: true, player: target, task_key: taskKey }, 200, origin);
+      }
+      return out({
+        ok: true, reward: Number(award?.reward || 0), task_key: taskKey,
+        player: { user_id: target.user_id, player_tag: target.player_tag, display_name: target.display_name },
+        profile: award?.profile || null
+      }, 200, origin);
+    }
+
     if (action === "summary") {
       const { error: ensureError } = await db.from("baladi_game_profiles")
         .upsert({ user_id: user.id }, { onConflict: "user_id", ignoreDuplicates: true });
