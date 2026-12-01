@@ -295,6 +295,17 @@ func _on_bazaar_unconsumed_purchases_received(raw_json: String) -> void:
 func _on_bazaar_unconsumed_purchases_failed(message: String) -> void:
 	push_warning("Baladi Bazaar purchase recovery: " + message)
 
+func _recover_bazaar_purchases() -> void:
+	if bazaar_billing_plugin == null:
+		_set_coin_shop_status("افزونه پرداخت بازار در این نسخه پیدا نشد.")
+		return
+	if not bazaar_connected:
+		_set_coin_shop_status("در حال اتصال به بازار برای بازیابی خریدها…")
+		bazaar_billing_plugin.connectBilling()
+		return
+	_set_coin_shop_status("در حال بررسی خریدهای قبلی بازار…")
+	bazaar_billing_plugin.queryUnconsumedPurchases()
+
 func _coin_shop_button_text(product: Dictionary) -> String:
 	var product_id := str(product.get("id", ""))
 	var label := str(product.get("label", "بسته سکه"))
@@ -364,10 +375,9 @@ func _show_coin_shop(return_page: String = "settings") -> void:
 		coin_shop_buttons[product_id] = button
 		content_box.add_child(button)
 
-	if _has_pending_bazaar_purchases():
-		var retry_button := _make_button("بازیابی خریدهای تأییدشده", Color("#28564a"), CREAM)
-		retry_button.pressed.connect(_retry_pending_bazaar_purchases)
-		content_box.add_child(retry_button)
+	var retry_button := _make_button("بازیابی خریدهای قبلی", Color("#28564a"), CREAM)
+	retry_button.pressed.connect(_recover_bazaar_purchases)
+	content_box.add_child(retry_button)
 
 	var note := Label.new()
 	note.text = "قیمت و مبلغ نهایی پیش از پرداخت در پنجره رسمی بازار نمایش داده می‌شود."
