@@ -5312,38 +5312,79 @@ func _open_level(index: int) -> void:
 			else:
 				_set_status(str(completion.get("error", "ثبت مرحله انجام نشد.")), RED)
 
+const CHAPTER_TITLES := [
+	"باغ واژه‌ها",
+	"بازار رازآلود",
+	"کاروانسرای کلمات",
+	"قله‌های دانایی",
+	"کاخ گنج واژه‌ها",
+	"دشت رازها",
+	"بندر افق",
+	"جنگل اسرار",
+	"آسمان ستارگان",
+	"قلعه زرین",
+	"شهر آینه‌ها",
+	"دروازه خورشید",
+	"جزیره مرجان",
+	"دره آبشارها",
+	"کتابخانه کهن",
+	"باغ انار",
+	"سرزمین بادها",
+	"کوهستان سپید",
+	"دریای نیلگون",
+	"رصدخانه ماه",
+	"معبد آتش",
+	"راه ابریشم",
+	"شهر فیروزه",
+	"دشت لاله‌ها",
+	"غار بلور",
+	"بیشه بلوط",
+	"کاخ هزار پنجره",
+	"ساحل صدف‌ها",
+	"پلنگان کوهسار",
+	"باغ نارنج",
+	"سرزمین ابرها",
+	"قلعه مه‌آلود",
+	"دروازه زمان",
+	"چشمه زمرد",
+	"دریاچه نیلوفر",
+	"بازار ادویه",
+	"جاده ستاره‌ها",
+	"باغ شاه‌توت",
+	"جزیره آفتاب",
+	"قصر بلورین",
+	"دشت کهربا",
+	"جنگل باران",
+	"بندر مروارید",
+	"کوه قاف",
+	"شهر قصه‌ها",
+	"سرای حکمت",
+	"دره رنگین‌کمان",
+	"باغ سروستان",
+	"قله سپیده‌دم",
+	"سرزمین گنج‌ها"
+]
+
+const CHAPTER_BACKGROUNDS := [
+	"res://assets/backgrounds/chapter-garden.svg",
+	"res://assets/backgrounds/chapter-bazaar.svg",
+	"res://assets/backgrounds/chapter-caravanserai.svg",
+	"res://assets/backgrounds/chapter-mountains.svg",
+	"res://assets/backgrounds/chapter-palace.svg",
+	"res://assets/backgrounds/chapter-dasht.svg",
+	"res://assets/backgrounds/chapter-bandar.svg",
+	"res://assets/backgrounds/chapter-jangal.svg",
+	"res://assets/backgrounds/chapter-aseman.svg",
+	"res://assets/backgrounds/chapter-ghale.svg"
+]
+
 func _chapter_title(level_number: int) -> String:
-	if level_number <= 20: return "باغ واژه‌ها"
-	if level_number <= 40: return "بازار رازآلود"
-	if level_number <= 60: return "کاروانسرای کلمات"
-	if level_number <= 80: return "قله‌های دانایی"
-	if level_number <= 100: return "کاخ گنج واژه‌ها"
-	if level_number <= 120: return "دشت رازها"
-	if level_number <= 140: return "بندر افق"
-	if level_number <= 160: return "جنگل اسرار"
-	if level_number <= 180: return "آسمان ستارگان"
-	return "قلعه زرین"
+	var chapter_index := clampi(int((level_number - 1) / 20), 0, CHAPTER_TITLES.size() - 1)
+	return CHAPTER_TITLES[chapter_index]
 
 func _chapter_background_path(level_number: int) -> String:
-	if level_number <= 20:
-		return "res://assets/backgrounds/chapter-garden.svg"
-	if level_number <= 40:
-		return "res://assets/backgrounds/chapter-bazaar.svg"
-	if level_number <= 60:
-		return "res://assets/backgrounds/chapter-caravanserai.svg"
-	if level_number <= 80:
-		return "res://assets/backgrounds/chapter-mountains.svg"
-	if level_number <= 100:
-		return "res://assets/backgrounds/chapter-palace.svg"
-	if level_number <= 120:
-		return "res://assets/backgrounds/chapter-dasht.svg"
-	if level_number <= 140:
-		return "res://assets/backgrounds/chapter-bandar.svg"
-	if level_number <= 160:
-		return "res://assets/backgrounds/chapter-jangal.svg"
-	if level_number <= 180:
-		return "res://assets/backgrounds/chapter-aseman.svg"
-	return "res://assets/backgrounds/chapter-ghale.svg"
+	var chapter_index := clampi(int((level_number - 1) / 20), 0, CHAPTER_TITLES.size() - 1)
+	return CHAPTER_BACKGROUNDS[chapter_index % CHAPTER_BACKGROUNDS.size()]
 
 func _build_chapter_banner(level_number: int) -> Control:
 	var banner := Control.new()
