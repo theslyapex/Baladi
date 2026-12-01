@@ -4087,20 +4087,53 @@ func _equip_cosmetic_frame(frame_id: String) -> void:
 	equipped_frame_id = frame_id
 	_show_cosmetic_shop()
 
+func _set_icons8_leaderboard_button_icon(button: Button, cache_name: String, icon_url: String) -> void:
+	if not is_instance_valid(button):
+		return
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.expand_icon = false
+	button.add_theme_constant_override("icon_max_width", 22)
+	var cache_path := "user://%s.png" % cache_name
+	if FileAccess.file_exists(cache_path):
+		var cached_image := Image.new()
+		if cached_image.load(cache_path) == OK:
+			button.icon = ImageTexture.create_from_image(cached_image)
+			return
+	var request := HTTPRequest.new()
+	request.timeout = 15.0
+	add_child(request)
+	request.request_completed.connect(func(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray):
+		if response_code == 200 and is_instance_valid(button):
+			var image := Image.new()
+			if image.load_png_from_buffer(body) == OK:
+				button.icon = ImageTexture.create_from_image(image)
+				var cache_file := FileAccess.open(cache_path, FileAccess.WRITE)
+				if cache_file != null:
+					cache_file.store_buffer(body)
+		request.queue_free()
+	)
+	var request_error := request.request(icon_url)
+	if request_error != OK:
+		request.queue_free()
+
+
 func _add_leaderboard_icon_text(parent: Control, text_value: String, cache_name: String, icon_url: String, font_size: int = 15, text_color: Color = CREAM) -> void:
 	var line := HBoxContainer.new()
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.add_theme_constant_override("separation", 7)
+	line.add_theme_constant_override("separation", 5)
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(32, 32)
-	icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	icon.custom_minimum_size = Vector2(22, 22)
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(icon)
 	_set_icons8_texture_rect_icon(icon, cache_name, icon_url)
 	var label := Label.new()
 	label.text = text_value
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4118,7 +4151,7 @@ func _show_leaderboard() -> void:
 	if not guest_mode:
 		var refresh_button := _make_button("به‌روزرسانی رتبه‌بندی", Color("#245448"), CREAM)
 		refresh_button.custom_minimum_size.y = 46
-		_set_icons8_home_button_icon(refresh_button, "icons8_leaderboard_refresh", "https://img.icons8.com/3d-fluency/96/refresh.png")
+		_set_icons8_leaderboard_button_icon(refresh_button, "icons8_leaderboard_refresh", "https://img.icons8.com/3d-fluency/96/refresh.png")
 		refresh_button.pressed.connect(_show_leaderboard)
 		content_box.add_child(refresh_button)
 	if guest_mode:
@@ -4173,7 +4206,9 @@ func _show_leaderboard() -> void:
 					var row := _make_button(row_text, row_color, CREAM)
 					row.custom_minimum_size = Vector2(0, 82)
 					var rank_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if rank == 2 else ("https://img.icons8.com/3d-fluency/96/prize.png" if rank == 3 else "https://img.icons8.com/3d-fluency/96/profile.png"))
-					_set_icons8_home_button_icon(row, "icons8_leaderboard_monthly_rank_%d" % rank if rank <= 3 and rank > 0 else "icons8_leaderboard_monthly_player", rank_icon)
+					_set_icons8_leaderboard_button_icon(row, "icons8_leaderboard_monthly_rank_%d" % rank if rank <= 3 and rank > 0 else "icons8_leaderboard_monthly_player", rank_icon)
+					row.add_theme_font_size_override("font_size", 12)
+					row.custom_minimum_size = Vector2(0, 76)
 					row.pressed.connect(func(): _show_public_profile(player_id))
 					content_box.add_child(row)
 
@@ -4200,11 +4235,13 @@ func _show_leaderboard() -> void:
 					_format_coin_price(int(player.get("coins", 0)))
 				], PANEL_ALT, CREAM)
 				var alltime_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if rank == 2 else ("https://img.icons8.com/3d-fluency/96/prize.png" if rank == 3 else "https://img.icons8.com/3d-fluency/96/profile.png"))
-				_set_icons8_home_button_icon(row, "icons8_leaderboard_alltime_rank_%d" % rank if rank <= 3 and rank > 0 else "icons8_leaderboard_alltime_player", alltime_icon)
+				_set_icons8_leaderboard_button_icon(row, "icons8_leaderboard_alltime_rank_%d" % rank if rank <= 3 and rank > 0 else "icons8_leaderboard_alltime_player", alltime_icon)
+				row.add_theme_font_size_override("font_size", 12)
+				row.custom_minimum_size = Vector2(0, 58)
 				row.pressed.connect(func(): _show_public_profile(player_id))
 				content_box.add_child(row)
 	var back := _make_button("بازگشت به پروفایل", PANEL, CREAM)
-	_set_icons8_home_button_icon(back, "icons8_leaderboard_back_profile", "https://img.icons8.com/3d-fluency/96/profile.png")
+	_set_icons8_leaderboard_button_icon(back, "icons8_leaderboard_back_profile", "https://img.icons8.com/3d-fluency/96/profile.png")
 	back.pressed.connect(_show_profile)
 	content_box.add_child(back)
 
