@@ -1375,6 +1375,7 @@ func _show_map() -> void:
 	incoming_duels.custom_minimum_size = Vector2(0, 76)
 	incoming_duels.add_theme_font_size_override("font_size", 14)
 	_style_home_action_button(incoming_duels, Color("#6ca9b4"))
+	_set_icons8_home_button_icon(incoming_duels, "icons8_trophy", "https://img.icons8.com/3d-fluency/94/trophy.png")
 	incoming_duels.pressed.connect(_show_duel_invites)
 	action_row.add_child(incoming_duels)
 	_update_duel_invite_badge(incoming_duels)
@@ -1382,6 +1383,7 @@ func _show_map() -> void:
 	matchmaking_home.custom_minimum_size = Vector2(0, 76)
 	matchmaking_home.add_theme_font_size_override("font_size", 14)
 	_style_home_action_button(matchmaking_home, GOLD)
+	_set_icons8_home_button_icon(matchmaking_home, "icons8_battle", "https://img.icons8.com/fluent/96/battle.png")
 	matchmaking_home.pressed.connect(_show_matchmaking)
 	action_row.add_child(matchmaking_home)
 
@@ -1998,6 +2000,36 @@ func _show_experience_level_up(new_level: int) -> void:
 	tween.tween_property(dialog, "scale", Vector2.ONE, 0.38)
 	dialog.confirmed.connect(dialog.queue_free)
 	_spawn_floating_text("ارتقای سطح تجربه  +%d" % new_level, GOLD)
+
+
+func _set_icons8_home_button_icon(button: Button, cache_name: String, icon_url: String) -> void:
+	if not is_instance_valid(button):
+		return
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.expand_icon = true
+	button.add_theme_constant_override("icon_max_width", 40)
+	var cache_path := "user://%s.png" % cache_name
+	if FileAccess.file_exists(cache_path):
+		var cached_image := Image.new()
+		if cached_image.load(cache_path) == OK:
+			button.icon = ImageTexture.create_from_image(cached_image)
+			return
+	var request := HTTPRequest.new()
+	request.timeout = 15.0
+	add_child(request)
+	request.request_completed.connect(func(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray):
+		if response_code == 200 and is_instance_valid(button):
+			var image := Image.new()
+			if image.load_png_from_buffer(body) == OK:
+				button.icon = ImageTexture.create_from_image(image)
+				var cache_file := FileAccess.open(cache_path, FileAccess.WRITE)
+				if cache_file != null:
+					cache_file.store_buffer(body)
+		request.queue_free()
+	)
+	var request_error := request.request(icon_url)
+	if request_error != OK:
+		request.queue_free()
 
 
 func _style_home_action_button(button: Button, accent: Color) -> void:
