@@ -374,6 +374,19 @@ Deno.serve(async (req: Request) => {
       const { data: groups, error } = await groupsQuery.limit(100);
       if (error) throw error;
       const ids = (groups || []).map((group: any) => group.id);
+      const { data: activeAds, error: adsError } = ids.length
+        ? await db.from("baladi_group_ads")
+          .select("id,group_id,starts_at,ends_at,duration_hours")
+          .in("group_id", ids).gt("ends_at", new Date().toISOString())
+          .order("ends_at", { ascending: false })
+        : { data: [], error: null };
+      if (adsError) throw adsError;
+      const adsByGroup = new Map<string, any>();
+      for (const ad of activeAds || []) {
+        const previous = adsByGroup.get(ad.group_id);
+        if (!previous || new Date(ad.ends_at).getTime() > new Date(previous.ends_at).getTime())
+          adsByGroup.set(ad.group_id, ad);
+      }
       const { data: members, error: memberError } = ids.length
         ? await db.from("baladi_group_members").select("group_id,user_id,role").in("group_id", ids)
         : { data: [], error: null };
@@ -386,11 +399,35 @@ Deno.serve(async (req: Request) => {
         : { data: [], error: null };
       if (leaderError) throw leaderError;
       const leaderMap = new Map((leaders || []).map((profile: any) => [profile.user_id, profile]));
-      return out({ ok: true, groups: (groups || []).map((group: any) => ({
-        ...group, member_count: memberCounts.get(group.id) || 0,
-        leader_name: leaderMap.get(group.leader_id)?.display_name || "بازیکن",
-        leader_is_verified: Boolean(leaderMap.get(group.leader_id)?.is_verified)
-      })) }, 200, origin);
+      const enrichedGroups = (groups || []).map((group: any) => {
+        const ad = adsByGroup.get(group.id);
+        return {
+          ...group, member_count: memberCounts.get(group.id) || 0,
+          leader_name: leaderMap.get(group.leader_id)?.display_name || "بازیکن",
+          leader_is_verified: Boolean(leaderMap.get(group.leader_id)?.is_verified),
+          is_promoted: Boolean(ad),
+          promotion_ends_at: ad?.ends_at || null,
+          promotion_starts_at: ad?.starts_at || null
+        };
+      }).sort((a: any, b: any) => {
+        if (a.is_promoted !== b.is_promoted) return a.is_promoted ? -1 : 1;
+        if (a.is_promoted && b.is_promoted)
+          return new Date(b.promotion_ends_at).getTime() - new Date(a.promotion_ends_at).getTime();
+        return 0;
+      });
+      return out({ ok: true, groups: enrichedGroups }, 200, origin);
+    }
+
+    if (action === "purchase_group_ad") {
+      const groupId = String(body?.group_id || "");
+      const durationHours = Number(body?.duration_hours || 0);
+      if (!uuid(groupId) || !Number.isInteger(durationHours))
+        return out({ error: "شناسه گروه یا مدت تبلیغ معتبر نیست." }, 400, origin);
+      const { data, error } = await db.rpc("baladi_purchase_group_ad", {
+        p_user_id: user.id, p_group_id: groupId, p_duration_hours: durationHours
+      });
+      if (error) return out({ error: error.message || "خرید تبلیغ گروه انجام نشد." }, 409, origin);
+      return out({ ok: true, ...data }, 200, origin);
     }
 
     if (action === "group_details") {
