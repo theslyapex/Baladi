@@ -1349,7 +1349,7 @@ func _on_signup_pressed() -> void:
 		if name_result.get("ok", false):
 			_apply_cloud_profile(name_result.get("profile", {}))
 	else:
-		auth_status_label.text = "حساب ساخته شد. ایمیل تأیید را بررسی کن، سپس با همان حساب وارد شو."
+		auth_status_label.text = "درخواست ثبت‌نام دریافت شد. اگر امکان ساخت حساب با این ایمیل وجود داشته باشد، ممکن است پیام تأیید ارسال شود. صندوق ورودی و هرزنامه را بررسی کن. اگر قبلاً حساب داری، از بخش ورود استفاده کن."
 		auth_status_label.add_theme_color_override("font_color", GREEN)
 
 func _apply_cloud_profile(profile: Dictionary) -> void:
