@@ -3021,7 +3021,7 @@ func _refresh_global_chat() -> void:
 					request_box.add_theme_constant_override("separation", 6)
 					request_panel.add_child(request_box)
 					var request_heading := Label.new()
-					request_heading.text = "⚔️ مسابقه دونفره · ۱۰ مرحله"
+					request_heading.text = "مسابقه دونفره · ۱۰ مرحله"
 					request_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 					request_heading.add_theme_font_size_override("font_size", 17)
 					request_heading.add_theme_color_override("font_color", GOLD)
@@ -3034,8 +3034,8 @@ func _refresh_global_chat() -> void:
 						request_box.add_child(pending_label)
 						if str(group_request.get("requester_id", "")) != CloudAccount.user_id:
 							var accept_button := _make_button("پذیرش و شروع مسابقه", Color("#287c68"), CREAM)
-						accept_button.pressed.connect(_accept_group_duel_request.bind(request_id))
-						request_box.add_child(accept_button)
+							accept_button.pressed.connect(_accept_group_duel_request.bind(request_id))
+							request_box.add_child(accept_button)
 					elif request_status == "accepted":
 						var accepted_label := Label.new()
 						accepted_label.text = "درخواست پذیرفته شد · مسابقه در جریان است"
@@ -3047,7 +3047,7 @@ func _refresh_global_chat() -> void:
 							var enter_match := _make_button("ورود به مسابقه", Color("#287c68"), CREAM)
 							enter_match.pressed.connect(_show_duel_game.bind(str(group_request.get("match_id", ""))))
 							request_box.add_child(enter_match)
-				elif request_status == "completed":
+					elif request_status == "completed":
 						var duel_result: Dictionary = group_request.get("result", {})
 						var result_label := Label.new()
 						if bool(duel_result.get("is_draw", false)):
@@ -3063,12 +3063,12 @@ func _refresh_global_chat() -> void:
 						players_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 						players_result.add_theme_color_override("font_color", CREAM)
 						request_box.add_child(players_result)
-				else:
-					var closed_label := Label.new()
-					closed_label.text = "این درخواست دیگر فعال نیست."
-					closed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-					closed_label.add_theme_color_override("font_color", MUTED)
-					request_box.add_child(closed_label)
+					else:
+						var closed_label := Label.new()
+						closed_label.text = "این درخواست دیگر فعال نیست."
+						closed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+						closed_label.add_theme_color_override("font_color", MUTED)
+						request_box.add_child(closed_label)
 				var actions := HBoxContainer.new()
 				actions.mouse_filter = Control.MOUSE_FILTER_PASS
 				actions.add_theme_constant_override("separation", 6)
