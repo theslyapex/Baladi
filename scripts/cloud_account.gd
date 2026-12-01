@@ -419,6 +419,9 @@ func get_free_coins_status() -> Dictionary:
 func claim_free_coins_instagram() -> Dictionary:
 	return await api("claim_free_coins_instagram")
 
+func admin_award_free_coin_task(player_tag: String, task_key: String, reason: String = "") -> Dictionary:
+	return await api("admin_free_coin_award", {"player_tag": player_tag.strip_edges().to_upper(), "task_key": task_key, "reason": reason.strip_edges()})
+
 func purchase_cosmetic(cosmetic_id: String) -> Dictionary:
 	return await api("purchase_cosmetic", {"cosmetic_id": cosmetic_id})
 
