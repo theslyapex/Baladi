@@ -3,6 +3,7 @@ extends Control
 const LEVELS_PATH := "res://data/levels/levels.json"
 const BONUS_DICTIONARY_PATH := "res://data/dictionary/bonus_words.json"
 const SAVE_PATH_PREFIX := "user://baladi_save_"
+const PENDING_BAZAAR_PATH := "user://baladi_pending_bazaar.cfg"
 const BG := Color("#0b211f")
 const PANEL := Color("#153a34")
 const PANEL_ALT := Color("#1d4b41")
@@ -59,6 +60,13 @@ var session_timer: Timer
 var notification_poll_timer: Timer
 var notifications_poll_busy := false
 var push_notifications_plugin: Object
+var bazaar_billing_plugin: Object
+var bazaar_connected := false
+var bazaar_prices: Dictionary = {}
+var coin_shop_buttons: Dictionary = {}
+var coin_shop_status_label: Label
+var coin_shop_return_page := "settings"
+var pending_bazaar_processing := false
 var exit_button: Button
 var profile_button: Button
 var profile_name_input: LineEdit
@@ -147,6 +155,27 @@ func _ready() -> void:
 			push_notifications_plugin.notification_error.connect(_on_push_notification_error)
 		if not push_notifications_plugin.notification_opened.is_connected(_on_push_notification_opened):
 			push_notifications_plugin.notification_opened.connect(_on_push_notification_opened)
+	if OS.get_name() == "Android" and Engine.has_singleton("BaladiBazaarBilling"):
+		bazaar_billing_plugin = Engine.get_singleton("BaladiBazaarBilling")
+		if not bazaar_billing_plugin.billing_ready.is_connected(_on_bazaar_billing_ready):
+			bazaar_billing_plugin.billing_ready.connect(_on_bazaar_billing_ready)
+		if not bazaar_billing_plugin.billing_error.is_connected(_on_bazaar_billing_error):
+			bazaar_billing_plugin.billing_error.connect(_on_bazaar_billing_error)
+		if not bazaar_billing_plugin.billing_disconnected.is_connected(_on_bazaar_billing_disconnected):
+			bazaar_billing_plugin.billing_disconnected.connect(_on_bazaar_billing_disconnected)
+		if not bazaar_billing_plugin.sku_details_received.is_connected(_on_bazaar_sku_details_received):
+			bazaar_billing_plugin.sku_details_received.connect(_on_bazaar_sku_details_received)
+		if not bazaar_billing_plugin.sku_details_failed.is_connected(_on_bazaar_sku_details_failed):
+			bazaar_billing_plugin.sku_details_failed.connect(_on_bazaar_sku_details_failed)
+		if not bazaar_billing_plugin.purchase_started.is_connected(_on_bazaar_purchase_started):
+			bazaar_billing_plugin.purchase_started.connect(_on_bazaar_purchase_started)
+		if not bazaar_billing_plugin.purchase_succeeded.is_connected(_on_bazaar_purchase_succeeded):
+			bazaar_billing_plugin.purchase_succeeded.connect(_on_bazaar_purchase_succeeded)
+		if not bazaar_billing_plugin.purchase_cancelled.is_connected(_on_bazaar_purchase_cancelled):
+			bazaar_billing_plugin.purchase_cancelled.connect(_on_bazaar_purchase_cancelled)
+		if not bazaar_billing_plugin.purchase_failed.is_connected(_on_bazaar_purchase_failed):
+			bazaar_billing_plugin.purchase_failed.connect(_on_bazaar_purchase_failed)
+		bazaar_billing_plugin.connectBilling()
 	back_confirm = ConfirmationDialog.new()
 	back_confirm.title = "خروج از بازی"
 	back_confirm.dialog_text = "می‌خواهی از برنامه خارج شوی؟"
@@ -181,6 +210,273 @@ func _on_push_notification_token_received(token: String) -> void:
 
 func _on_push_notification_error(message: String) -> void:
 	push_warning("Baladi push notifications: " + message)
+
+func _bazaar_products() -> Array:
+	return [
+		{"id": "coins_1000", "coins": 1000, "label": "۱٬۰۰۰ سکه"},
+		{"id": "coins_2500", "coins": 2500, "label": "۲٬۵۰۰ سکه"},
+		{"id": "coins_6000", "coins": 6000, "label": "۶٬۰۰۰ سکه"},
+		{"id": "coins_12000", "coins": 12000, "label": "۱۲٬۰۰۰ سکه"},
+		{"id": "coins_25000", "coins": 25000, "label": "۲۵٬۰۰۰ سکه"}
+	]
+
+func _on_bazaar_billing_ready(ready: bool) -> void:
+	bazaar_connected = ready
+	if ready:
+		_query_bazaar_products()
+	_refresh_coin_shop_buttons()
+
+func _on_bazaar_billing_error(message: String) -> void:
+	bazaar_connected = false
+	push_warning("Baladi Bazaar billing: " + message)
+	_set_coin_shop_status(message)
+	_refresh_coin_shop_buttons()
+
+func _on_bazaar_billing_disconnected() -> void:
+	bazaar_connected = false
+	_refresh_coin_shop_buttons()
+	_set_coin_shop_status("ارتباط با بازار قطع شد. برای تلاش دوباره فروشگاه را باز کن.")
+
+func _query_bazaar_products() -> void:
+	if bazaar_billing_plugin == null or not bazaar_connected:
+		return
+	bazaar_billing_plugin.queryProducts(JSON.stringify([
+		"coins_1000", "coins_2500", "coins_6000", "coins_12000", "coins_25000"
+	]))
+
+func _on_bazaar_sku_details_received(raw_json: String) -> void:
+	var parsed = JSON.parse_string(raw_json)
+	if parsed is Array:
+		for item in parsed:
+			if item is Dictionary:
+				var sku := str(item.get("sku", ""))
+				var price := str(item.get("price", "")).strip_edges()
+				if not sku.is_empty() and not price.is_empty():
+					bazaar_prices[sku] = price
+	_refresh_coin_shop_buttons()
+
+func _on_bazaar_sku_details_failed(message: String) -> void:
+	_set_coin_shop_status(message)
+	push_warning("Baladi Bazaar product query: " + message)
+	_refresh_coin_shop_buttons()
+
+func _coin_shop_button_text(product: Dictionary) -> String:
+	var product_id := str(product.get("id", ""))
+	var label := str(product.get("label", "بسته سکه"))
+	var price := str(bazaar_prices.get(product_id, ""))
+	return label + "  ·  " + (price if not price.is_empty() else "دریافت قیمت از بازار…")
+
+func _refresh_coin_shop_buttons() -> void:
+	for product in _bazaar_products():
+		var product_id := str(product.get("id", ""))
+		var button = coin_shop_buttons.get(product_id)
+		if not is_instance_valid(button):
+			continue
+		button.text = _coin_shop_button_text(product)
+		button.disabled = guest_mode or not CloudAccount.is_authenticated() or not bazaar_connected or str(bazaar_prices.get(product_id, "")).is_empty()
+
+func _set_coin_shop_status(message: String) -> void:
+	if coin_shop_status_label != null and is_instance_valid(coin_shop_status_label):
+		coin_shop_status_label.text = message
+
+func _show_coin_shop(return_page: String = "settings") -> void:
+	coin_shop_return_page = return_page
+	current_page = "coin_shop"
+	coin_shop_buttons.clear()
+	_clear_content()
+
+	var heading := Label.new()
+	heading.text = "فروشگاه سکه"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 26)
+	heading.add_theme_color_override("font_color", GOLD)
+	content_box.add_child(heading)
+
+	var balance := Label.new()
+	balance.text = "موجودی فعلی: %d سکه" % coins
+	balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	balance.add_theme_color_override("font_color", CREAM)
+	content_box.add_child(balance)
+
+	var description := Label.new()
+	description.text = "بسته موردنظر را انتخاب کن. پرداخت فقط از طریق پنجره امن کافه‌بازار انجام می‌شود و پس از تأیید، سکه‌ها به حساب واردشده اضافه خواهند شد."
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	description.add_theme_color_override("font_color", MUTED)
+	content_box.add_child(description)
+
+	coin_shop_status_label = Label.new()
+	coin_shop_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	coin_shop_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coin_shop_status_label.add_theme_color_override("font_color", TEAL)
+	content_box.add_child(coin_shop_status_label)
+
+	if OS.get_name() != "Android" or bazaar_billing_plugin == null:
+		_set_coin_shop_status("پرداخت بازار فقط در نسخه اندرویدی بازی فعال است. این نسخه باید با افزونه پرداخت بازار ساخته شده باشد.")
+	elif not CloudAccount.is_authenticated() or guest_mode:
+		_set_coin_shop_status("برای خرید سکه، ابتدا با حساب کاربری بازی وارد شو.")
+	elif not bazaar_connected:
+		_set_coin_shop_status("در حال اتصال به سرویس پرداخت بازار…")
+		bazaar_billing_plugin.connectBilling()
+	else:
+		_set_coin_shop_status("قیمت بسته‌ها مستقیماً از بازار دریافت می‌شود.")
+
+	for product in _bazaar_products():
+		var product_id := str(product.get("id", ""))
+		var button := _make_button(_coin_shop_button_text(product), Color("#765a31"), CREAM)
+		button.custom_minimum_size = Vector2(0, 58)
+		button.pressed.connect(_start_bazaar_purchase.bind(product_id))
+		coin_shop_buttons[product_id] = button
+		content_box.add_child(button)
+
+	if _has_pending_bazaar_purchases():
+		var retry_button := _make_button("بازیابی خریدهای تأییدشده", Color("#28564a"), CREAM)
+		retry_button.pressed.connect(_retry_pending_bazaar_purchases)
+		content_box.add_child(retry_button)
+
+	var note := Label.new()
+	note.text = "قیمت و مبلغ نهایی پیش از پرداخت در پنجره رسمی بازار نمایش داده می‌شود."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_size_override("font_size", 12)
+	note.add_theme_color_override("font_color", MUTED)
+	content_box.add_child(note)
+
+	var back := _make_button("بازگشت", PANEL_ALT, CREAM)
+	back.pressed.connect(_return_from_coin_shop)
+	content_box.add_child(back)
+
+	_refresh_coin_shop_buttons()
+	if bazaar_connected:
+		_query_bazaar_products()
+
+func _return_from_coin_shop() -> void:
+	coin_shop_status_label = null
+	coin_shop_buttons.clear()
+	if coin_shop_return_page == "sticker_picker":
+		_show_global_sticker_picker()
+	else:
+		_show_settings()
+
+func _start_bazaar_purchase(product_id: String) -> void:
+	if guest_mode or not CloudAccount.is_authenticated():
+		_set_coin_shop_status("برای خرید سکه ابتدا وارد حساب کاربری بازی شو.")
+		return
+	if bazaar_billing_plugin == null:
+		_set_coin_shop_status("افزونه پرداخت بازار در این نسخه پیدا نشد.")
+		return
+	if not bazaar_connected:
+		_set_coin_shop_status("در حال اتصال دوباره به بازار…")
+		bazaar_billing_plugin.connectBilling()
+		return
+	if str(bazaar_prices.get(product_id, "")).is_empty():
+		_set_coin_shop_status("قیمت این بسته هنوز از بازار دریافت نشده است.")
+		_query_bazaar_products()
+		return
+	var developer_payload := "baladi:" + str(CloudAccount.user_id)
+	_set_coin_shop_status("در حال بازکردن پنجره پرداخت بازار…")
+	bazaar_billing_plugin.purchaseProduct(product_id, developer_payload)
+
+func _on_bazaar_purchase_started(_product_id: String) -> void:
+	_set_coin_shop_status("پرداخت در پنجره امن بازار در حال انجام است…")
+
+func _on_bazaar_purchase_cancelled(_product_id: String) -> void:
+	_set_coin_shop_status("خرید لغو شد. هیچ سکه‌ای از حسابت کم نشد.")
+
+func _on_bazaar_purchase_failed(_product_id: String, message: String) -> void:
+	_set_coin_shop_status(message if not message.is_empty() else "پرداخت بازار ناموفق بود.")
+	push_warning("Baladi Bazaar purchase failed: " + message)
+
+func _on_bazaar_purchase_succeeded(product_id: String, purchase_token: String, order_id: String, developer_payload: String) -> void:
+	if purchase_token.strip_edges().is_empty():
+		_set_coin_shop_status("بازار خرید را برگرداند، اما توکن تراکنش دریافت نشد. با پشتیبانی تماس بگیر.")
+		return
+	_save_pending_bazaar_purchase({
+		"product_id": product_id,
+		"purchase_token": purchase_token,
+		"order_id": order_id,
+		"developer_payload": developer_payload,
+		"user_id": str(CloudAccount.user_id)
+	})
+	_set_coin_shop_status("پرداخت موفق بود؛ در حال اعتبارسنجی خرید و ثبت سکه‌ها…")
+	await _retry_pending_bazaar_purchases()
+
+func _save_pending_bazaar_purchase(item: Dictionary) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(PENDING_BAZAAR_PATH)
+	var items: Array = cfg.get_value("pending", "items", [])
+	var token := str(item.get("purchase_token", ""))
+	for existing in items:
+		if existing is Dictionary and str(existing.get("purchase_token", "")) == token:
+			return
+	items.append(item.duplicate(true))
+	cfg.set_value("pending", "items", items)
+	cfg.save(PENDING_BAZAAR_PATH)
+
+func _has_pending_bazaar_purchases() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(PENDING_BAZAAR_PATH) != OK:
+		return false
+	var items = cfg.get_value("pending", "items", [])
+	return items is Array and not items.is_empty()
+
+func _retry_pending_bazaar_purchases() -> void:
+	if pending_bazaar_processing or not CloudAccount.is_authenticated():
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(PENDING_BAZAAR_PATH) != OK:
+		return
+	var items: Array = cfg.get_value("pending", "items", [])
+	if items.is_empty():
+		return
+
+	pending_bazaar_processing = true
+	var remaining: Array = []
+	var added_coins := 0
+	var recovered_purchase := false
+	var latest_balance := coins
+
+	for item in items:
+		if not item is Dictionary:
+			continue
+		if str(item.get("user_id", "")) != str(CloudAccount.user_id):
+			remaining.append(item)
+			continue
+		var result: Dictionary = await CloudAccount.submit_bazaar_purchase(
+			str(item.get("product_id", "")),
+			str(item.get("purchase_token", "")),
+			str(item.get("order_id", "")),
+			str(item.get("developer_payload", ""))
+		)
+		if result.get("ok", false):
+			latest_balance = int(result.get("coins", latest_balance))
+			if bool(result.get("already_credited", false)):
+				recovered_purchase = true
+			else:
+				added_coins += int(result.get("coins_added", 0))
+		else:
+			remaining.append(item)
+			if current_page == "coin_shop":
+				_set_coin_shop_status(str(result.get("error", "بازیابی خرید هنوز انجام نشده است. در صورت نیاز دوباره تلاش کن.")))
+
+	var save_cfg := ConfigFile.new()
+	save_cfg.set_value("pending", "items", remaining)
+	save_cfg.save(PENDING_BAZAAR_PATH)
+	pending_bazaar_processing = false
+
+	if added_coins > 0 or recovered_purchase:
+		coins = latest_balance
+		_save()
+		_update_controls()
+		if coin_label != null and is_instance_valid(coin_label):
+			coin_label.text = "%d" % coins
+		if current_page == "coin_shop":
+			if added_coins > 0:
+				_set_coin_shop_status("%d سکه با موفقیت به حسابت اضافه شد." % added_coins)
+			else:
+				_set_coin_shop_status("خرید قبلی بازیابی شد و موجودی سکه به‌روز شد.")
+		_refresh_coin_shop_buttons()
+
 
 func _on_push_notification_opened(_payload: String) -> void:
 	if CloudAccount.is_authenticated():
@@ -281,6 +577,7 @@ func _enter_game() -> void:
 		add_child(notification_poll_timer)
 	notification_poll_timer.start()
 	_show_map()
+	call_deferred("_retry_pending_bazaar_purchases")
 	_request_push_notifications()
 	await _check_admin_notifications()
 
@@ -1261,8 +1558,8 @@ func _show_settings() -> void:
 	var faq := _make_button("پرسش‌های متداول", Color("#385b75"), CREAM)
 	faq.pressed.connect(_show_game_faq)
 	content_box.add_child(faq)
-	var coins_button := _make_button("درخواست خرید سکه · هر ۱۰۰۰ سکه ۸٬۹۰۰ تومان", Color("#765a31"), CREAM)
-	coins_button.pressed.connect(func(): OS.shell_open("https://alishams.ir/game-coins.html"))
+	var coins_button := _make_button("خرید سکه از بازار", Color("#765a31"), CREAM)
+	coins_button.pressed.connect(func(): _show_coin_shop("settings"))
 	content_box.add_child(coins_button)
 	var diamond_panel := _panel(Color("#55c6b5"))
 	content_box.add_child(diamond_panel)
@@ -1318,7 +1615,7 @@ func _show_game_faq() -> void:
 	var questions := [
 		["چطور الماس بگیرم؟", "با تکمیل هر فصل ۲۰ مرحله‌ای، یک الماس به حسابت اضافه می‌شود."],
 		["تغییر نام چقدر هزینه دارد؟", "اولین بار رایگان است. از بار دوم، هر بار یک الماس مصرف می‌شود."],
-		["سکه را چطور بخرم؟", "از تنظیمات وارد صفحه خرید سکه در وب‌سایت علی شمس شو. هر ۱۰۰۰ سکه ۸٬۹۰۰ تومان است."],
+		["سکه را چطور بخرم؟", "از تنظیمات بازی یا گالری استیکرها وارد فروشگاه سکه شو، بسته موردنظر را انتخاب کن و پرداخت را از طریق بازار انجام بده. پس از تأیید خرید، سکه‌ها به حساب واردشده اضافه می‌شوند."],
 		["پیشرفت مهمان ذخیره می‌شود؟", "بله، روی همان دستگاه ذخیره می‌شود؛ اما به حساب آنلاین منتقل نمی‌شود."],
 		["اگر بازی را حذف کنم چه می‌شود؟", "پیشرفت مهمان ممکن است از بین برود. برای همگام‌سازی دائمی از حساب کاربری استفاده کن."]
 	]
@@ -2722,9 +3019,9 @@ func _show_global_sticker_picker() -> void:
 	heading.add_theme_font_size_override("font_size", 23)
 	heading.add_theme_color_override("font_color", GOLD)
 	content_box.add_child(heading)
-	var coin_topup := _make_button("خرید سکه · هر ۱٬۰۰۰ سکه ۸٬۹۰۰ تومان", Color("#765a31"), CREAM)
+	var coin_topup := _make_button("خرید سکه از بازار", Color("#765a31"), CREAM)
 	coin_topup.custom_minimum_size = Vector2(0, 52)
-	coin_topup.pressed.connect(func(): OS.shell_open("https://alishams.ir/game-coins.html"))
+	coin_topup.pressed.connect(func(): _show_coin_shop("sticker_picker"))
 	content_box.add_child(coin_topup)
 	if guest_mode:
 		_set_status("برای خرید یا ارسال استیکر، وارد حساب کاربری شو.", GOLD)
@@ -5140,6 +5437,8 @@ func _handle_back_request() -> void:
 				_show_group_chat(active_group_chat_id, active_group_chat_name)
 			else:
 				_show_global_chat()
+		"coin_shop":
+			_return_from_coin_shop()
 		"avatar_crop":
 			_show_profile()
 		_:
