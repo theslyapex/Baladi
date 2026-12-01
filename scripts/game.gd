@@ -3723,12 +3723,33 @@ func _load_group_directory(search_text: String, results_box: VBoxContainer, is_m
 		_set_status(str(result.get("error", "فهرست گروه‌ها بارگذاری نشد.")), RED)
 		return
 	var found := 0
-	for group in result.get("groups", []):
+	var groups: Array = result.get("groups", [])
+	var promoted_count := 0
+	for candidate in groups:
+		if str(candidate.get("id", "")) != current_group_id and bool(candidate.get("is_promoted", false)):
+			promoted_count += 1
+	var promoted_heading_added := false
+	var regular_heading_added := false
+	for group in groups:
 		var group_id := str(group.get("id", ""))
 		if group_id == current_group_id:
 			continue
-		found += 1
 		var is_promoted := bool(group.get("is_promoted", false))
+		if is_promoted and not promoted_heading_added:
+			var suggested_heading := Label.new()
+			suggested_heading.text = "گروه‌های پیشنهادی · تبلیغ فعال با سکه"
+			suggested_heading.add_theme_font_size_override("font_size", 19)
+			suggested_heading.add_theme_color_override("font_color", GOLD)
+			results_box.add_child(suggested_heading)
+			promoted_heading_added = true
+		elif not is_promoted and not regular_heading_added and promoted_count > 0:
+			var regular_heading := Label.new()
+			regular_heading.text = "سایر گروه‌ها"
+			regular_heading.add_theme_font_size_override("font_size", 18)
+			regular_heading.add_theme_color_override("font_color", MUTED)
+			results_box.add_child(regular_heading)
+			regular_heading_added = true
+		found += 1
 		var promotion_color := str(group.get("promotion_color", "#1F8A70"))
 		var card := _panel(Color(promotion_color) if is_promoted else TEAL)
 		if is_promoted:
@@ -4194,7 +4215,7 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 	body.add_child(chat)
 	if role in ["leader", "deputy"]:
 		var promote := _make_button("تبلیغ باشگاه و جذب عضو", Color("#765a31"), GOLD)
-		_set_icons8_home_button_icon(promote, "icons8_group_advertising", "https://img.icons8.com/fluency/96/advertising.png")
+		_set_icons8_home_button_icon(promote, "icons8_group_advertising_megaphone", "https://img.icons8.com/3d-fluency/96/megaphone.png")
 		promote.pressed.connect(func(): _show_group_ad_shop(group_id, safe_group_name))
 		body.add_child(promote)
 	if role == "leader":
