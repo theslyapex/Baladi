@@ -66,6 +66,7 @@ var bazaar_billing_plugin: Object
 var bazaar_connected := false
 var bazaar_prices: Dictionary = {}
 var coin_shop_buttons: Dictionary = {}
+var home_special_offer_button: Button
 var coin_shop_status_label: Label
 var coin_shop_return_page := "settings"
 var pending_bazaar_processing := false
@@ -240,7 +241,8 @@ func _bazaar_products() -> Array:
 		{"id": "coins_2500", "coins": 2500, "label": "۲٬۵۰۰ سکه"},
 		{"id": "coins_6000", "coins": 6000, "label": "۶٬۰۰۰ سکه"},
 		{"id": "coins_12000", "coins": 12000, "label": "۱۲٬۰۰۰ سکه"},
-		{"id": "coins_25000", "coins": 25000, "label": "۲۵٬۰۰۰ سکه"}
+		{"id": "coins_25000", "coins": 25000, "label": "۲۵٬۰۰۰ سکه"},
+		{"id": "coins_100000", "coins": 100000, "label": "۱۰۰٬۰۰۰ سکه"}
 	]
 
 func _on_bazaar_billing_ready(ready: bool) -> void:
@@ -265,7 +267,7 @@ func _query_bazaar_products() -> void:
 	if bazaar_billing_plugin == null or not bazaar_connected:
 		return
 	bazaar_billing_plugin.queryProducts(JSON.stringify([
-		"coins_1000", "coins_2500", "coins_6000", "coins_12000", "coins_25000"
+		"coins_1000", "coins_2500", "coins_6000", "coins_12000", "coins_25000", "coins_100000"
 	]))
 
 func _on_bazaar_sku_details_received(raw_json: String) -> void:
@@ -1470,6 +1472,34 @@ func _show_map() -> void:
 	coin_shop_home.add_theme_font_size_override("font_size", 15)
 	coin_shop_home.pressed.connect(func(): _show_coin_shop("map"))
 	content_box.add_child(coin_shop_home)
+
+	var special_offer_panel := _panel(Color("#c49a45"))
+	special_offer_panel.add_theme_constant_override("separation", 6)
+	content_box.add_child(special_offer_panel)
+	var special_offer_title := Label.new()
+	special_offer_title.text = "گنجینه ویژه بلدی؟"
+	special_offer_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	special_offer_title.add_theme_font_size_override("font_size", 18)
+	special_offer_title.add_theme_color_override("font_color", Color("#fff0c2"))
+	special_offer_panel.add_child(special_offer_title)
+	var special_offer_detail := Label.new()
+	special_offer_detail.text = "۱۰۰٬۰۰۰ سکه با قیمت ویژه"
+	special_offer_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	special_offer_detail.add_theme_font_size_override("font_size", 15)
+	special_offer_detail.add_theme_color_override("font_color", CREAM)
+	special_offer_panel.add_child(special_offer_detail)
+	home_special_offer_button = _make_button("پیشنهاد ویژه  ·  دریافت قیمت از بازار…  ·  خرید", Color("#76521f"), CREAM)
+	home_special_offer_button.custom_minimum_size = Vector2(0, 58)
+	home_special_offer_button.add_theme_font_size_override("font_size", 15)
+	_set_icons8_coin_shop_button_icon(home_special_offer_button, "icons8_home_special_100k_coins", "https://img.icons8.com/3d-fluency/96/coins.png")
+	home_special_offer_button.pressed.connect(_start_bazaar_purchase.bind("coins_100000"))
+	special_offer_panel.add_child(home_special_offer_button)
+	var special_offer_price_note := Label.new()
+	special_offer_price_note.text = "قیمت نهایی مستقیماً از کافه‌بازار دریافت می‌شود."
+	special_offer_price_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	special_offer_price_note.add_theme_font_size_override("font_size", 11)
+	special_offer_price_note.add_theme_color_override("font_color", Color("#f8e6bf"))
+	special_offer_panel.add_child(special_offer_price_note)
 
 	var free_coins_home := _make_button("🎁  سکه رایگان  ·  دعوت دوستان و مأموریت‌ها", Color("#28664e"), CREAM)
 	free_coins_home.custom_minimum_size = Vector2(0, 50)
