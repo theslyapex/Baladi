@@ -15,12 +15,28 @@ func _initialize() -> void:
 		dictionary[_normalize(str(value))] = true
 	var errors: Array[String] = []
 	var checked_answers := 0
-	for level_value in levels_data.get("levels", []):
+	var levels: Array = levels_data.get("levels", [])
+	if levels.size() != 1000:
+		errors.append("Expected exactly 1000 stages, found %d." % levels.size())
+	var expected_id := 1
+	var known_racks := {}
+	for level_value in levels:
 		var level: Dictionary = level_value
 		var level_id := int(level.get("id", 0))
+		if level_id != expected_id:
+			errors.append("Expected stage ID %d, found %d." % [expected_id, level_id])
+		expected_id += 1
 		var letters: Array = level.get("letters", [])
+		var answers: Array = level.get("answers", [])
+		var rack_key := _rack_signature(letters)
+		if level_id > 220:
+			if answers.size() != 4:
+				errors.append("Stage %d must contain exactly 4 answers." % level_id)
+			if known_racks.has(rack_key):
+				errors.append("Stage %d repeats a letter rack." % level_id)
+		known_racks[rack_key] = true
 		var seen := {}
-		for answer_value in level.get("answers", []):
+		for answer_value in answers:
 			var answer := _normalize(str(answer_value))
 			checked_answers += 1
 			if seen.has(answer):
@@ -39,6 +55,16 @@ func _initialize() -> void:
 		levels_data.get("levels", []).size(), checked_answers, dictionary.size()
 	])
 	quit(0)
+
+func _rack_signature(letters: Array) -> String:
+	var values: Array[String] = []
+	for value in letters:
+		values.append(_normalize(str(value)))
+	values.sort()
+	var signature := ""
+	for value in values:
+		signature += value
+	return signature
 
 func _normalize(value: String) -> String:
 	return value.strip_edges().replace("ي", "ی").replace("ك", "ک").replace("‌", "").replace("ـ", "")
