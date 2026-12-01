@@ -154,7 +154,7 @@ var back_confirm: ConfirmationDialog
 var back_navigation := {
 	"profile": "map", "global_chat": "map", "groups": "map", "group_info": "group_chat", "settings": "map", "privacy": "settings", "faq": "settings",
 	"group_chat": "groups", "sticker_picker": "global_chat",
-	"cosmetic_shop": "profile", "free_coins": "map", "leaderboard": "map",
+	"cosmetic_shop": "profile", "free_coins": "map", "admin_coin_rewards": "map", "leaderboard": "map",
 	"duel_invites": "duel_hub", "duel_hub": "profile", "duel_game": "duel_hub",
 	"matchmaking": "map", "matchmaking_tag": "matchmaking", "matchmaking_wait": "matchmaking",
 	"duel_result": "duel_invites", "public_profile": "leaderboard",
@@ -1477,6 +1477,13 @@ func _show_map() -> void:
 	free_coins_home.pressed.connect(_show_free_coins)
 	content_box.add_child(free_coins_home)
 
+	if CloudAccount.user_id == "20e3df23-9f5a-4d88-8adc-093f75feb5df" and CloudAccount.user_email.to_lower() == "theslyapex@gmail.com":
+		var admin_rewards_home := _make_button("🛡️  مدیریت پاداش‌های سکه", Color("#574b2b"), CREAM)
+		admin_rewards_home.custom_minimum_size = Vector2(0, 48)
+		admin_rewards_home.add_theme_font_size_override("font_size", 14)
+		admin_rewards_home.pressed.connect(_show_admin_coin_rewards)
+		content_box.add_child(admin_rewards_home)
+
 	var guide_panel := _panel(Color("#927a48"))
 	guide_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content_box.add_child(guide_panel)
@@ -2085,6 +2092,88 @@ func _show_free_coins() -> void:
 	var back := _make_button("بازگشت به مراحل", PANEL_ALT, CREAM)
 	back.pressed.connect(_show_map)
 	content_box.add_child(back)
+
+func _show_admin_coin_rewards() -> void:
+	if guest_mode or not CloudAccount.is_authenticated() or CloudAccount.user_id != "20e3df23-9f5a-4d88-8adc-093f75feb5df" or CloudAccount.user_email.to_lower() != "theslyapex@gmail.com":
+		_set_status("دسترسی به این بخش مجاز نیست.", RED)
+		return
+	current_page = "admin_coin_rewards"
+	_clear_content()
+	_add_page_heading("مدیریت پاداش‌های سکه", "پس از بررسی سفارش یا تصویر نظر، پاداش بازیکن را ثبت کن")
+
+	var info := Label.new()
+	info.text = "کد بازیکن را از پروفایل او دریافت کن. هر پاداش برای هر حساب فقط یک‌بار قابل ثبت است."
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.add_theme_color_override("font_color", MUTED)
+	content_box.add_child(info)
+
+	var tag_input := LineEdit.new()
+	tag_input.placeholder_text = "کد بازیکن، مانند BLD-12345678"
+	tag_input.max_length = 12
+	tag_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content_box.add_child(tag_input)
+
+	var task_select := OptionButton.new()
+	task_select.add_item("سفارش تأییدشده سایت، ۱۵٬۰۰۰ سکه")
+	task_select.set_item_metadata(0, "website_order")
+	task_select.add_item("نظر برنامه استودیو سفارش، ۱٬۰۰۰ سکه")
+	task_select.set_item_metadata(1, "bazaar_review_studio")
+	task_select.add_item("نظر برنامه سخت‌افزارشناس، ۱٬۰۰۰ سکه")
+	task_select.set_item_metadata(2, "bazaar_review_hardware")
+	task_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_box.add_child(task_select)
+
+	var reason_input := LineEdit.new()
+	reason_input.placeholder_text = "شماره سفارش یا توضیح بررسی (اختیاری)"
+	reason_input.max_length = 500
+	content_box.add_child(reason_input)
+
+	var status := Label.new()
+	status.text = "قبل از ثبت، کد بازیکن و مدرک مربوط به مأموریت را بررسی کن."
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.add_theme_color_override("font_color", TEAL)
+	content_box.add_child(status)
+
+	var submit := _make_button("تأیید و واریز پاداش", Color("#28664e"), CREAM)
+	submit.custom_minimum_size = Vector2(0, 52)
+	submit.pressed.connect(_submit_admin_free_coin_award.bind(tag_input, task_select, reason_input, status, submit))
+	content_box.add_child(submit)
+
+	var back := _make_button("بازگشت به نقشه مراحل", PANEL_ALT, CREAM)
+	back.pressed.connect(_show_map)
+	content_box.add_child(back)
+
+func _submit_admin_free_coin_award(tag_input: LineEdit, task_select: OptionButton, reason_input: LineEdit, status: Label, submit: Button) -> void:
+	if not is_instance_valid(tag_input) or not is_instance_valid(task_select) or not is_instance_valid(reason_input) or not is_instance_valid(status) or not is_instance_valid(submit):
+		return
+	var player_tag := tag_input.text.strip_edges().to_upper()
+	if not player_tag.matches("BLD-[0-9]{8}"):
+		status.text = "کد بازیکن معتبر نیست. قالب صحیح: BLD-12345678"
+		status.add_theme_color_override("font_color", RED)
+		return
+	var task_key := str(task_select.get_item_metadata(task_select.selected))
+	submit.disabled = true
+	status.text = "در حال بررسی حساب و ثبت پاداش…"
+	status.add_theme_color_override("font_color", TEAL)
+	var result: Dictionary = await CloudAccount.admin_award_free_coin_task(player_tag, task_key, reason_input.text)
+	if not is_instance_valid(status) or not is_instance_valid(submit):
+		return
+	submit.disabled = false
+	if not result.get("ok", false):
+		status.text = str(result.get("error", "ثبت پاداش انجام نشد."))
+		status.add_theme_color_override("font_color", RED)
+		return
+	if bool(result.get("already_awarded", false)):
+		status.text = "این پاداش قبلاً برای این بازیکن ثبت شده و دوباره واریز نشد."
+		status.add_theme_color_override("font_color", GOLD)
+		return
+	var player: Dictionary = result.get("player", {})
+	status.text = "پاداش %s سکه برای %s (%s) با موفقیت ثبت شد." % [ _format_coin_price(int(result.get("reward", 0))), str(player.get("display_name", "بازیکن")), str(player.get("player_tag", player_tag)) ]
+	status.add_theme_color_override("font_color", GREEN)
+	tag_input.clear()
+	reason_input.clear()
 
 func _claim_instagram_reward() -> void:
 	if guest_mode or not CloudAccount.is_authenticated():
