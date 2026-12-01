@@ -344,12 +344,49 @@ func _refresh_coin_shop_buttons() -> void:
 
 	if is_instance_valid(home_special_offer_button):
 		var special_product := {"id": "coins_100000", "coins": 100000, "label": "۱۰۰٬۰۰۰ سکه"}
-		home_special_offer_button.text = "پیشنهاد ویژه  ·  " + _coin_shop_button_text(special_product) + "  ·  خرید"
-		home_special_offer_button.disabled = guest_mode or not CloudAccount.is_authenticated() or not bazaar_connected or str(bazaar_prices.get("coins_100000", "")).is_empty()
+		var special_price := str(bazaar_prices.get("coins_100000", ""))
+		home_special_offer_button.text = "۱۰۰٬۰۰۰ سکه  •  " + (special_price if not special_price.is_empty() else "دریافت قیمت…") + "  •  خرید"
+		home_special_offer_button.disabled = guest_mode or not CloudAccount.is_authenticated() or not bazaar_connected or special_price.is_empty()
 
 func _set_coin_shop_status(message: String) -> void:
 	if coin_shop_status_label != null and is_instance_valid(coin_shop_status_label):
 		coin_shop_status_label.text = message
+
+func _set_icons8_offer_art(target: TextureRect, cache_name: String, icon_url: String) -> void:
+	if not is_instance_valid(target):
+		return
+	var cache_path := "user://%s.png" % cache_name
+	if FileAccess.file_exists(cache_path):
+		var cached_image := Image.new()
+		if cached_image.load(cache_path) == OK:
+			target.texture = ImageTexture.create_from_image(cached_image)
+			_animate_offer_art(target)
+			return
+	var request := HTTPRequest.new()
+	request.timeout = 15.0
+	add_child(request)
+	request.request_completed.connect(func(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray):
+		if response_code == 200 and is_instance_valid(target):
+			var image := Image.new()
+			if image.load_png_from_buffer(body) == OK:
+				target.texture = ImageTexture.create_from_image(image)
+				var cache_file := FileAccess.open(cache_path, FileAccess.WRITE)
+				if cache_file != null:
+					cache_file.store_buffer(body)
+				_animate_offer_art(target)
+		request.queue_free()
+	)
+	var request_error := request.request(icon_url)
+	if request_error != OK:
+		request.queue_free()
+
+func _animate_offer_art(target: TextureRect) -> void:
+	if not is_instance_valid(target):
+		return
+	target.pivot_offset = target.custom_minimum_size / 2.0
+	var art_tween := create_tween().set_loops()
+	art_tween.tween_property(target, "scale", Vector2(1.10, 1.10), 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	art_tween.tween_property(target, "scale", Vector2.ONE, 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _set_icons8_coin_shop_button_icon(button: Button, cache_name: String, icon_url: String) -> void:
 	if not is_instance_valid(button):
@@ -1478,33 +1515,87 @@ func _show_map() -> void:
 	coin_shop_home.pressed.connect(func(): _show_coin_shop("map"))
 	content_box.add_child(coin_shop_home)
 
-	var special_offer_panel := _panel(Color("#c49a45"))
-	special_offer_panel.add_theme_constant_override("separation", 6)
+	var special_offer_panel := _panel(Color("#e0b85b"))
+	var offer_style := StyleBoxFlat.new()
+	offer_style.bg_color = Color("#183b32")
+	offer_style.border_color = Color("#e0b85b")
+	offer_style.set_border_width_all(2)
+	offer_style.set_corner_radius_all(22)
+	offer_style.shadow_color = Color(0.82, 0.55, 0.12, 0.28)
+	offer_style.shadow_size = 12
+	offer_style.shadow_offset = Vector2(0, 5)
+	offer_style.content_margin_left = 13
+	offer_style.content_margin_right = 13
+	offer_style.content_margin_top = 12
+	offer_style.content_margin_bottom = 12
+	special_offer_panel.add_theme_stylebox_override("panel", offer_style)
+	special_offer_panel.add_theme_constant_override("separation", 9)
 	content_box.add_child(special_offer_panel)
+
+	var offer_header := HBoxContainer.new()
+	offer_header.alignment = BoxContainer.ALIGNMENT_CENTER
+	offer_header.add_theme_constant_override("separation", 9)
+	special_offer_panel.add_child(offer_header)
+	var offer_crown := TextureRect.new()
+	offer_crown.custom_minimum_size = Vector2(34, 34)
+	offer_crown.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	offer_crown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	offer_header.add_child(offer_crown)
+	_set_icons8_offer_art(offer_crown, "icons8_offer_crown", "https://img.icons8.com/3d-fluency/96/crown.png")
 	var special_offer_title := Label.new()
 	special_offer_title.text = "گنجینه ویژه بلدی؟"
 	special_offer_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	special_offer_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	special_offer_title.add_theme_font_size_override("font_size", 18)
-	special_offer_title.add_theme_color_override("font_color", Color("#fff0c2"))
-	special_offer_panel.add_child(special_offer_title)
-	var special_offer_detail := Label.new()
-	special_offer_detail.text = "۱۰۰٬۰۰۰ سکه با قیمت ویژه"
-	special_offer_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	special_offer_detail.add_theme_font_size_override("font_size", 15)
-	special_offer_detail.add_theme_color_override("font_color", CREAM)
-	special_offer_panel.add_child(special_offer_detail)
-	home_special_offer_button = _make_button("پیشنهاد ویژه  ·  دریافت قیمت از بازار…  ·  خرید", Color("#76521f"), CREAM)
-	home_special_offer_button.custom_minimum_size = Vector2(0, 58)
+	special_offer_title.add_theme_color_override("font_color", Color("#ffe4a0"))
+	offer_header.add_child(special_offer_title)
+	var offer_sparkle := TextureRect.new()
+	offer_sparkle.custom_minimum_size = Vector2(30, 30)
+	offer_sparkle.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	offer_sparkle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	offer_header.add_child(offer_sparkle)
+	_set_icons8_offer_art(offer_sparkle, "icons8_offer_sparkle", "https://img.icons8.com/3d-fluency/96/sparkling.png")
+
+	var offer_subtitle := Label.new()
+	offer_subtitle.text = "یک گنجینه بزرگ برای ادامه ماجراجویی تو"
+	offer_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	offer_subtitle.add_theme_font_size_override("font_size", 12)
+	offer_subtitle.add_theme_color_override("font_color", Color("#d6e8d5"))
+	special_offer_panel.add_child(offer_subtitle)
+
+	home_special_offer_button = _make_button("۱۰۰٬۰۰۰ سکه  •  دریافت قیمت…  •  خرید", Color("#b77b22"), Color("#fff8df"))
+	home_special_offer_button.custom_minimum_size = Vector2(0, 66)
 	home_special_offer_button.add_theme_font_size_override("font_size", 15)
+	home_special_offer_button.add_theme_constant_override("icon_max_width", 42)
 	_set_icons8_coin_shop_button_icon(home_special_offer_button, "icons8_home_special_100k_coins", "https://img.icons8.com/3d-fluency/96/coins.png")
 	home_special_offer_button.pressed.connect(_start_bazaar_purchase.bind("coins_100000"))
 	special_offer_panel.add_child(home_special_offer_button)
-	var special_offer_price_note := Label.new()
-	special_offer_price_note.text = "قیمت نهایی مستقیماً از کافه‌بازار دریافت می‌شود."
-	special_offer_price_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	special_offer_price_note.add_theme_font_size_override("font_size", 11)
-	special_offer_price_note.add_theme_color_override("font_color", Color("#f8e6bf"))
-	special_offer_panel.add_child(special_offer_price_note)
+
+	var offer_footer := HBoxContainer.new()
+	offer_footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	offer_footer.add_theme_constant_override("separation", 6)
+	special_offer_panel.add_child(offer_footer)
+	var offer_gem := TextureRect.new()
+	offer_gem.custom_minimum_size = Vector2(19, 19)
+	offer_gem.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	offer_gem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	offer_footer.add_child(offer_gem)
+	_set_icons8_offer_art(offer_gem, "icons8_offer_diamond", "https://img.icons8.com/3d-fluency/96/diamond.png")
+	var offer_footer_text := Label.new()
+	offer_footer_text.text = "پرداخت امن از طریق کافه‌بازار"
+	offer_footer_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	offer_footer_text.add_theme_font_size_override("font_size", 11)
+	offer_footer_text.add_theme_color_override("font_color", Color("#d8c99e"))
+	offer_footer.add_child(offer_footer_text)
+
+	var offer_glow := ColorRect.new()
+	offer_glow.color = Color(1.0, 0.78, 0.32, 0.16)
+	offer_glow.custom_minimum_size = Vector2(0, 2)
+	offer_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	special_offer_panel.add_child(offer_glow)
+	var offer_glow_tween := create_tween().set_loops()
+	offer_glow_tween.tween_property(offer_glow, "modulate:a", 0.65, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	offer_glow_tween.tween_property(offer_glow, "modulate:a", 0.16, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_refresh_coin_shop_buttons()
 
 	var free_coins_home := _make_button("🎁  سکه رایگان  ·  دعوت دوستان و مأموریت‌ها", Color("#28664e"), CREAM)
