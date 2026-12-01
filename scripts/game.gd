@@ -3602,6 +3602,11 @@ func _load_group_directory(search_text: String, results_box: VBoxContainer, is_m
 		var body := VBoxContainer.new()
 		body.add_theme_constant_override("separation", 5)
 		card.add_child(body)
+		if bool(group.get("is_promoted", false)):
+			var promoted := _make_button("گروه پیشنهادی · تبلیغ فعال", Color("#765a31"), GOLD)
+			_set_icons8_home_button_icon(promoted, "icons8_group_promoted_badge", "https://img.icons8.com/fluency/96/advertising.png")
+			promoted.disabled = true
+			body.add_child(promoted)
 		var title := Label.new()
 		title.text = _safe_player_name(group.get("name", null), "گروه")
 		title.add_theme_font_size_override("font_size", 17)
@@ -3617,6 +3622,8 @@ func _load_group_directory(search_text: String, results_box: VBoxContainer, is_m
 		body.add_child(tag)
 		var info := Label.new()
 		info.text = "رهبر: %s%s  ·  اعضا: %d / %d  ·  سطح %d" % [_safe_player_name(group.get("leader_name", null)), ("  ✓" if bool(group.get("leader_is_verified", false)) else ""), int(group.get("member_count", 0)), int(group.get("capacity", 20)), int(group.get("group_level", 1))]
+		if bool(group.get("is_promoted", false)):
+			info.text += "\nپیشنهاد ویژه تا: " + _format_group_ad_expiry(str(group.get("promotion_ends_at", "")))
 		info.add_theme_color_override("font_color", MUTED)
 		body.add_child(info)
 		var preview := _make_button("مشاهده مشخصات و اعضای باشگاه", Color("#294c43"), GOLD)
@@ -3745,6 +3752,70 @@ func _create_group_from_form() -> void:
 		return
 	_show_groups()
 
+func _format_group_ad_expiry(value: String) -> String:
+	if value.is_empty():
+		return "نامشخص"
+	var parsed := Time.get_datetime_dict_from_datetime_string(value, false)
+	if parsed.is_empty():
+		return value
+	return "%02d:%02d  ·  %04d/%02d/%02d" % [parsed.hour, parsed.minute, parsed.year, parsed.month, parsed.day]
+
+func _show_group_ad_shop(group_id: String, group_name: String) -> void:
+	current_page = "group_ad_shop"
+	_clear_content()
+	_add_page_heading("تبلیغ باشگاه", "با نمایش در گروه‌های پیشنهادی، اعضای تازه جذب کن")
+	var balance := Label.new()
+	balance.text = "موجودی فعلی: %s سکه" % _format_coin_price(coins)
+	balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	balance.add_theme_color_override("font_color", GOLD)
+	balance.add_theme_font_size_override("font_size", 17)
+	content_box.add_child(balance)
+	var info := Label.new()
+	info.text = "گروه «%s» پس از خرید، در ابتدای فهرست گروه‌ها با نشان پیشنهادی نمایش داده می‌شود. خرید جدید به پایان تبلیغ فعال اضافه خواهد شد." % group_name
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.add_theme_color_override("font_color", MUTED)
+	content_box.add_child(info)
+	var prices := [
+		[12, 10000], [24, 19000], [36, 28000], [48, 36000], [60, 42000],
+		[72, 47000], [100, 50000], [200, 105000], [300, 200000], [400, 295000]
+	]
+	for offer in prices:
+		var hours := int(offer[0])
+		var price := int(offer[1])
+		var offer_button := _make_button("%d ساعت  ·  %s سکه" % [hours, _format_coin_price(price)], Color("#294c43") if coins >= price else PANEL_ALT, CREAM)
+		_set_icons8_home_button_icon(offer_button, "icons8_group_ad_offer_%d" % hours, "https://img.icons8.com/fluency/96/megaphone.png")
+		offer_button.disabled = coins < price
+		offer_button.custom_minimum_size.y = 48
+		offer_button.pressed.connect(func(): _confirm_group_ad_purchase(group_id, group_name, hours, price))
+		content_box.add_child(offer_button)
+	var back := _make_button("بازگشت به گروه", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(back, "icons8_group_ad_back", "https://img.icons8.com/3d-fluency/96/group.png")
+	back.pressed.connect(func(): _show_groups())
+	content_box.add_child(back)
+
+func _confirm_group_ad_purchase(group_id: String, group_name: String, hours: int, price: int) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "تأیید خرید تبلیغ باشگاه"
+	dialog.dialog_text = "برای تبلیغ «%s» به مدت %d ساعت، %s سکه از موجودی تو کسر می‌شود. ادامه می‌دهی؟" % [group_name, hours, _format_coin_price(price)]
+	dialog.ok_button_text = "خرید و ثبت تبلیغ"
+	dialog.cancel_button_text = "انصراف"
+	dialog.confirmed.connect(func(): _purchase_group_ad(group_id, hours))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.confirmed.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()
+
+func _purchase_group_ad(group_id: String, hours: int) -> void:
+	var result: Dictionary = await CloudAccount.purchase_group_ad(group_id, hours)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "خرید تبلیغ باشگاه انجام نشد.")), RED)
+		return
+	_apply_cloud_profile(result.get("profile", {}))
+	var ad: Dictionary = result.get("ad", {})
+	_set_status("تبلیغ باشگاه ثبت شد و %s سکه کسر شد. پایان تبلیغ: %s" % [_format_coin_price(int(result.get("coins_spent", 0))), _format_group_ad_expiry(str(ad.get("ends_at", "")))], GREEN)
+	_show_groups()
+
 func _join_group_now(group_id: String) -> void:
 	var result: Dictionary = await CloudAccount.join_group(group_id)
 	if not result.get("ok", false):
@@ -3855,6 +3926,11 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 	_set_icons8_home_button_icon(chat, "icons8_group_chat", "https://img.icons8.com/3d-fluency/96/chat.png")
 	chat.pressed.connect(func(): _show_group_chat(group_id, safe_group_name))
 	body.add_child(chat)
+	if role in ["leader", "deputy"]:
+		var promote := _make_button("تبلیغ باشگاه و جذب عضو", Color("#765a31"), GOLD)
+		_set_icons8_home_button_icon(promote, "icons8_group_advertising", "https://img.icons8.com/fluency/96/advertising.png")
+		promote.pressed.connect(func(): _show_group_ad_shop(group_id, safe_group_name))
+		body.add_child(promote)
 	if role == "leader":
 		var delete_group := _make_button("حذف کامل گروه", Color("#713e3b"), CREAM)
 		_set_icons8_home_button_icon(delete_group, "icons8_group_delete_fluency", "https://img.icons8.com/fluency/96/delete.png")
