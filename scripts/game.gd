@@ -330,6 +330,36 @@ func _set_coin_shop_status(message: String) -> void:
 	if coin_shop_status_label != null and is_instance_valid(coin_shop_status_label):
 		coin_shop_status_label.text = message
 
+func _set_icons8_coin_shop_button_icon(button: Button, cache_name: String, icon_url: String) -> void:
+	if not is_instance_valid(button):
+		return
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.expand_icon = false
+	button.add_theme_constant_override("icon_max_width", 28)
+	var cache_path := "user://%s.png" % cache_name
+	if FileAccess.file_exists(cache_path):
+		var cached_image := Image.new()
+		if cached_image.load(cache_path) == OK:
+			button.icon = ImageTexture.create_from_image(cached_image)
+			return
+	var request := HTTPRequest.new()
+	request.timeout = 15.0
+	add_child(request)
+	request.request_completed.connect(func(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray):
+		if response_code == 200 and is_instance_valid(button):
+			var image := Image.new()
+			if image.load_png_from_buffer(body) == OK:
+				button.icon = ImageTexture.create_from_image(image)
+				var cache_file := FileAccess.open(cache_path, FileAccess.WRITE)
+				if cache_file != null:
+					cache_file.store_buffer(body)
+		request.queue_free()
+	)
+	var request_error := request.request(icon_url)
+	if request_error != OK:
+		request.queue_free()
+
+
 func _show_coin_shop(return_page: String = "settings") -> void:
 	coin_shop_return_page = return_page
 	current_page = "coin_shop"
@@ -376,11 +406,13 @@ func _show_coin_shop(return_page: String = "settings") -> void:
 		var product_id := str(product.get("id", ""))
 		var button := _make_button(_coin_shop_button_text(product), Color("#765a31"), CREAM)
 		button.custom_minimum_size = Vector2(0, 58)
+		_set_icons8_coin_shop_button_icon(button, "icons8_coin_shop_%s" % product_id, "https://img.icons8.com/3d-fluency/96/coins.png")
 		button.pressed.connect(_start_bazaar_purchase.bind(product_id))
 		coin_shop_buttons[product_id] = button
 		content_box.add_child(button)
 
 	var retry_button := _make_button("بازیابی خریدهای قبلی", Color("#28564a"), CREAM)
+	_set_icons8_coin_shop_button_icon(retry_button, "icons8_coin_shop_restore", "https://img.icons8.com/3d-fluency/96/restore.png")
 	retry_button.pressed.connect(_recover_bazaar_purchases)
 	content_box.add_child(retry_button)
 
@@ -393,6 +425,7 @@ func _show_coin_shop(return_page: String = "settings") -> void:
 	content_box.add_child(note)
 
 	var back := _make_button("بازگشت", PANEL_ALT, CREAM)
+	_set_icons8_coin_shop_button_icon(back, "icons8_coin_shop_back", "https://img.icons8.com/3d-fluency/96/home.png")
 	back.pressed.connect(_return_from_coin_shop)
 	content_box.add_child(back)
 
