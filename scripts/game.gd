@@ -167,6 +167,10 @@ func _ready() -> void:
 			bazaar_billing_plugin.sku_details_received.connect(_on_bazaar_sku_details_received)
 		if not bazaar_billing_plugin.sku_details_failed.is_connected(_on_bazaar_sku_details_failed):
 			bazaar_billing_plugin.sku_details_failed.connect(_on_bazaar_sku_details_failed)
+		if not bazaar_billing_plugin.unconsumed_purchases_received.is_connected(_on_bazaar_unconsumed_purchases_received):
+			bazaar_billing_plugin.unconsumed_purchases_received.connect(_on_bazaar_unconsumed_purchases_received)
+		if not bazaar_billing_plugin.unconsumed_purchases_failed.is_connected(_on_bazaar_unconsumed_purchases_failed):
+			bazaar_billing_plugin.unconsumed_purchases_failed.connect(_on_bazaar_unconsumed_purchases_failed)
 		if not bazaar_billing_plugin.purchase_started.is_connected(_on_bazaar_purchase_started):
 			bazaar_billing_plugin.purchase_started.connect(_on_bazaar_purchase_started)
 		if not bazaar_billing_plugin.purchase_succeeded.is_connected(_on_bazaar_purchase_succeeded):
@@ -224,6 +228,7 @@ func _on_bazaar_billing_ready(ready: bool) -> void:
 	bazaar_connected = ready
 	if ready:
 		_query_bazaar_products()
+		bazaar_billing_plugin.queryUnconsumedPurchases()
 	_refresh_coin_shop_buttons()
 
 func _on_bazaar_billing_error(message: String) -> void:
@@ -259,6 +264,36 @@ func _on_bazaar_sku_details_failed(message: String) -> void:
 	_set_coin_shop_status(message)
 	push_warning("Baladi Bazaar product query: " + message)
 	_refresh_coin_shop_buttons()
+
+func _on_bazaar_unconsumed_purchases_received(raw_json: String) -> void:
+	var parsed = JSON.parse_string(raw_json)
+	if not parsed is Array:
+		return
+	var known_ids: Dictionary = {}
+	for product in _bazaar_products():
+		known_ids[str(product.get("id", ""))] = true
+	for item in parsed:
+		if not item is Dictionary:
+			continue
+		var product_id := str(item.get("product_id", ""))
+		var purchase_token := str(item.get("purchase_token", ""))
+		var payload := str(item.get("developer_payload", ""))
+		if not known_ids.has(product_id) or purchase_token.is_empty() or not payload.begins_with("baladi:"):
+			continue
+		var owner_id := payload.substr(7)
+		if owner_id.is_empty():
+			continue
+		_save_pending_bazaar_purchase({
+			"product_id": product_id,
+			"purchase_token": purchase_token,
+			"order_id": str(item.get("order_id", "")),
+			"developer_payload": payload,
+			"user_id": owner_id
+		})
+	call_deferred("_retry_pending_bazaar_purchases")
+
+func _on_bazaar_unconsumed_purchases_failed(message: String) -> void:
+	push_warning("Baladi Bazaar purchase recovery: " + message)
 
 func _coin_shop_button_text(product: Dictionary) -> String:
 	var product_id := str(product.get("id", ""))
