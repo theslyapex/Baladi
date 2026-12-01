@@ -566,6 +566,10 @@ func _remove_pending_bazaar_purchase(purchase_token: String) -> void:
 	cfg.set_value("pending", "items", remaining)
 	cfg.save(PENDING_BAZAAR_PATH)
 
+func _on_push_notification_opened(_payload: String) -> void:
+	if CloudAccount.is_authenticated():
+		await _check_admin_notifications()
+
 func _request_push_notifications() -> void:
 	if push_notifications_plugin == null or not CloudAccount.is_authenticated():
 		return
