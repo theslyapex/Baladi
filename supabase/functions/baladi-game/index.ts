@@ -145,6 +145,31 @@ Deno.serve(async (req: Request) => {
         groups_removed: Number(deletion?.groups_removed || 0)
       }, 200, origin);
     }
+    if (action === "free_coins_status") {
+      const { data: profile, error: profileError } = await db.from("baladi_game_profiles")
+        .select("player_tag").eq("user_id", user.id).single();
+      if (profileError) throw profileError;
+      const { count: referralCount, error: referralError } = await db.from("baladi_referral_rewards")
+        .select("id", { count: "exact", head: true }).eq("inviter_user_id", user.id);
+      if (referralError) throw referralError;
+      const { data: instagramClaim, error: claimError } = await db.from("baladi_free_coin_claims")
+        .select("id").eq("user_id", user.id).eq("task_key", "instagram_follow").maybeSingle();
+      if (claimError) throw claimError;
+      return out({ ok: true, player_tag: profile.player_tag, successful_referrals: referralCount || 0, instagram_claimed: Boolean(instagramClaim) }, 200, origin);
+    }
+
+    if (action === "claim_free_coins_instagram") {
+      const { data: claim, error: claimError } = await db.rpc("baladi_claim_free_coin_task", {
+        p_user_id: user.id, p_task_key: "instagram_follow"
+      });
+      if (claimError) throw claimError;
+      if (claim?.already_claimed) return out({ ok: true, already_claimed: true }, 200, origin);
+      const { data: profile, error: profileError } = await db.from("baladi_game_profiles")
+        .select("*").eq("user_id", user.id).single();
+      if (profileError) throw profileError;
+      return out({ ok: true, reward: Number(claim?.reward || 550), profile }, 200, origin);
+    }
+
     if (action === "daily_checkin") {
       const { data, error } = await db.rpc("baladi_daily_checkin", { p_user_id: user.id });
       if (error) throw error;
@@ -842,6 +867,13 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "start_session") {
+      const referralCode = String(user.user_metadata?.referral_code || "").trim();
+      if (referralCode) {
+        const { error: referralError } = await db.rpc("baladi_process_referral", {
+          p_invited_user: user.id, p_referral_code: referralCode
+        });
+        if (referralError) throw referralError;
+      }
       const { error: ensureError } = await db.from("baladi_game_profiles")
         .upsert({ user_id: user.id }, { onConflict: "user_id", ignoreDuplicates: true });
       if (ensureError) throw ensureError;
@@ -854,7 +886,7 @@ Deno.serve(async (req: Request) => {
         });
       }
       const { data: profile, error: profileError } = await db.from("baladi_game_profiles")
-        .select("current_level,coins,diamonds,name_change_count,sessions_count,display_name,daily_streak,last_checkin_date,avatar_path,avatar_unlocked,equipped_frame_id,equipped_avatar_id,wins,losses,is_verified").eq("user_id", user.id).single();
+        .select("current_level,coins,diamonds,name_change_count,sessions_count,display_name,daily_streak,last_checkin_date,avatar_path,avatar_unlocked,equipped_frame_id,equipped_avatar_id,wins,losses,is_verified,player_tag").eq("user_id", user.id).single();
       if (profileError) throw profileError;
       const { data: session, error: insertError } = await db.from("baladi_game_sessions").insert({
         user_id: user.id,
