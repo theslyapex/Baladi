@@ -107,6 +107,8 @@ var active_group_role := ""
 var group_ad_purchase_busy := false
 var public_profile_return_page := "leaderboard"
 var leaderboard_render_id := 0
+var premium_sticker_bundle: Dictionary = {}
+var premium_sticker_texture_cache: Dictionary = {}
 var group_name_input: LineEdit
 var group_description_input: TextEdit
 var duel_mode := false
@@ -2971,10 +2973,10 @@ func _refresh_global_chat() -> void:
 				sticker_style.content_margin_bottom = 8
 				sticker_panel.add_theme_stylebox_override("panel", sticker_style)
 				var sticker_art := TextureRect.new()
-				var sticker_file := sticker_id.trim_prefix("sticker_")
-				var sticker_path := "res://assets/stickers/%s.svg" % sticker_file
-				if ResourceLoader.exists(sticker_path):
-					sticker_art.texture = load(sticker_path)
+				var sticker_asset_path := "assets/stickers/%s.svg" % sticker_id.trim_prefix("sticker_")
+				if sticker_id.begins_with("sticker_premium_"):
+					sticker_asset_path = "assets/stickers/premium/%s.svg" % sticker_id.trim_prefix("sticker_premium_")
+				sticker_art.texture = _load_sticker_texture(sticker_asset_path)
 				sticker_art.custom_minimum_size = Vector2(148, 148)
 				sticker_art.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 				sticker_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -3279,6 +3281,35 @@ func _send_group_chat_message(group_id: String, message: String) -> void:
 	chat_scroll_to_bottom = true
 	await _refresh_global_chat()
 
+func _load_sticker_texture(asset_path: String) -> Texture2D:
+	var clean_path := asset_path.trim_prefix("res://")
+	if clean_path.begins_with("assets/stickers/premium/"):
+		var sticker_key := clean_path.get_file().get_basename()
+		if premium_sticker_texture_cache.has(sticker_key):
+			return premium_sticker_texture_cache[sticker_key]
+		if premium_sticker_bundle.is_empty():
+			var bundle_file := FileAccess.open("res://assets/stickers/premium_stickers.json", FileAccess.READ)
+			if bundle_file == null:
+				return null
+			var parsed_bundle: Variant = JSON.parse_string(bundle_file.get_as_text())
+			if typeof(parsed_bundle) != TYPE_DICTIONARY:
+				return null
+			premium_sticker_bundle = parsed_bundle
+		var entry: Dictionary = premium_sticker_bundle.get(sticker_key, {})
+		var svg_source := str(entry.get("svg", ""))
+		if svg_source.is_empty():
+			return null
+		var sticker_image := Image.new()
+		if sticker_image.load_svg_from_string(svg_source, 1.0) != OK:
+			return null
+		var sticker_texture := ImageTexture.create_from_image(sticker_image)
+		premium_sticker_texture_cache[sticker_key] = sticker_texture
+		return sticker_texture
+	var resource_path := "res://" + clean_path
+	if ResourceLoader.exists(resource_path):
+		return load(resource_path)
+	return null
+
 func _show_sticker_picker() -> void:
 	if active_group_chat_id.is_empty():
 		_show_global_sticker_picker()
@@ -3371,9 +3402,8 @@ func _show_sticker_picker() -> void:
 		tile_body.add_theme_constant_override("separation", 4)
 		tile.add_child(tile_body)
 		var art := TextureRect.new()
-		var asset_path := "res://" + str(item.get("asset_path", ""))
-		if ResourceLoader.exists(asset_path):
-			art.texture = load(asset_path)
+		var asset_path := str(item.get("asset_path", ""))
+		art.texture = _load_sticker_texture(asset_path)
 		art.custom_minimum_size = Vector2(0, 112)
 		art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		art.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
@@ -3433,33 +3463,56 @@ func _show_global_sticker_picker() -> void:
 			var owned: Dictionary = {}
 			for entry in result.get("owned", []):
 				owned[str(entry.get("cosmetic_id", ""))] = true
+			var premium_banner := _panel(Color("#c99b45"))
+			var premium_banner_label := Label.new()
+			premium_banner_label.text = "کالکشن ویژه  ·  ۵۰ استیکر جدید  ·  از ۱۰۰٬۰۰۰ تا ۷۰۰٬۰۰۰ سکه"
+			premium_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			premium_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			premium_banner_label.add_theme_color_override("font_color", GOLD)
+			premium_banner_label.add_theme_font_size_override("font_size", 14)
+			premium_banner.add_child(premium_banner_label)
+			content_box.add_child(premium_banner)
+			var sticker_grid := GridContainer.new()
+			sticker_grid.columns = 2
+			sticker_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sticker_grid.add_theme_constant_override("h_separation", 9)
+			sticker_grid.add_theme_constant_override("v_separation", 9)
+			content_box.add_child(sticker_grid)
 			for item in result.get("catalog", []):
 				if str(item.get("kind", "")) != "sticker":
 					continue
 				var sticker_id := str(item.get("id", ""))
-				var card := _panel(GOLD)
-				content_box.add_child(card)
+				var is_premium_sticker := sticker_id.begins_with("sticker_premium_")
+				var card := _panel(Color("#d4a84e") if is_premium_sticker else GOLD)
+				card.custom_minimum_size = Vector2(0, 244)
+				sticker_grid.add_child(card)
 				var card_body := VBoxContainer.new()
 				card_body.add_theme_constant_override("separation", 8)
 				card.add_child(card_body)
 				var title := Label.new()
 				title.text = str(item.get("display_name", "استیکر"))
 				title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				title.add_theme_font_size_override("font_size", 17)
+				title.add_theme_font_size_override("font_size", 14)
 				title.add_theme_color_override("font_color", CREAM)
 				card_body.add_child(title)
+				if is_premium_sticker:
+					var premium_tag := Label.new()
+					premium_tag.text = "✦ استیکر ویژه"
+					premium_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+					premium_tag.add_theme_font_size_override("font_size", 11)
+					premium_tag.add_theme_color_override("font_color", GOLD)
+					card_body.add_child(premium_tag)
 				var preview_panel := PanelContainer.new()
-				preview_panel.custom_minimum_size = Vector2(0, 142)
+				preview_panel.custom_minimum_size = Vector2(0, 112)
 				var preview_style := StyleBoxFlat.new()
 				preview_style.bg_color = Color("#183b34")
 				preview_style.set_corner_radius_all(14)
 				preview_panel.add_theme_stylebox_override("panel", preview_style)
 				card_body.add_child(preview_panel)
 				var sticker_art := TextureRect.new()
-				var sticker_asset_path := "res://" + str(item.get("asset_path", ""))
-				if ResourceLoader.exists(sticker_asset_path):
-					sticker_art.texture = load(sticker_asset_path)
-				sticker_art.custom_minimum_size = Vector2(0, 128)
+				var sticker_asset_path := str(item.get("asset_path", ""))
+				sticker_art.texture = _load_sticker_texture(sticker_asset_path)
+				sticker_art.custom_minimum_size = Vector2(0, 100)
 				sticker_art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				sticker_art.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 				sticker_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -4731,7 +4784,7 @@ func _show_cosmetic_shop() -> void:
 			body.add_child(avatar_preview)
 		elif not asset_path.is_empty() and asset_path.begins_with("assets/stickers/"):
 			var item_art := TextureRect.new()
-			item_art.texture = load("res://" + asset_path)
+			item_art.texture = _load_sticker_texture(asset_path)
 			item_art.custom_minimum_size = Vector2(104, 104)
 			item_art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			item_art.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
