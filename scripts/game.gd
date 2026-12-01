@@ -4139,8 +4139,8 @@ func _show_leaderboard() -> void:
 					var rank := int(player.get("rank", 0))
 					var player_name := _safe_player_name(player.get("display_name", null)) + ("  ✓" if bool(player.get("is_verified", false)) else "")
 					var player_experience_level := int(player.get("experience_level", 1))
-					var row_text := "%s  ·  سطح %d\nواژه: %s  ·  مرحله: %s\nسکه: %s  ·  برد: %s" % [
-						player_name, player_experience_level,
+					var row_text := "#%d  %s  ·  سطح %d\nواژه: %s  ·  مرحله: %s\nسکه: %s  ·  برد: %s" % [
+						rank, player_name, player_experience_level,
 						_format_coin_price(int(player.get("valid_words", 0))),
 						_format_coin_price(int(player.get("highest_level", 0))),
 						_format_coin_price(int(player.get("coins_earned", 0))),
@@ -4149,7 +4149,7 @@ func _show_leaderboard() -> void:
 					var row_color := Color("#5A4828") if rank == 1 else (Color("#39434C") if rank == 2 else (Color("#59402F") if rank == 3 else PANEL_ALT))
 					var row := _make_button(row_text, row_color, CREAM)
 					row.custom_minimum_size = Vector2(0, 82)
-					var rank_icon := "https://img.icons8.com/3d-fluency/96/medal.png" if rank <= 3 and rank > 0 else "https://img.icons8.com/3d-fluency/96/profile.png"
+					var rank_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if rank == 2 else ("https://img.icons8.com/3d-fluency/96/prize.png" if rank == 3 else "https://img.icons8.com/3d-fluency/96/profile.png"))
 					_set_icons8_home_button_icon(row, "icons8_leaderboard_monthly_rank_%d" % rank if rank <= 3 and rank > 0 else "icons8_leaderboard_monthly_player", rank_icon)
 					row.pressed.connect(func(): _show_public_profile(player_id))
 					content_box.add_child(row)
@@ -4162,7 +4162,7 @@ func _show_leaderboard() -> void:
 				for winner in previous_winners:
 					var winner_rank := int(winner.get("rank", 0))
 					var winner_name := _safe_player_name(winner.get("display_name", null))
-					var winner_text := "%s  ·  %s سکه" % [winner_name, _format_coin_price(int(winner.get("reward_coins", 0)))]
+					var winner_text := "رتبه %d  ·  %s  ·  %s سکه" % [winner_rank, winner_name, _format_coin_price(int(winner.get("reward_coins", 0)))]
 					var winner_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if winner_rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if winner_rank == 2 else "https://img.icons8.com/3d-fluency/96/prize.png")
 					_add_leaderboard_icon_text(content_box, winner_text, "icons8_leaderboard_previous_%d" % winner_rank, winner_icon, 14, CREAM)
 
@@ -4176,7 +4176,7 @@ func _show_leaderboard() -> void:
 					rank, player_name, player_experience_level, int(player.get("current_level", 1)),
 					_format_coin_price(int(player.get("coins", 0)))
 				], PANEL_ALT, CREAM)
-				var alltime_icon := "https://img.icons8.com/3d-fluency/96/medal.png" if rank <= 3 and rank > 0 else "https://img.icons8.com/3d-fluency/96/profile.png"
+				var alltime_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if rank == 2 else ("https://img.icons8.com/3d-fluency/96/prize.png" if rank == 3 else "https://img.icons8.com/3d-fluency/96/profile.png"))
 				_set_icons8_home_button_icon(row, "icons8_leaderboard_alltime_rank_%d" % rank if rank <= 3 and rank > 0 else "icons8_leaderboard_alltime_player", alltime_icon)
 				row.pressed.connect(func(): _show_public_profile(player_id))
 				content_box.add_child(row)
