@@ -605,6 +605,26 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, result: data }, 200, origin);
     }
 
+    if (action === "group_duel_request_create") {
+      const groupId = String(body?.group_id || "");
+      if (!uuid(groupId)) return out({ error: "شناسه گروه معتبر نیست." }, 400, origin);
+      const { data, error } = await db.rpc("baladi_create_group_duel_request", {
+        p_user_id: user.id, p_group_id: groupId
+      });
+      if (error) return out({ error: error.message || "ارسال درخواست بازی انجام نشد." }, 409, origin);
+      return out({ ok: true, ...(data || {}) }, 201, origin);
+    }
+
+    if (action === "group_duel_request_accept") {
+      const requestId = String(body?.request_id || "");
+      if (!uuid(requestId)) return out({ error: "شناسه درخواست معتبر نیست." }, 400, origin);
+      const { data, error } = await db.rpc("baladi_accept_group_duel_request", {
+        p_user_id: user.id, p_request_id: requestId
+      });
+      if (error) return out({ error: error.message || "پذیرش درخواست بازی انجام نشد." }, 409, origin);
+      return out({ ok: true, ...(data || {}) }, 200, origin);
+    }
+
     if (action === "group_chat_list") {
       const groupId = String(body?.group_id || "");
       if (!uuid(groupId)) return out({ error: "شناسه گروه معتبر نیست." }, 400, origin);
@@ -617,13 +637,25 @@ Deno.serve(async (req: Request) => {
         .eq("group_id", groupId).order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
       const rows = (messages || []).reverse();
+      const messageIds = rows.map((message: any) => Number(message.id));
+      const { data: groupDuelRequests, error: requestsError } = messageIds.length
+        ? await db.from("baladi_group_duel_requests")
+            .select("id,message_id,requester_id,accepted_by,match_id,status,result,created_at,accepted_at,completed_at")
+            .in("message_id", messageIds)
+        : { data: [], error: null };
+      if (requestsError) throw requestsError;
+      const requestMap = new Map((groupDuelRequests || []).map((request: any) => [Number(request.message_id), request]));
       const ids = [...new Set(rows.map((message: any) => message.user_id))];
       const { data: profiles, error: profilesError } = ids.length
         ? await db.from("baladi_game_profiles").select("user_id,display_name,avatar_path,equipped_frame_id,equipped_avatar_id,is_verified").in("user_id", ids)
         : { data: [], error: null };
       if (profilesError) throw profilesError;
       const profileMap = new Map((profiles || []).map((profile: any) => [profile.user_id, profile]));
-      return out({ ok: true, role: membership.role, messages: rows.map((message: any) => ({ ...message, player: profileMap.get(message.user_id) || { display_name: "بازیکن" } })) }, 200, origin);
+      return out({ ok: true, role: membership.role, messages: rows.map((message: any) => ({
+        ...message,
+        player: profileMap.get(message.user_id) || { display_name: "بازیکن" },
+        group_duel_request: requestMap.get(Number(message.id)) || null
+      })) }, 200, origin);
     }
 
     if (action === "delete_group_message") {
