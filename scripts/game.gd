@@ -95,6 +95,8 @@ var chat_scroll_to_bottom := true
 var chat_long_press_timer: Timer
 var pending_chat_message_id := 0
 var pending_chat_player_id := ""
+var pending_chat_is_own := false
+var pending_chat_message_text := ""
 var chat_input: LineEdit
 var chat_status_label: Label
 var chat_poll_busy := false
@@ -2818,10 +2820,12 @@ func _refresh_global_chat() -> void:
 			body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			body.add_theme_constant_override("separation", 9)
 			card.add_child(body)
-			if not requested_group_id.is_empty() and not is_own_message:
+			if not requested_group_id.is_empty():
 				_ensure_chat_long_press_timer()
 				var long_press_message_id := int(message.get("id", 0))
-				card.gui_input.connect(_on_chat_message_gui_input.bind(long_press_message_id, player_id))
+				var long_press_text := str(message.get("body", message.get("content", message.get("message", message.get("text", "")))))
+				var long_press_is_own := is_own_message
+				card.gui_input.connect(_on_chat_message_gui_input.bind(long_press_message_id, player_id, long_press_is_own, long_press_text))
 
 			var sender_row := HBoxContainer.new()
 			sender_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2918,11 +2922,14 @@ func _refresh_global_chat() -> void:
 					invite_button.custom_minimum_size = Vector2(0, 34)
 					invite_button.pressed.connect(_send_duel_invite_to.bind(player_id))
 					actions.add_child(invite_button)
-					var more := _make_button("عملیات پیام  ⋮", Color("#294c43"), GOLD)
-					more.custom_minimum_size = Vector2(0, 34)
-					var group_message_id := int(message.get("id", 0))
-					more.pressed.connect(_show_group_message_menu.bind(group_message_id, player_id))
-					actions.add_child(more)
+				var more := _make_button("عملیات پیام  ⋮", Color("#294c43"), GOLD)
+				more.custom_minimum_size = Vector2(0, 34)
+				var group_message_id := int(message.get("id", 0))
+				var action_message_text := str(message.get("body", message.get("content", message.get("message", message.get("text", "")))))
+				if action_message_text.is_empty():
+					action_message_text = str(message.get("sticker_id", ""))
+				more.pressed.connect(_show_group_message_menu.bind(group_message_id, player_id, is_own_message, action_message_text))
+				actions.add_child(more)
 				if active_group_role == "leader":
 					var delete_button := _make_button("حذف پیام", Color("#713e3b"), CREAM)
 					delete_button.custom_minimum_size = Vector2(0, 34)
@@ -2972,7 +2979,7 @@ func _ensure_chat_long_press_timer() -> void:
 	chat_long_press_timer.timeout.connect(_open_pending_chat_message_menu)
 	add_child(chat_long_press_timer)
 
-func _on_chat_message_gui_input(event: InputEvent, message_id: int, player_id: String) -> void:
+func _on_chat_message_gui_input(event: InputEvent, message_id: int, player_id: String, is_own_message: bool, message_text: String) -> void:
 	if chat_long_press_timer == null or not is_instance_valid(chat_long_press_timer):
 		return
 	var pressed := false
@@ -2986,6 +2993,8 @@ func _on_chat_message_gui_input(event: InputEvent, message_id: int, player_id: S
 	if pressed:
 		pending_chat_message_id = message_id
 		pending_chat_player_id = player_id
+		pending_chat_is_own = is_own_message
+		pending_chat_message_text = message_text
 		chat_long_press_timer.start()
 	elif released:
 		chat_long_press_timer.stop()
@@ -2993,21 +3002,24 @@ func _on_chat_message_gui_input(event: InputEvent, message_id: int, player_id: S
 func _open_pending_chat_message_menu() -> void:
 	if current_page != "group_chat" or pending_chat_message_id <= 0 or pending_chat_player_id.is_empty():
 		return
-	_show_group_message_menu(pending_chat_message_id, pending_chat_player_id)
+	_show_group_message_menu(pending_chat_message_id, pending_chat_player_id, pending_chat_is_own, pending_chat_message_text)
 
-func _show_group_message_menu(message_id: int, player_id: String) -> void:
+func _show_group_message_menu(message_id: int, player_id: String, is_own_message: bool = false, message_text: String = "") -> void:
 	if message_id <= 0 or player_id.is_empty():
 		return
 	var popup := PopupMenu.new()
-	popup.add_item("مشاهده پروفایل", 0)
-	popup.add_item("دعوت به بازی دونفره", 1)
-	popup.add_separator()
-	popup.add_item("گزارش این پیام", 2)
+	if is_own_message:
+		popup.add_item("کپی متن پیام", 3)
+	else:
+		popup.add_item("مشاهده پروفایل", 0)
+		popup.add_item("دعوت به بازی دونفره", 1)
+		popup.add_separator()
+		popup.add_item("گزارش این پیام", 2)
 	add_child(popup)
-	popup.id_pressed.connect(_on_group_message_action.bind(message_id, player_id, popup))
+	popup.id_pressed.connect(_on_group_message_action.bind(message_id, player_id, popup, message_text))
 	popup.popup_centered(Vector2i(300, 190))
 
-func _on_group_message_action(action_id: int, message_id: int, player_id: String, popup: PopupMenu) -> void:
+func _on_group_message_action(action_id: int, message_id: int, player_id: String, popup: PopupMenu, message_text: String = "") -> void:
 	if is_instance_valid(popup):
 		popup.queue_free()
 	match action_id:
@@ -3017,6 +3029,12 @@ func _on_group_message_action(action_id: int, message_id: int, player_id: String
 			_send_duel_invite_to(player_id)
 		2:
 			_show_group_chat_report_menu(message_id)
+		3:
+			if not message_text.is_empty():
+				DisplayServer.clipboard_set(message_text)
+				_set_status("متن پیام کپی شد.", GOLD)
+			else:
+				_set_status("متن قابل کپی برای این پیام وجود ندارد.", RED)
 
 func _show_group_chat_report_menu(message_id: int) -> void:
 	if message_id <= 0:
