@@ -1680,6 +1680,7 @@ func _add_stage_jump_button() -> void:
 	stage_jump_button.text = "ادامه از مرحله %d" % cloud_current_level
 	stage_jump_button.custom_minimum_size = Vector2(194, 56)
 	stage_jump_button.size = Vector2(194, 56)
+	stage_jump_button.pivot_offset = Vector2(97, 28)
 	stage_jump_button.anchor_left = 1.0
 	stage_jump_button.anchor_right = 1.0
 	stage_jump_button.anchor_top = 1.0
