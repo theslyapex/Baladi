@@ -138,7 +138,7 @@ var startup_restore_in_progress := false
 var current_page := "auth"
 var back_confirm: ConfirmationDialog
 var back_navigation := {
-	"profile": "map", "global_chat": "map", "groups": "map", "settings": "map", "privacy": "settings", "faq": "settings",
+	"profile": "map", "global_chat": "map", "groups": "map", "group_info": "group_chat", "settings": "map", "privacy": "settings", "faq": "settings",
 	"group_chat": "groups", "sticker_picker": "global_chat",
 	"cosmetic_shop": "profile", "leaderboard": "map",
 	"duel_invites": "duel_hub", "duel_hub": "profile", "duel_game": "duel_hub",
@@ -3508,10 +3508,9 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 6)
 	card.add_child(body)
-	var title := Label.new()
-	title.text = safe_group_name
-	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", GOLD)
+	var title := _make_button(safe_group_name + " · اطلاعات گروه", Color("#294c43"), GOLD)
+	title.custom_minimum_size.y = 48
+	title.pressed.connect(func(): _show_group_chat_info(group_id))
 	body.add_child(title)
 	var capacity := int(group.get("capacity", 20))
 	var count := members.size()
@@ -3594,6 +3593,10 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 	chat.pressed.connect(func(): _show_group_chat(group_id, safe_group_name))
 	body.add_child(chat)
 	if role == "leader":
+		var delete_group := _make_button("حذف کامل گروه", Color("#713e3b"), CREAM)
+		_set_icons8_home_button_icon(delete_group, "icons8_group_delete", "https://img.icons8.com/3d-fluency/96/delete-group.png")
+		delete_group.pressed.connect(func(): _confirm_group_delete(group_id, safe_group_name))
+		body.add_child(delete_group)
 		var upgrade := _make_button("افزایش ظرفیت به %d نفر · ۵۰٬۰۰۰ سکه" % (capacity + 5), Color("#765a31"), CREAM)
 		_set_icons8_home_button_icon(upgrade, "icons8_group_capacity_upgrade", "https://img.icons8.com/3d-fluency/96/conference.png")
 		upgrade.disabled = coins < 50000
@@ -3622,8 +3625,19 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 		var member_top := HBoxContainer.new()
 		member_top.add_theme_constant_override("separation", 8)
 		row_box.add_child(member_top)
+		var member_avatar_button := Button.new()
+		member_avatar_button.flat = true
+		member_avatar_button.custom_minimum_size = Vector2(48, 48)
 		var member_avatar := _build_avatar_widget(str(player.get("avatar_path", "")), str(player.get("equipped_frame_id", "frame_default")), 48, str(player.get("equipped_avatar_id", "")))
-		member_top.add_child(member_avatar)
+		member_avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		member_avatar_button.add_child(member_avatar)
+		member_avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		member_avatar_button.pressed.connect(func():
+			if member_id != CloudAccount.user_id:
+				public_profile_return_page = "groups"
+				_show_public_profile(member_id)
+		)
+		member_top.add_child(member_avatar_button)
 		var name := _make_button("%s%s  ·  %s" % [_safe_player_name(player.get("display_name", null)), ("  ✓" if bool(player.get("is_verified", false)) else ""), _group_role_label(member_role)], Color("#294c43"), CREAM)
 		_set_icons8_home_button_icon(name, "icons8_group_member_profile", "https://img.icons8.com/3d-fluency/96/user.png")
 		name.custom_minimum_size = Vector2(0, 42)
@@ -3631,7 +3645,10 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 		if member_id == CloudAccount.user_id:
 			name.disabled = true
 		else:
-			name.pressed.connect(func(): _show_public_profile(member_id))
+			name.pressed.connect(func():
+				public_profile_return_page = "groups"
+				_show_public_profile(member_id)
+			)
 		member_top.add_child(name)
 		if member_id != CloudAccount.user_id and (role == "leader" or role == "deputy"):
 			var target_roles: Array = ["member", "veteran", "deputy"] if role == "leader" else (["veteran"] if member_role == "member" else ["member"] if member_role == "veteran" else [])
@@ -3729,6 +3746,25 @@ func _leave_my_group(group_id: String) -> void:
 		return
 	_show_groups()
 
+func _confirm_group_delete(group_id: String, group_name: String) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "حذف کامل گروه"
+	dialog.dialog_text = "گروه «%s» و اطلاعات وابسته به آن حذف می‌شود. این عملیات قابل بازگشت نیست. ادامه می‌دهی؟" % group_name
+	dialog.ok_button_text = "حذف گروه"
+	dialog.cancel_button_text = "انصراف"
+	dialog.confirmed.connect(func(): _delete_my_group(group_id))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.confirmed.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()
+
+func _delete_my_group(group_id: String) -> void:
+	var result: Dictionary = await CloudAccount.delete_group(group_id)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "حذف گروه انجام نشد.")), RED)
+		return
+	_show_groups()
+
 func _show_group_chat(group_id: String, group_name: String) -> void:
 	current_page = "group_chat"
 	if chat_poll_timer != null:
@@ -3751,10 +3787,10 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	var header_text := VBoxContainer.new()
 	header_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(header_text)
-	var heading := Label.new()
-	heading.text = group_name
+	var heading := _make_button(group_name, Color("#294c43"), GOLD)
+	heading.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	heading.add_theme_font_size_override("font_size", 20)
-	heading.add_theme_color_override("font_color", GOLD)
+	heading.pressed.connect(func(): _show_group_chat_info(group_id))
 	header_text.add_child(heading)
 	var subtitle := Label.new()
 	subtitle.text = "گفت‌وگوی اعضای باشگاه · پیام‌ها هر چند ثانیه به‌روزرسانی می‌شوند"
@@ -3835,6 +3871,94 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 		chat_poll_timer.timeout.connect(_refresh_global_chat)
 		add_child(chat_poll_timer)
 	chat_poll_timer.start()
+
+func _show_group_chat_info(group_id: String) -> void:
+	current_page = "group_info"
+	if chat_poll_timer != null:
+		chat_poll_timer.stop()
+	_clear_content()
+	_add_page_heading("اطلاعات گروه", "مشخصات باشگاه و اعضای آن")
+	var result: Dictionary = await CloudAccount.get_my_group()
+	if not result.get("ok", false) or result.get("group", null) == null:
+		_set_status(str(result.get("error", "اطلاعات گروه بارگذاری نشد.")), RED)
+		return
+	var group: Dictionary = result.get("group", {})
+	if str(group.get("id", "")) != group_id:
+		_set_status("این گروه دیگر در دسترس حساب تو نیست.", RED)
+		return
+	var members: Array = result.get("members", [])
+	var details := _panel(GOLD)
+	content_box.add_child(details)
+	var detail_box := VBoxContainer.new()
+	detail_box.add_theme_constant_override("separation", 7)
+	details.add_child(detail_box)
+	var group_title := Label.new()
+	group_title.text = str(group.get("name", active_group_chat_name))
+	group_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	group_title.add_theme_font_size_override("font_size", 22)
+	group_title.add_theme_color_override("font_color", GOLD)
+	detail_box.add_child(group_title)
+	var description := Label.new()
+	description.text = str(group.get("description", "")).strip_edges()
+	if description.text.is_empty():
+		description.text = "برای این گروه توضیحی ثبت نشده است."
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	description.add_theme_color_override("font_color", MUTED)
+	detail_box.add_child(description)
+	var meta := Label.new()
+	meta.text = "سطح %d از ۳ · اعضا %d از %d نفر" % [int(group.get("group_level", 1)), members.size(), int(group.get("capacity", 20))]
+	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meta.add_theme_color_override("font_color", CREAM)
+	detail_box.add_child(meta)
+	var leader_id := str(group.get("leader_id", ""))
+	for member in members:
+		var player: Dictionary = member.get("player", {})
+		if str(member.get("user_id", "")) == leader_id:
+			var leader_label := Label.new()
+			leader_label.text = "رهبر گروه: " + _safe_player_name(player.get("display_name", null))
+			leader_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			leader_label.add_theme_color_override("font_color", GOLD)
+			detail_box.add_child(leader_label)
+	var members_heading := Label.new()
+	members_heading.text = "اعضای گروه (%d)" % members.size()
+	members_heading.add_theme_font_size_override("font_size", 19)
+	members_heading.add_theme_color_override("font_color", GOLD)
+	content_box.add_child(members_heading)
+	for member in members:
+		var player: Dictionary = member.get("player", {})
+		var member_id := str(member.get("user_id", ""))
+		var member_role := str(member.get("role", "member"))
+		var member_row := _panel(TEAL if member_role == "leader" else PANEL_ALT)
+		content_box.add_child(member_row)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 9)
+		member_row.add_child(row)
+		var avatar_button := Button.new()
+		avatar_button.flat = true
+		avatar_button.custom_minimum_size = Vector2(52, 52)
+		var avatar := _build_avatar_widget(str(player.get("avatar_path", "")), str(player.get("equipped_frame_id", "frame_default")), 48, str(player.get("equipped_avatar_id", "")))
+		avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		avatar_button.add_child(avatar)
+		avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.add_child(avatar_button)
+		var profile_button := _make_button("%s · %s" % [_safe_player_name(player.get("display_name", null)), _group_role_label(member_role)], Color("#294c43"), CREAM)
+		profile_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		profile_button.custom_minimum_size.y = 48
+		row.add_child(profile_button)
+		if member_id == CloudAccount.user_id:
+			avatar_button.disabled = true
+			profile_button.disabled = true
+		else:
+			var open_member_profile := func():
+				public_profile_return_page = "group_info"
+				_show_public_profile(member_id)
+			avatar_button.pressed.connect(open_member_profile)
+			profile_button.pressed.connect(open_member_profile)
+	var back := _make_button("بازگشت به گفت‌وگوی گروه", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(back, "icons8_group_info_back_chat", "https://img.icons8.com/3d-fluency/96/chat.png")
+	back.pressed.connect(func(): _show_group_chat(group_id, active_group_chat_name))
+	content_box.add_child(back)
 
 func _load_avatar_texture(avatar_file: String) -> Texture2D:
 	var clean_name := avatar_file.trim_prefix("avatar_").get_basename()
@@ -5809,6 +5933,7 @@ func _navigate_back_to(page: String) -> void:
 		"profile": _show_profile()
 		"global_chat": _show_global_chat()
 		"groups": _show_groups()
+		"group_info": _show_group_chat_info(active_group_chat_id)
 		"leaderboard": _show_leaderboard()
 		"duel_invites": _show_duel_invites()
 		"map": _show_map()
