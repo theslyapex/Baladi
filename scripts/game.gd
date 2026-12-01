@@ -4999,7 +4999,7 @@ func _make_background_music() -> AudioStreamWAV:
 		var time := float(sample_index) / float(sample_rate)
 		var bar_index := int(time / 3.0) % 4
 		var chord_phase := fposmod(time, 3.0)
-		var root := chord_roots[bar_index]
+		var root: float = chord_roots[bar_index]
 		var pad := sin(TAU * root * time) * 0.34
 		pad += sin(TAU * root * 1.5 * time) * 0.13
 		pad += sin(TAU * root * 2.0 * time) * 0.09
