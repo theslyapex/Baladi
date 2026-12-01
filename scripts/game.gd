@@ -2032,6 +2032,33 @@ func _set_icons8_home_button_icon(button: Button, cache_name: String, icon_url: 
 		request.queue_free()
 
 
+func _set_icons8_texture_rect_icon(target: TextureRect, cache_name: String, icon_url: String) -> void:
+	if not is_instance_valid(target):
+		return
+	var cache_path := "user://%s.png" % cache_name
+	if FileAccess.file_exists(cache_path):
+		var cached_image := Image.new()
+		if cached_image.load(cache_path) == OK:
+			target.texture = ImageTexture.create_from_image(cached_image)
+			return
+	var request := HTTPRequest.new()
+	request.timeout = 15.0
+	add_child(request)
+	request.request_completed.connect(func(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray):
+		if response_code == 200 and is_instance_valid(target):
+			var image := Image.new()
+			if image.load_png_from_buffer(body) == OK:
+				target.texture = ImageTexture.create_from_image(image)
+				var cache_file := FileAccess.open(cache_path, FileAccess.WRITE)
+				if cache_file != null:
+					cache_file.store_buffer(body)
+		request.queue_free()
+	)
+	var request_error := request.request(icon_url)
+	if request_error != OK:
+		request.queue_free()
+
+
 func _style_home_action_button(button: Button, accent: Color) -> void:
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.add_theme_color_override("font_color", CREAM)
@@ -2102,7 +2129,8 @@ func _show_matchmaking() -> void:
 	random_desc.add_theme_color_override("font_color", CREAM)
 	random_body.add_child(random_desc)
 	var random_button := _make_button("پیدا کردن حریف تصادفی", Color("#287c68"), CREAM)
-	random_button.custom_minimum_size.y = 52
+	random_button.custom_minimum_size.y = 54
+	_set_icons8_home_button_icon(random_button, "icons8_matchmaking_search", "https://img.icons8.com/3d-fluency/96/search.png")
 	random_button.pressed.connect(_start_random_matchmaking)
 	random_body.add_child(random_button)
 	var tag_card := _panel(GOLD)
@@ -2130,13 +2158,18 @@ func _show_matchmaking() -> void:
 	_style_input(tag_input)
 	tag_body.add_child(tag_input)
 	var send_button := _make_button("ارسال درخواست مسابقه", Color("#765a31"), CREAM)
-	send_button.custom_minimum_size.y = 50
+	send_button.custom_minimum_size.y = 52
+	_set_icons8_home_button_icon(send_button, "icons8_matchmaking_add_user", "https://img.icons8.com/3d-fluency/96/add-user-male.png")
 	send_button.pressed.connect(func(): _send_duel_invite_by_tag(tag_input.text))
 	tag_body.add_child(send_button)
 	var invites_button := _make_button("درخواست‌های دریافتی", Color("#385b75"), CREAM)
+	invites_button.custom_minimum_size.y = 52
+	_set_icons8_home_button_icon(invites_button, "icons8_matchmaking_inbox", "https://img.icons8.com/3d-fluency/96/mail.png")
 	invites_button.pressed.connect(_show_duel_invites)
 	content_box.add_child(invites_button)
 	var back := _make_button("بازگشت به نقشه", Color("#203e38"), CREAM)
+	back.custom_minimum_size.y = 50
+	_set_icons8_home_button_icon(back, "icons8_matchmaking_home", "https://img.icons8.com/3d-fluency/96/home.png")
 	back.pressed.connect(_show_map)
 	content_box.add_child(back)
 
@@ -2167,14 +2200,32 @@ func _start_random_matchmaking() -> void:
 	_add_page_heading("در جست‌وجوی حریف...", "در حال بررسی بازیکنان آماده مسابقه")
 	var wait_panel := _panel(GOLD)
 	content_box.add_child(wait_panel)
+	var wait_body := VBoxContainer.new()
+	wait_body.add_theme_constant_override("separation", 10)
+	wait_body.alignment = BoxContainer.ALIGNMENT_CENTER
+	wait_panel.add_child(wait_body)
+	var search_icon := TextureRect.new()
+	search_icon.custom_minimum_size = Vector2(78, 78)
+	search_icon.size = Vector2(78, 78)
+	search_icon.pivot_offset = Vector2(39, 39)
+	search_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	search_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	search_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	wait_body.add_child(search_icon)
+	_set_icons8_texture_rect_icon(search_icon, "icons8_matchmaking_search_spinner", "https://img.icons8.com/3d-fluency/96/search.png")
+	var search_tween := create_tween()
+	search_tween.set_loops()
+	search_tween.tween_property(search_icon, "rotation", TAU, 1.35).from(0.0).set_trans(Tween.TRANS_LINEAR)
 	var wait_label := Label.new()
 	wait_label.text = "در صف حریف‌یابی هستی. این صفحه را باز نگه دار.\nبه‌محض پیدا شدن بازیکن، مسابقه شروع می‌شود."
 	wait_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wait_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	wait_label.add_theme_font_size_override("font_size", 17)
 	wait_label.add_theme_color_override("font_color", CREAM)
-	wait_panel.add_child(wait_label)
+	wait_body.add_child(wait_label)
 	var cancel := _make_button("لغو جست‌وجو", Color("#713e3b"), CREAM)
+	cancel.custom_minimum_size.y = 50
+	_set_icons8_home_button_icon(cancel, "icons8_matchmaking_cancel", "https://img.icons8.com/3d-fluency/96/cancel.png")
 	cancel.pressed.connect(_cancel_random_matchmaking)
 	content_box.add_child(cancel)
 	while is_inside_tree() and current_page == "matchmaking_wait":
