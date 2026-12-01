@@ -67,6 +67,7 @@ var coin_shop_buttons: Dictionary = {}
 var coin_shop_status_label: Label
 var coin_shop_return_page := "settings"
 var pending_bazaar_processing := false
+var pending_bazaar_consuming_tokens: Dictionary = {}
 var exit_button: Button
 var profile_button: Button
 var profile_name_input: LineEdit
@@ -179,6 +180,10 @@ func _ready() -> void:
 			bazaar_billing_plugin.purchase_cancelled.connect(_on_bazaar_purchase_cancelled)
 		if not bazaar_billing_plugin.purchase_failed.is_connected(_on_bazaar_purchase_failed):
 			bazaar_billing_plugin.purchase_failed.connect(_on_bazaar_purchase_failed)
+		if not bazaar_billing_plugin.consume_succeeded.is_connected(_on_bazaar_consume_succeeded):
+			bazaar_billing_plugin.consume_succeeded.connect(_on_bazaar_consume_succeeded)
+		if not bazaar_billing_plugin.consume_failed.is_connected(_on_bazaar_consume_failed):
+			bazaar_billing_plugin.consume_failed.connect(_on_bazaar_consume_failed)
 		bazaar_billing_plugin.connectBilling()
 	back_confirm = ConfirmationDialog.new()
 	back_confirm.title = "خروج از بازی"
@@ -477,6 +482,7 @@ func _retry_pending_bazaar_purchases() -> void:
 
 	pending_bazaar_processing = true
 	var remaining: Array = []
+	var to_consume: Array[String] = []
 	var added_coins := 0
 	var recovered_purchase := false
 	var latest_balance := coins
@@ -499,6 +505,11 @@ func _retry_pending_bazaar_purchases() -> void:
 				recovered_purchase = true
 			else:
 				added_coins += int(result.get("coins_added", 0))
+			var token := str(item.get("purchase_token", ""))
+			if bool(result.get("consume_required", false)):
+				remaining.append(item)
+				if not token.is_empty():
+					to_consume.append(token)
 		else:
 			remaining.append(item)
 			if current_page == "coin_shop":
@@ -517,15 +528,43 @@ func _retry_pending_bazaar_purchases() -> void:
 			coin_label.text = "%d" % coins
 		if current_page == "coin_shop":
 			if added_coins > 0:
-				_set_coin_shop_status("%d سکه با موفقیت به حسابت اضافه شد." % added_coins)
+				_set_coin_shop_status("%d سکه پس از اعتبارسنجی بازار به حسابت اضافه شد." % added_coins)
 			else:
 				_set_coin_shop_status("خرید قبلی بازیابی شد و موجودی سکه به‌روز شد.")
-		_refresh_coin_shop_buttons()
 
+	for token in to_consume:
+		if pending_bazaar_consuming_tokens.has(token):
+			continue
+		if bazaar_billing_plugin != null and bazaar_connected:
+			pending_bazaar_consuming_tokens[token] = true
+			bazaar_billing_plugin.consumeProduct(token)
+		elif current_page == "coin_shop":
+			_set_coin_shop_status("سکه‌ها ثبت شدند؛ برای تکمیل خرید باید دوباره به بازار متصل شوی.")
+	_refresh_coin_shop_buttons()
 
-func _on_push_notification_opened(_payload: String) -> void:
-	if CloudAccount.is_authenticated():
-		await _check_admin_notifications()
+func _on_bazaar_consume_succeeded(purchase_token: String) -> void:
+	pending_bazaar_consuming_tokens.erase(purchase_token)
+	_remove_pending_bazaar_purchase(purchase_token)
+	if current_page == "coin_shop":
+		_set_coin_shop_status("خرید تأیید و در بازار تکمیل شد. سکه‌ها به حسابت اضافه شدند.")
+
+func _on_bazaar_consume_failed(purchase_token: String, message: String) -> void:
+	pending_bazaar_consuming_tokens.erase(purchase_token)
+	push_warning("Baladi Bazaar consume failed: " + message)
+	if current_page == "coin_shop":
+		_set_coin_shop_status("سکه‌ها ثبت شدند، اما تکمیل خرید در بازار انجام نشد. از «بازیابی خریدهای قبلی» دوباره تلاش کن.")
+
+func _remove_pending_bazaar_purchase(purchase_token: String) -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(PENDING_BAZAAR_PATH) != OK:
+		return
+	var items: Array = cfg.get_value("pending", "items", [])
+	var remaining: Array = []
+	for item in items:
+		if item is Dictionary and str(item.get("purchase_token", "")) != purchase_token:
+			remaining.append(item)
+	cfg.set_value("pending", "items", remaining)
+	cfg.save(PENDING_BAZAAR_PATH)
 
 func _request_push_notifications() -> void:
 	if push_notifications_plugin == null or not CloudAccount.is_authenticated():
