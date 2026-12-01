@@ -182,7 +182,10 @@ func sign_up(email: String, password: String, full_name: String) -> Dictionary:
 	if data.has("access_token") and data.has("refresh_token"):
 		_accept_session(data)
 		return {"ok": true, "confirmed": true}
-	return {"ok": true, "confirmed": false}
+	# Supabase intentionally returns a generic response for some existing accounts.
+	# A 2xx response without a session does not prove that a new account was created
+	# or that a confirmation email was actually delivered.
+	return {"ok": true, "confirmed": false, "confirmation_pending": true}
 
 func restore_session() -> bool:
 	var cfg := ConfigFile.new()
