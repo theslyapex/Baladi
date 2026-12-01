@@ -1640,10 +1640,14 @@ func _show_map() -> void:
 			var stage_button := Button.new()
 			stage_button.custom_minimum_size = Vector2(0, 68)
 			stage_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			stage_button.text = "✓" if is_done else ("▶\n%02d" % stage_id if is_current else ("قفل" if not is_open else "%02d" % stage_id))
+			stage_button.text = "✓\n%02d" % stage_id if is_done else ("▶\n%02d" % stage_id if is_current else ("قفل" if not is_open else "%02d" % stage_id))
 			stage_button.tooltip_text = "مرحله %d · %s" % [stage_id, ("تکمیل‌شده" if is_done else ("مرحله فعلی" if is_current else ("باز" if is_open else "قفل‌شده")))]
-			stage_button.disabled = not is_open
-			stage_button.add_theme_font_size_override("font_size", 16 if is_current else 17)
+			# Completed stages remain visible in the map, but can never be opened again.
+			stage_button.disabled = is_done or not is_open
+			stage_button.add_theme_font_size_override("font_size", 14 if is_done else (16 if is_current else 17))
+			if is_done:
+				_set_icons8_home_button_icon(stage_button, "icons8_stage_completed_badge", "https://img.icons8.com/3d-fluency/94/checked-checkbox.png")
+				stage_button.add_theme_constant_override("icon_max_width", 26)
 			stage_button.add_theme_color_override("font_color", Color("#fff4d0") if is_current else (GOLD if is_done else (CREAM if is_open else Color("#71837d"))))
 			stage_button.add_theme_color_override("font_disabled_color", Color("#71837d"))
 			var node_style := StyleBoxFlat.new()
