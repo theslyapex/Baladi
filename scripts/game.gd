@@ -4612,7 +4612,12 @@ func _add_profile_stat(parent: GridContainer, caption: String, value: String, ac
 	stack.add_theme_constant_override("separation", 3)
 	tile.add_child(stack)
 	var number := Label.new()
-	number.text = value
+	var display_value := value.strip_edges()
+	if display_value.ends_with(".0"):
+		var integer_part := display_value.trim_suffix(".0")
+		if integer_part.is_valid_int():
+			display_value = integer_part
+	number.text = display_value
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	number.add_theme_font_size_override("font_size", 21)
 	number.add_theme_color_override("font_color", accent)
