@@ -3310,6 +3310,7 @@ func _show_groups() -> void:
 		else:
 			_render_group_discovery()
 	var back := _make_button("بازگشت به نقشه", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(back, "icons8_groups_back_home", "https://img.icons8.com/3d-fluency/96/home.png")
 	back.pressed.connect(_show_map)
 	content_box.add_child(back)
 
@@ -3335,6 +3336,7 @@ func _render_group_discovery() -> void:
 	_style_input(group_description_input)
 	create_box.add_child(group_description_input)
 	var create_button := _make_button("ساخت گروه · رایگان", Color("#287c68"), CREAM)
+	_set_icons8_home_button_icon(create_button, "icons8_group_create", "https://img.icons8.com/3d-fluency/96/add-user-group-man-man.png")
 	create_button.pressed.connect(_create_group_from_form)
 	create_box.add_child(create_button)
 
@@ -3369,6 +3371,7 @@ func _render_group_discovery() -> void:
 		body.add_child(reward_note)
 		if int(group.get("member_count", 0)) < int(group.get("capacity", 20)):
 			var join := _make_button("درخواست عضویت / ورود", Color("#287c68"), CREAM)
+			_set_icons8_home_button_icon(join, "icons8_group_join", "https://img.icons8.com/3d-fluency/96/add-user-male.png")
 			var group_id := str(group.get("id", ""))
 			join.pressed.connect(func(): _join_group_now(group_id))
 			body.add_child(join)
@@ -3458,6 +3461,7 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 		_style_input(amount_input)
 		contribution_row.add_child(amount_input)
 		var contribute := _make_button("مشارکت", Color("#765a31"), CREAM)
+		_set_icons8_home_button_icon(contribute, "icons8_group_contribute_coins", "https://img.icons8.com/3d-fluency/96/coins.png")
 		contribute.custom_minimum_size = Vector2(95, 44)
 		contribute.pressed.connect(func(): _contribute_to_group(group_id, amount_input.text))
 		contribution_row.add_child(contribute)
@@ -3471,6 +3475,7 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 		var already_claimed := bool(group.get("daily_reward_claimed", false))
 		var claim_label := "پاداش امروز دریافت شد" if already_claimed else "برداشت پاداش امروز · %s سکه" % _format_coin_price(reward_per_day)
 		var claim_reward := _make_button(claim_label, Color("#287c68"), CREAM)
+		_set_icons8_home_button_icon(claim_reward, "icons8_group_daily_reward", "https://img.icons8.com/3d-fluency/96/gift.png")
 		claim_reward.disabled = already_claimed
 		claim_reward.pressed.connect(func(): _claim_group_daily_reward(group_id))
 		level_box.add_child(claim_reward)
@@ -3483,15 +3488,18 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 		level_box.add_child(locked_reward)
 
 	var chat := _make_button("ورود به گفت‌وگوی گروه", Color("#287c68"), CREAM)
+	_set_icons8_home_button_icon(chat, "icons8_group_chat", "https://img.icons8.com/3d-fluency/96/chat.png")
 	chat.pressed.connect(func(): _show_group_chat(group_id, safe_group_name))
 	body.add_child(chat)
 	if role == "leader":
 		var upgrade := _make_button("افزایش ظرفیت به %d نفر · ۵۰٬۰۰۰ سکه" % (capacity + 5), Color("#765a31"), CREAM)
+		_set_icons8_home_button_icon(upgrade, "icons8_group_capacity_upgrade", "https://img.icons8.com/3d-fluency/96/conference.png")
 		upgrade.disabled = coins < 50000
 		upgrade.pressed.connect(func(): _upgrade_my_group(group_id, capacity + 5))
 		body.add_child(upgrade)
 	if role != "leader":
 		var leave := _make_button("ترک گروه", Color("#713e3b"), CREAM)
+		_set_icons8_home_button_icon(leave, "icons8_group_leave", "https://img.icons8.com/3d-fluency/96/exit.png")
 		leave.pressed.connect(func(): _leave_my_group(group_id))
 		body.add_child(leave)
 
@@ -3515,6 +3523,7 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 		var member_avatar := _build_avatar_widget(str(player.get("avatar_path", "")), str(player.get("equipped_frame_id", "frame_default")), 48, str(player.get("equipped_avatar_id", "")))
 		member_top.add_child(member_avatar)
 		var name := _make_button("%s%s  ·  %s" % [_safe_player_name(player.get("display_name", null)), ("  ✓" if bool(player.get("is_verified", false)) else ""), _group_role_label(member_role)], Color("#294c43"), CREAM)
+		_set_icons8_home_button_icon(name, "icons8_group_member_profile", "https://img.icons8.com/3d-fluency/96/user.png")
 		name.custom_minimum_size = Vector2(0, 42)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if member_id == CloudAccount.user_id:
@@ -3529,14 +3538,17 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 					continue
 				var selected_role := str(target_role)
 				var role_button := _make_button("تعیین مقام: %s" % _group_role_label(selected_role), Color("#385b75"), CREAM)
+				_set_icons8_home_button_icon(role_button, "icons8_group_member_role", "https://img.icons8.com/3d-fluency/96/medal.png")
 				role_button.pressed.connect(func(): _change_group_role(group_id, member_id, selected_role))
 				row_box.add_child(role_button)
 			if role == "leader":
 				var transfer := _make_button("واگذاری رهبری", Color("#765a31"), CREAM)
+				_set_icons8_home_button_icon(transfer, "icons8_group_transfer_leadership", "https://img.icons8.com/3d-fluency/96/crown.png")
 				transfer.pressed.connect(func(): _confirm_group_leadership_transfer(group_id, member_id, _safe_player_name(player.get("display_name", null), "این عضو")))
 				row_box.add_child(transfer)
 			if role == "leader" or member_role in ["member", "veteran"]:
 				var remove := _make_button("حذف از گروه", Color("#713e3b"), CREAM)
+				_set_icons8_home_button_icon(remove, "icons8_group_remove_member", "https://img.icons8.com/3d-fluency/96/remove-user-male.png")
 				remove.pressed.connect(func(): _remove_group_member_now(group_id, member_id))
 				row_box.add_child(remove)
 
@@ -3660,10 +3672,12 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	toolbar.add_theme_constant_override("separation", 7)
 	content_box.add_child(toolbar)
 	var sticker_button := _make_button("استیکرهای من", Color("#765a31"), CREAM)
+	_set_icons8_home_button_icon(sticker_button, "icons8_group_chat_stickers", "https://img.icons8.com/3d-fluency/96/stickers.png")
 	sticker_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sticker_button.pressed.connect(_show_sticker_picker)
 	toolbar.add_child(sticker_button)
 	var invites_button := _make_button("دعوت‌های بازی", Color("#294c43"), GOLD)
+	_set_icons8_home_button_icon(invites_button, "icons8_group_chat_duel_invites", "https://img.icons8.com/3d-fluency/96/mail.png")
 	invites_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	invites_button.pressed.connect(_show_duel_invites)
 	toolbar.add_child(invites_button)
@@ -3701,11 +3715,13 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	chat_input.text_changed.connect(func(_text: String): call_deferred("_reveal_group_chat_composer"))
 	composer.add_child(chat_input)
 	var send := _make_button("ارسال", Color("#287c68"), CREAM)
+	_set_icons8_home_button_icon(send, "icons8_group_chat_send", "https://img.icons8.com/3d-fluency/96/sent.png")
 	send.custom_minimum_size = Vector2(76, 48)
 	send.pressed.connect(func(): _send_group_chat_message(group_id, chat_input.text.strip_edges()))
 	composer.add_child(send)
 
 	var back := _make_button("بازگشت به گروه", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(back, "icons8_group_chat_back", "https://img.icons8.com/3d-fluency/96/group.png")
 	back.pressed.connect(_show_groups)
 	content_box.add_child(back)
 	await _refresh_global_chat()
