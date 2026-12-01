@@ -365,6 +365,12 @@ func send_group_chat_message(group_id: String, message_body: String) -> Dictiona
 func send_group_chat_sticker(group_id: String, sticker_id: String) -> Dictionary:
 	return await api("group_chat_send", {"group_id": group_id, "sticker_id": sticker_id})
 
+func create_group_duel_request(group_id: String) -> Dictionary:
+	return await api("group_duel_request_create", {"group_id": group_id})
+
+func accept_group_duel_request(request_id: String) -> Dictionary:
+	return await api("group_duel_request_accept", {"request_id": request_id})
+
 func report_group_chat_message(group_id: String, message_id: int, reason: String) -> Dictionary:
 	return await api("report_group_chat_message", {"group_id": group_id, "message_id": message_id, "reason": reason})
 
