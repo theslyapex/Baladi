@@ -104,6 +104,7 @@ var chat_poll_busy := false
 var active_group_chat_id := ""
 var active_group_chat_name := ""
 var active_group_role := ""
+var group_ad_purchase_busy := false
 var public_profile_return_page := "leaderboard"
 var leaderboard_render_id := 0
 var group_name_input: LineEdit
@@ -3807,7 +3808,11 @@ func _confirm_group_ad_purchase(group_id: String, group_name: String, hours: int
 	dialog.popup_centered()
 
 func _purchase_group_ad(group_id: String, hours: int) -> void:
+	if group_ad_purchase_busy:
+		return
+	group_ad_purchase_busy = true
 	var result: Dictionary = await CloudAccount.purchase_group_ad(group_id, hours)
+	group_ad_purchase_busy = false
 	if not result.get("ok", false):
 		_set_status(str(result.get("error", "خرید تبلیغ باشگاه انجام نشد.")), RED)
 		return
