@@ -102,6 +102,7 @@ var active_group_chat_id := ""
 var active_group_chat_name := ""
 var active_group_role := ""
 var public_profile_return_page := "leaderboard"
+var leaderboard_render_id := 0
 var group_name_input: LineEdit
 var group_description_input: LineEdit
 var duel_mode := false
@@ -4410,6 +4411,8 @@ func _add_leaderboard_icon_text(parent: Control, text_value: String, cache_name:
 
 
 func _show_leaderboard() -> void:
+	leaderboard_render_id += 1
+	var this_render_id := leaderboard_render_id
 	current_page = "leaderboard"
 	_clear_content()
 	_add_section_art("assets/backgrounds/chapter-mountains.svg", 92)
@@ -4424,6 +4427,8 @@ func _show_leaderboard() -> void:
 		_set_status("برای شرکت در رقابت ماهانه و دریافت جایزه، وارد حساب کاربری شو.", GOLD)
 	else:
 		var result: Dictionary = await CloudAccount.get_leaderboard()
+		if this_render_id != leaderboard_render_id or current_page != "leaderboard":
+			return
 		if not result.get("ok", false):
 			_set_status(str(result.get("error", "جدول رتبه‌بندی بارگذاری نشد.")), RED)
 		else:
@@ -4456,8 +4461,13 @@ func _show_leaderboard() -> void:
 			if monthly_players.is_empty():
 				_set_status("هنوز امتیازی برای این ماه ثبت نشده است. اولین نفری باش که وارد رقابت می‌شود!", TEAL)
 			else:
+				var seen_monthly_players: Dictionary = {}
 				for player in monthly_players:
 					var player_id := str(player.get("user_id", ""))
+					if player_id != "" and seen_monthly_players.has(player_id):
+						continue
+					if player_id != "":
+						seen_monthly_players[player_id] = true
 					var rank := int(player.get("rank", 0))
 					var player_name := _safe_player_name(player.get("display_name", null)) + ("  ✓" if bool(player.get("is_verified", false)) else "")
 					var player_experience_level := int(player.get("experience_level", 1))
@@ -4491,8 +4501,13 @@ func _show_leaderboard() -> void:
 					_add_leaderboard_icon_text(content_box, winner_text, "icons8_leaderboard_previous_%d" % winner_rank, winner_icon, 14, CREAM)
 
 			_add_leaderboard_icon_text(content_box, "رتبه‌بندی کلی بازیکنان", "icons8_leaderboard_alltime_heading", "https://img.icons8.com/3d-fluency/96/statistics-report.png", 19, GOLD)
+			var seen_alltime_players: Dictionary = {}
 			for player in result.get("leaderboard", []):
 				var player_id := str(player.get("user_id", ""))
+				if player_id != "" and seen_alltime_players.has(player_id):
+					continue
+				if player_id != "":
+					seen_alltime_players[player_id] = true
 				var rank := int(player.get("rank", 0))
 				var player_name := _safe_player_name(player.get("display_name", null)) + ("  ✓" if bool(player.get("is_verified", false)) else "")
 				var player_experience_level := int(player.get("experience_level", 1))
