@@ -5933,6 +5933,7 @@ func _navigate_back_to(page: String) -> void:
 		"profile": _show_profile()
 		"global_chat": _show_global_chat()
 		"groups": _show_groups()
+		"group_chat": _show_group_chat(active_group_chat_id, active_group_chat_name)
 		"group_info": _show_group_chat_info(active_group_chat_id)
 		"leaderboard": _show_leaderboard()
 		"duel_invites": _show_duel_invites()
