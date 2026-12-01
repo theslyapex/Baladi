@@ -867,6 +867,9 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "start_session") {
+      const { error: ensureError } = await db.from("baladi_game_profiles")
+        .upsert({ user_id: user.id }, { onConflict: "user_id", ignoreDuplicates: true });
+      if (ensureError) throw ensureError;
       const referralCode = String(user.user_metadata?.referral_code || "").trim();
       if (referralCode) {
         const { error: referralError } = await db.rpc("baladi_process_referral", {
@@ -874,9 +877,6 @@ Deno.serve(async (req: Request) => {
         });
         if (referralError) throw referralError;
       }
-      const { error: ensureError } = await db.from("baladi_game_profiles")
-        .upsert({ user_id: user.id }, { onConflict: "user_id", ignoreDuplicates: true });
-      if (ensureError) throw ensureError;
       const { data: staleSessions, error: staleError } = await db.from("baladi_game_sessions")
         .select("id").eq("user_id", user.id).is("ended_at", null);
       if (staleError) throw staleError;
