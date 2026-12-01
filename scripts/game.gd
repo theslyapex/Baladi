@@ -3009,6 +3009,66 @@ func _refresh_global_chat() -> void:
 				print("[Baladi][Chat] message_id=", message.get("id", 0), " body_chars=", message_text.length(), " keys=", message.keys())
 
 			if not requested_group_id.is_empty():
+				var group_request_value: Variant = message.get("group_duel_request", null)
+				if group_request_value is Dictionary:
+					var group_request: Dictionary = group_request_value
+					var request_status := str(group_request.get("status", "pending"))
+					var request_id := str(group_request.get("id", ""))
+					var request_panel := _panel(Color("#c99b45") if request_status == "completed" else Color("#547c6b"))
+					request_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					body.add_child(request_panel)
+					var request_box := VBoxContainer.new()
+					request_box.add_theme_constant_override("separation", 6)
+					request_panel.add_child(request_box)
+					var request_heading := Label.new()
+					request_heading.text = "⚔️ مسابقه دونفره · ۱۰ مرحله"
+					request_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+					request_heading.add_theme_font_size_override("font_size", 17)
+					request_heading.add_theme_color_override("font_color", GOLD)
+					request_box.add_child(request_heading)
+					if request_status == "pending":
+						var pending_label := Label.new()
+						pending_label.text = "در انتظار پذیرش یکی از اعضای گروه" if str(group_request.get("requester_id", "")) == CloudAccount.user_id else "یکی از اعضای گروه این مسابقه را پیشنهاد داده است."
+						pending_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+						pending_label.add_theme_color_override("font_color", CREAM)
+						request_box.add_child(pending_label)
+						if str(group_request.get("requester_id", "")) != CloudAccount.user_id:
+							var accept_button := _make_button("پذیرش و شروع مسابقه", Color("#287c68"), CREAM)
+						accept_button.pressed.connect(_accept_group_duel_request.bind(request_id))
+						request_box.add_child(accept_button)
+					elif request_status == "accepted":
+						var accepted_label := Label.new()
+						accepted_label.text = "درخواست پذیرفته شد · مسابقه در جریان است"
+						accepted_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+						accepted_label.add_theme_color_override("font_color", TEAL)
+						request_box.add_child(accepted_label)
+						var participant_ids := [str(group_request.get("requester_id", "")), str(group_request.get("accepted_by", ""))]
+						if CloudAccount.user_id in participant_ids:
+							var enter_match := _make_button("ورود به مسابقه", Color("#287c68"), CREAM)
+							enter_match.pressed.connect(_show_duel_game.bind(str(group_request.get("match_id", ""))))
+							request_box.add_child(enter_match)
+				elif request_status == "completed":
+						var duel_result: Dictionary = group_request.get("result", {})
+						var result_label := Label.new()
+						if bool(duel_result.get("is_draw", false)):
+							result_label.text = "نتیجه مسابقه: مساوی"
+						else:
+							result_label.text = "برنده مسابقه: %s" % str(duel_result.get("winner_name", "بازیکن"))
+						result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+						result_label.add_theme_font_size_override("font_size", 16)
+						result_label.add_theme_color_override("font_color", GOLD)
+						request_box.add_child(result_label)
+						var players_result := Label.new()
+						players_result.text = "%s  مقابل  %s" % [str(duel_result.get("player_one_name", "بازیکن")), str(duel_result.get("player_two_name", "بازیکن"))]
+						players_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+						players_result.add_theme_color_override("font_color", CREAM)
+						request_box.add_child(players_result)
+				else:
+					var closed_label := Label.new()
+					closed_label.text = "این درخواست دیگر فعال نیست."
+					closed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+					closed_label.add_theme_color_override("font_color", MUTED)
+					request_box.add_child(closed_label)
 				var actions := HBoxContainer.new()
 				actions.mouse_filter = Control.MOUSE_FILTER_PASS
 				actions.add_theme_constant_override("separation", 6)
@@ -4323,6 +4383,32 @@ func _delete_my_group(group_id: String) -> void:
 		return
 	_show_groups()
 
+func _send_group_duel_request(group_id: String) -> void:
+	if guest_mode or not CloudAccount.is_authenticated():
+		_set_status("برای درخواست بازی گروهی باید وارد حساب شوی.", GOLD)
+		return
+	var result: Dictionary = await CloudAccount.create_group_duel_request(group_id)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "ارسال درخواست بازی ناموفق بود.")), RED)
+		return
+	chat_scroll_to_bottom = true
+	_set_status("درخواست بازی ۱۰ مرحله‌ای در گفت‌وگوی گروه ارسال شد.", GREEN)
+	await _refresh_global_chat()
+
+func _accept_group_duel_request(request_id: String) -> void:
+	if guest_mode or request_id.is_empty():
+		return
+	var result: Dictionary = await CloudAccount.accept_group_duel_request(request_id)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "پذیرش درخواست بازی ناموفق بود.")), RED)
+		await _refresh_global_chat()
+		return
+	var match_id := str(result.get("match_id", ""))
+	if match_id.is_empty():
+		_set_status("مسابقه ساخته شد اما شناسه آن دریافت نشد.", RED)
+		return
+	_show_duel_game(match_id)
+
 func _show_group_chat(group_id: String, group_name: String) -> void:
 	current_page = "group_chat"
 	if chat_poll_timer != null:
@@ -4378,6 +4464,11 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	invites_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	invites_button.pressed.connect(_show_duel_invites)
 	toolbar.add_child(invites_button)
+	var group_duel_button := _make_button("درخواست بازی ۱۰ مرحله‌ای", Color("#765a31"), CREAM)
+	_set_icons8_home_button_icon(group_duel_button, "icons8_group_chat_duel_request", "https://img.icons8.com/3d-fluency/96/trophy.png")
+	group_duel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	group_duel_button.pressed.connect(_send_group_duel_request.bind(group_id))
+	toolbar.add_child(group_duel_button)
 
 	chat_scroll_container = ScrollContainer.new()
 	chat_scroll_container.custom_minimum_size = Vector2(0, 300)
