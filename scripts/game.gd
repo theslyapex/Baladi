@@ -1665,8 +1665,15 @@ func _show_settings() -> void:
 	content_box.add_child(sound_panel)
 	var sound_row := HBoxContainer.new()
 	sound_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	sound_row.add_theme_constant_override("separation", 12)
+	sound_row.add_theme_constant_override("separation", 10)
 	sound_panel.add_child(sound_row)
+	var sound_icon := TextureRect.new()
+	sound_icon.custom_minimum_size = Vector2(26, 26)
+	sound_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sound_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sound_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sound_row.add_child(sound_icon)
+	_set_icons8_texture_rect_icon(sound_icon, "icons8_settings_sound", "https://img.icons8.com/fluency/96/speaker.png")
 	var sound_label := Label.new()
 	sound_label.text = "صدای بازی"
 	sound_label.add_theme_font_size_override("font_size", 17)
@@ -1682,23 +1689,39 @@ func _show_settings() -> void:
 	)
 	sound_row.add_child(sound_toggle)
 	var privacy := _make_button("حریم خصوصی و اطلاعات کاربران", Color("#245448"), CREAM)
+	_set_icons8_home_button_icon(privacy, "icons8_settings_privacy", "https://img.icons8.com/fluency/96/privacy.png")
 	privacy.pressed.connect(_show_privacy_info)
 	content_box.add_child(privacy)
 	var faq := _make_button("پرسش‌های متداول", Color("#385b75"), CREAM)
+	_set_icons8_home_button_icon(faq, "icons8_settings_faq", "https://img.icons8.com/fluency/96/faq.png")
 	faq.pressed.connect(_show_game_faq)
 	content_box.add_child(faq)
 	var coins_button := _make_button("خرید سکه از بازار", Color("#765a31"), CREAM)
+	_set_icons8_home_button_icon(coins_button, "icons8_settings_coins", "https://img.icons8.com/fluency/96/coins.png")
 	coins_button.pressed.connect(func(): _show_coin_shop("settings"))
 	content_box.add_child(coins_button)
 	var diamond_panel := _panel(Color("#55c6b5"))
 	content_box.add_child(diamond_panel)
+	var diamond_row := HBoxContainer.new()
+	diamond_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	diamond_row.add_theme_constant_override("separation", 9)
+	diamond_panel.add_child(diamond_row)
+	var diamond_icon := TextureRect.new()
+	diamond_icon.custom_minimum_size = Vector2(34, 34)
+	diamond_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	diamond_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	diamond_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	diamond_row.add_child(diamond_icon)
+	_set_icons8_texture_rect_icon(diamond_icon, "icons8_settings_diamonds", "https://img.icons8.com/fluency/96/diamond.png")
 	var diamond_text := Label.new()
 	diamond_text.text = "الماس‌های تو: %d\nبا هر فصل کامل، یک الماس می‌گیری. اولین تغییر نام رایگان است و دفعات بعد یک الماس هزینه دارد." % diamonds
+	diamond_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	diamond_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	diamond_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	diamond_text.add_theme_color_override("font_color", CREAM)
-	diamond_panel.add_child(diamond_text)
+	diamond_row.add_child(diamond_text)
 	var delete_button := _make_button("حذف حساب بازی و اطلاعات آن", Color("#713e3b"), CREAM)
+	_set_icons8_home_button_icon(delete_button, "icons8_settings_delete", "https://img.icons8.com/fluency/96/delete.png")
 	delete_button.pressed.connect(_confirm_delete_game_account)
 	content_box.add_child(delete_button)
 	var note := Label.new()
@@ -1709,6 +1732,7 @@ func _show_settings() -> void:
 	note.add_theme_color_override("font_color", MUTED)
 	content_box.add_child(note)
 	var back := _make_button("بازگشت", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(back, "icons8_settings_back", "https://img.icons8.com/fluency/96/home.png")
 	back.pressed.connect(_show_map)
 	content_box.add_child(back)
 
