@@ -177,6 +177,14 @@ func sign_up(email: String, password: String, full_name: String) -> Dictionary:
 		"data": {"full_name": full_name.strip_edges()}
 	})
 	if not result.ok:
+		# Only show a duplicate-account error when Supabase explicitly returns one.
+		# Do not probe auth.users or infer account existence from obfuscated 2xx responses.
+		var error_payload = JSON.parse_string(str(result.get("response", "")))
+		if error_payload is Dictionary:
+			var error_code := str(error_payload.get("code", error_payload.get("error_code", ""))).to_lower()
+			var error_message := str(error_payload.get("msg", error_payload.get("message", error_payload.get("error_description", "")))).to_lower()
+			if error_code in ["user_already_exists", "email_exists", "user_already_registered"] or error_message in ["user already registered", "user already exists", "email already registered"]:
+				return {"ok": false, "error": "این ایمیل از قبل حساب دارد. از بخش ورود به حساب استفاده کن."}
 		return result
 	var data: Dictionary = result.data
 	if data.has("access_token") and data.has("refresh_token"):
