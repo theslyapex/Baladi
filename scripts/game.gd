@@ -3308,10 +3308,13 @@ func _show_sticker_picker() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	shell.add_child(scroll)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	grid.add_theme_constant_override("h_separation", 9)
 	grid.add_theme_constant_override("v_separation", 9)
 	scroll.add_child(grid)
@@ -3351,6 +3354,8 @@ func _show_sticker_picker() -> void:
 		tile.custom_minimum_size = Vector2(142, 158)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.focus_mode = Control.FOCUS_NONE
+		# Let touch-drag events bubble to the ScrollContainer while keeping taps clickable.
+		tile.mouse_filter = Control.MOUSE_FILTER_PASS
 		var tile_style := StyleBoxFlat.new()
 		tile_style.bg_color = Color("#183b34")
 		tile_style.border_color = Color("#b99755")
@@ -3362,6 +3367,7 @@ func _show_sticker_picker() -> void:
 		tile.add_theme_stylebox_override("hover", hover_style)
 		var tile_body := VBoxContainer.new()
 		tile_body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tile_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile_body.add_theme_constant_override("separation", 4)
 		tile.add_child(tile_body)
 		var art := TextureRect.new()
@@ -3376,6 +3382,7 @@ func _show_sticker_picker() -> void:
 		tile_body.add_child(art)
 		var name_label := Label.new()
 		name_label.text = str(item.get("display_name", "استیکر"))
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_label.add_theme_font_size_override("font_size", 12)
 		name_label.add_theme_color_override("font_color", CREAM)
