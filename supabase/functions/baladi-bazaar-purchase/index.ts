@@ -183,19 +183,19 @@ Deno.serve(async (req: Request) => {
         already_credited: true,
         coins_added: 0,
         coins: Number(profile?.coins || 0),
-        consume_required: consumptionState === 1,
+        consume_required: consumptionState === 0,
       }, 200, origin);
     }
 
     const hadVerifiedRecord = Boolean(purchase.verified_at) &&
       ["verified", "consuming", "consumed"].includes(String(purchase.status));
-    if (consumptionState === 0 && !hadVerifiedRecord) {
+    if (consumptionState === 1 && !hadVerifiedRecord) {
       return out({ ok: false, error: "این توکن قبلاً مصرف شده و سابقه تأیید معتبری در سرور ندارد." }, 409, origin);
     }
 
     const now = new Date().toISOString();
     const saved = await db.from("baladi_bazaar_purchases").update({
-      status: consumptionState === 0 ? "consumed" : "verified",
+      status: consumptionState === 1 ? "consumed" : "verified",
       validation_response: verification,
       verified_at: purchase.verified_at || now,
       last_error: "",
@@ -216,7 +216,7 @@ Deno.serve(async (req: Request) => {
       already_credited: Boolean(creditResult?.already_credited),
       coins_added: Number(creditResult?.coins_added || coins),
       coins: Number(creditResult?.coins || 0),
-      consume_required: consumptionState === 1,
+      consume_required: consumptionState === 0,
     }, 200, origin);
   } catch (error) {
     console.error("baladi-bazaar-purchase", error);
