@@ -14,6 +14,7 @@ const PRODUCT_COINS: Record<string, number> = {
   coins_6000: 6000,
   coins_12000: 12000,
   coins_25000: 25000,
+  coins_100000: 100000,
 };
 const ALLOWED_ORIGINS = new Set(["https://alishams.ir", "https://www.alishams.ir"]);
 
