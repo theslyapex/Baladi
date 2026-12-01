@@ -22,7 +22,7 @@ class BaladiBazaarBilling(godot: Godot) : GodotPlugin(godot) {
     override fun getPluginName(): String = "BaladiBazaarBilling"
 
     override fun getPluginSignals(): Set<SignalInfo> = setOf(
-        SignalInfo("billing_ready", Boolean::class.javaPrimitiveType!!),
+        SignalInfo("billing_ready", Boolean::class.javaObjectType),
         SignalInfo("billing_error", String::class.java),
         SignalInfo("billing_disconnected"),
         SignalInfo("sku_details_received", String::class.java),
