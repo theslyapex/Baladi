@@ -1929,7 +1929,26 @@ func _show_profile() -> void:
 		)
 		tag_row.add_child(copy_tag)
 
-	_add_leaderboard_icon_text(content_box, "نام نمایشی", "icons8_profile_display_name", "https://img.icons8.com/3d-fluency/96/edit.png", 14, MUTED)
+	var display_name_heading := HBoxContainer.new()
+	display_name_heading.add_theme_constant_override("separation", 5)
+	display_name_heading.custom_minimum_size.y = 24
+	display_name_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_box.add_child(display_name_heading)
+	var display_name_icon := TextureRect.new()
+	display_name_icon.custom_minimum_size = Vector2(18, 18)
+	display_name_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	display_name_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	display_name_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	display_name_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	display_name_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	display_name_heading.add_child(display_name_icon)
+	_set_icons8_texture_rect_icon(display_name_icon, "icons8_profile_display_name", "https://img.icons8.com/3d-fluency/96/edit.png")
+	var display_name_caption := Label.new()
+	display_name_caption.text = "نام نمایشی"
+	display_name_caption.add_theme_font_size_override("font_size", 14)
+	display_name_caption.add_theme_color_override("font_color", MUTED)
+	display_name_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	display_name_heading.add_child(display_name_caption)
 	profile_name_input = LineEdit.new()
 	profile_name_input.text = display_name
 	profile_name_input.placeholder_text = "نامی که در بازی نمایش داده می‌شود"
