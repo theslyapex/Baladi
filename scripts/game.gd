@@ -342,6 +342,11 @@ func _refresh_coin_shop_buttons() -> void:
 		button.text = _coin_shop_button_text(product)
 		button.disabled = guest_mode or not CloudAccount.is_authenticated() or not bazaar_connected or str(bazaar_prices.get(product_id, "")).is_empty()
 
+	if is_instance_valid(home_special_offer_button):
+		var special_product := {"id": "coins_100000", "coins": 100000, "label": "۱۰۰٬۰۰۰ سکه"}
+		home_special_offer_button.text = "پیشنهاد ویژه  ·  " + _coin_shop_button_text(special_product) + "  ·  خرید"
+		home_special_offer_button.disabled = guest_mode or not CloudAccount.is_authenticated() or not bazaar_connected or str(bazaar_prices.get("coins_100000", "")).is_empty()
+
 func _set_coin_shop_status(message: String) -> void:
 	if coin_shop_status_label != null and is_instance_valid(coin_shop_status_label):
 		coin_shop_status_label.text = message
