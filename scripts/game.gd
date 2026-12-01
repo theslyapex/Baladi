@@ -3598,21 +3598,40 @@ func _load_group_directory(search_text: String, results_box: VBoxContainer, is_m
 		if group_id == current_group_id:
 			continue
 		found += 1
-		var card := _panel(TEAL)
+		var is_promoted := bool(group.get("is_promoted", false))
+		var promotion_color := str(group.get("promotion_color", "#1F8A70"))
+		var card := _panel(Color(promotion_color) if is_promoted else TEAL)
+		if is_promoted:
+			var card_style := StyleBoxFlat.new()
+			card_style.bg_color = Color(promotion_color).darkened(0.52)
+			card_style.border_color = Color(promotion_color)
+			card_style.set_border_width_all(2)
+			card_style.set_corner_radius_all(14)
+			card_style.set_content_margin_all(10)
+			card.add_theme_stylebox_override("panel", card_style)
 		results_box.add_child(card)
 		var body := VBoxContainer.new()
 		body.add_theme_constant_override("separation", 5)
 		card.add_child(body)
-		if bool(group.get("is_promoted", false)):
-			var promoted := _make_button("گروه پیشنهادی · تبلیغ فعال", Color("#765a31"), GOLD)
+		if is_promoted:
+			var promoted := _make_button("تبلیغ ویژه · گروه پیشنهادی", Color(promotion_color), CREAM)
 			_set_icons8_home_button_icon(promoted, "icons8_group_promoted_badge", "https://img.icons8.com/fluency/96/advertising.png")
 			promoted.disabled = true
 			body.add_child(promoted)
 		var title := Label.new()
-		title.text = _safe_player_name(group.get("name", null), "گروه")
-		title.add_theme_font_size_override("font_size", 17)
+		var promotion_title := str(group.get("promotion_title", "")).strip_edges()
+		title.text = promotion_title if is_promoted and not promotion_title.is_empty() else _safe_player_name(group.get("name", null), "گروه")
+		title.add_theme_font_size_override("font_size", 18 if is_promoted else 17)
 		title.add_theme_color_override("font_color", CREAM)
 		body.add_child(title)
+		if is_promoted:
+			var ad_description := str(group.get("promotion_description", "")).strip_edges()
+			if not ad_description.is_empty():
+				var ad_copy := Label.new()
+				ad_copy.text = ad_description
+				ad_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				ad_copy.add_theme_color_override("font_color", CREAM)
+				body.add_child(ad_copy)
 		var group_tag := str(group.get("tag", "#--------"))
 		var tag := _make_button("کد اختصاصی: " + group_tag, Color("#385b75"), GOLD)
 		_set_icons8_home_button_icon(tag, "icons8_group_directory_copy_tag", "https://img.icons8.com/3d-fluency/96/copy.png")
@@ -3623,7 +3642,7 @@ func _load_group_directory(search_text: String, results_box: VBoxContainer, is_m
 		body.add_child(tag)
 		var info := Label.new()
 		info.text = "رهبر: %s%s  ·  اعضا: %d / %d  ·  سطح %d" % [_safe_player_name(group.get("leader_name", null)), ("  ✓" if bool(group.get("leader_is_verified", false)) else ""), int(group.get("member_count", 0)), int(group.get("capacity", 20)), int(group.get("group_level", 1))]
-		if bool(group.get("is_promoted", false)):
+		if is_promoted:
 			info.text += "\nپیشنهاد ویژه تا: " + _format_group_ad_expiry(str(group.get("promotion_ends_at", "")))
 		info.add_theme_color_override("font_color", MUTED)
 		body.add_child(info)
@@ -3764,23 +3783,108 @@ func _format_group_ad_expiry(value: String) -> String:
 func _show_group_ad_shop(group_id: String, group_name: String) -> void:
 	current_page = "group_ad_shop"
 	_clear_content()
-	_add_page_heading("تبلیغ باشگاه", "با نمایش در گروه‌های پیشنهادی، اعضای تازه جذب کن")
+	_add_page_heading("تبلیغ باشگاه", "ظاهر و پیام تبلیغ را پیش از خرید شخصی‌سازی کن")
+
 	var balance := Label.new()
 	balance.text = "موجودی فعلی: %s سکه" % _format_coin_price(coins)
 	balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	balance.add_theme_color_override("font_color", GOLD)
 	balance.add_theme_font_size_override("font_size", 17)
 	content_box.add_child(balance)
+
 	var info := Label.new()
-	info.text = "گروه «%s» پس از خرید، در ابتدای فهرست گروه‌ها با نشان پیشنهادی نمایش داده می‌شود. خرید جدید به پایان تبلیغ فعال اضافه خواهد شد." % group_name
+	info.text = "نام و توضیحات تبلیغ فقط در آگهی نمایش داده می‌شوند و نام اصلی باشگاه را تغییر نمی‌دهند."
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_theme_color_override("font_color", MUTED)
 	content_box.add_child(info)
+
+	var title_heading := _make_button("نام نمایشی تبلیغ", Color("#294c43"), CREAM)
+	_set_icons8_home_button_icon(title_heading, "icons8_group_ad_title", "https://img.icons8.com/fluency/96/edit.png")
+	title_heading.disabled = true
+	content_box.add_child(title_heading)
+	var ad_title_input := LineEdit.new()
+	ad_title_input.text = group_name.substr(0, 32)
+	ad_title_input.max_length = 32
+	ad_title_input.placeholder_text = "مثلاً: باشگاه حرفه‌ای واژه‌بازها"
+	ad_title_input.custom_minimum_size.y = 46
+	content_box.add_child(ad_title_input)
+
+	var description_heading := _make_button("توضیحات تبلیغ · حداکثر ۲۲۰ نویسه", Color("#294c43"), CREAM)
+	_set_icons8_home_button_icon(description_heading, "icons8_group_ad_description", "https://img.icons8.com/fluency/96/feedback.png")
+	description_heading.disabled = true
+	content_box.add_child(description_heading)
+	var ad_description_input := TextEdit.new()
+	ad_description_input.placeholder_text = "در چند جمله کوتاه، باشگاه و دلیل عضویت در آن را معرفی کن..."
+	ad_description_input.custom_minimum_size = Vector2(0, 104)
+	ad_description_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	content_box.add_child(ad_description_input)
+	var description_counter := Label.new()
+	description_counter.text = "۰ / ۲۲۰ نویسه"
+	description_counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	description_counter.add_theme_color_override("font_color", MUTED)
+	content_box.add_child(description_counter)
+
+	var color_heading := _make_button("رنگ نمایش تبلیغ", Color("#294c43"), CREAM)
+	_set_icons8_home_button_icon(color_heading, "icons8_group_ad_color", "https://img.icons8.com/fluency/96/color-palette.png")
+	color_heading.disabled = true
+	content_box.add_child(color_heading)
+	var color_option := OptionButton.new()
+	color_option.custom_minimum_size.y = 44
+	var palettes := [
+		{"name": "زمردی", "hex": "#1F8A70"},
+		{"name": "آبی اقیانوسی", "hex": "#2673C9"},
+		{"name": "بنفش", "hex": "#7956B8"},
+		{"name": "زرشکی", "hex": "#B83D52"},
+		{"name": "کهربایی", "hex": "#B7791F"},
+		{"name": "دودی", "hex": "#455A64"},
+		{"name": "صورتی", "hex": "#C04E78"}
+	]
+	for palette in palettes:
+		color_option.add_item(str(palette.name))
+		color_option.set_item_metadata(color_option.item_count - 1, str(palette.hex))
+	color_option.select(0)
+	content_box.add_child(color_option)
+
+	var preview_heading := _make_button("پیش‌نمایش زنده تبلیغ", Color("#294c43"), CREAM)
+	_set_icons8_home_button_icon(preview_heading, "icons8_group_ad_preview", "https://img.icons8.com/fluency/96/preview.png")
+	preview_heading.disabled = true
+	content_box.add_child(preview_heading)
+	var preview_panel := PanelContainer.new()
+	content_box.add_child(preview_panel)
+	var preview_body := VBoxContainer.new()
+	preview_body.add_theme_constant_override("separation", 7)
+	preview_panel.add_child(preview_body)
+	var preview_title := Label.new()
+	preview_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preview_title.add_theme_font_size_override("font_size", 19)
+	preview_title.add_theme_color_override("font_color", CREAM)
+	preview_body.add_child(preview_title)
+	var preview_description := Label.new()
+	preview_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	preview_description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preview_description.add_theme_color_override("font_color", CREAM)
+	preview_body.add_child(preview_description)
+
+	ad_title_input.text_changed.connect(func(_value: String):
+		_update_group_ad_preview(ad_title_input, ad_description_input, color_option, preview_panel, preview_title, preview_description, description_counter)
+	)
+	ad_description_input.text_changed.connect(func():
+		_update_group_ad_preview(ad_title_input, ad_description_input, color_option, preview_panel, preview_title, preview_description, description_counter)
+	)
+	color_option.item_selected.connect(func(_index: int):
+		_update_group_ad_preview(ad_title_input, ad_description_input, color_option, preview_panel, preview_title, preview_description, description_counter)
+	)
+	_update_group_ad_preview(ad_title_input, ad_description_input, color_option, preview_panel, preview_title, preview_description, description_counter)
+
 	var prices := [
 		[12, 10000], [24, 19000], [36, 28000], [48, 36000], [60, 42000],
 		[72, 47000], [100, 50000], [200, 105000], [300, 200000], [400, 295000]
 	]
+	var offers_heading := _make_button("مدت و هزینه انتشار", Color("#294c43"), CREAM)
+	_set_icons8_home_button_icon(offers_heading, "icons8_group_ad_duration", "https://img.icons8.com/fluency/96/clock.png")
+	offers_heading.disabled = true
+	content_box.add_child(offers_heading)
 	for offer in prices:
 		var hours := int(offer[0])
 		var price := int(offer[1])
@@ -3788,30 +3892,57 @@ func _show_group_ad_shop(group_id: String, group_name: String) -> void:
 		_set_icons8_home_button_icon(offer_button, "icons8_group_ad_offer_%d" % hours, "https://img.icons8.com/fluency/96/megaphone.png")
 		offer_button.disabled = coins < price
 		offer_button.custom_minimum_size.y = 48
-		offer_button.pressed.connect(func(): _confirm_group_ad_purchase(group_id, group_name, hours, price))
+		offer_button.pressed.connect(func():
+			var selected_color := str(color_option.get_item_metadata(color_option.selected))
+			_confirm_group_ad_purchase(group_id, group_name, hours, price, ad_title_input.text.strip_edges(), ad_description_input.text.strip_edges(), selected_color)
+		)
 		content_box.add_child(offer_button)
+
 	var back := _make_button("بازگشت به گروه", PANEL_ALT, CREAM)
 	_set_icons8_home_button_icon(back, "icons8_group_ad_back", "https://img.icons8.com/3d-fluency/96/group.png")
 	back.pressed.connect(func(): _show_groups())
 	content_box.add_child(back)
 
-func _confirm_group_ad_purchase(group_id: String, group_name: String, hours: int, price: int) -> void:
+
+func _update_group_ad_preview(title_input: LineEdit, description_input: TextEdit, color_option: OptionButton, preview_panel: PanelContainer, preview_title: Label, preview_description: Label, counter: Label) -> void:
+	if not is_instance_valid(title_input) or not is_instance_valid(description_input) or not is_instance_valid(color_option):
+		return
+	if description_input.text.length() > 220:
+		description_input.text = description_input.text.substr(0, 220)
+	var title_text := title_input.text.strip_edges()
+	var description_text := description_input.text.strip_edges()
+	preview_title.text = title_text if not title_text.is_empty() else "نام تبلیغ شما"
+	preview_description.text = description_text if not description_text.is_empty() else "توضیحات تبلیغ شما اینجا نمایش داده می‌شود."
+	counter.text = "%d / ۲۲۰ نویسه" % description_input.text.length()
+	var selected_color := str(color_option.get_item_metadata(color_option.selected))
+	if selected_color.is_empty():
+		selected_color = "#1F8A70"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(selected_color).darkened(0.38)
+	style.border_color = Color(selected_color)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(14)
+	style.set_content_margin_all(12)
+	preview_panel.add_theme_stylebox_override("panel", style)
+
+
+func _confirm_group_ad_purchase(group_id: String, group_name: String, hours: int, price: int, ad_title: String, ad_description: String, ad_color: String) -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "تأیید خرید تبلیغ باشگاه"
-	dialog.dialog_text = "برای تبلیغ «%s» به مدت %d ساعت، %s سکه از موجودی تو کسر می‌شود. ادامه می‌دهی؟" % [group_name, hours, _format_coin_price(price)]
+	dialog.dialog_text = "تبلیغ «%s» برای گروه «%s» به مدت %d ساعت منتشر می‌شود. %s سکه کسر خواهد شد." % [ad_title, group_name, hours, _format_coin_price(price)]
 	dialog.ok_button_text = "خرید و ثبت تبلیغ"
 	dialog.cancel_button_text = "انصراف"
-	dialog.confirmed.connect(func(): _purchase_group_ad(group_id, hours))
+	dialog.confirmed.connect(func(): _purchase_group_ad(group_id, hours, ad_title, ad_description, ad_color))
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.confirmed.connect(dialog.queue_free)
 	add_child(dialog)
 	dialog.popup_centered()
 
-func _purchase_group_ad(group_id: String, hours: int) -> void:
+func _purchase_group_ad(group_id: String, hours: int, ad_title: String, ad_description: String, ad_color: String) -> void:
 	if group_ad_purchase_busy:
 		return
 	group_ad_purchase_busy = true
-	var result: Dictionary = await CloudAccount.purchase_group_ad(group_id, hours)
+	var result: Dictionary = await CloudAccount.purchase_group_ad(group_id, hours, ad_title, ad_description, ad_color)
 	group_ad_purchase_busy = false
 	if not result.get("ok", false):
 		_set_status(str(result.get("error", "خرید تبلیغ باشگاه انجام نشد.")), RED)
