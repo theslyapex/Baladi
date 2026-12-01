@@ -819,10 +819,14 @@ Deno.serve(async (req: Request) => {
         return out({ error: "اطلاعات واژه یا مسابقه معتبر نیست." }, 400, origin);
       const { data, error } = await db.rpc("baladi_duel_submit_word", { p_user_id: user.id, p_match_id: matchId, p_word: word });
       if (error) return out({ error: error.message || "بررسی واژه انجام نشد." }, 409, origin);
-      const { data: profile, error: profileError } = await db.from("baladi_game_profiles")
-        .select("coins,wins,losses,current_level,display_name,xp_total,experience_level").eq("user_id", user.id).single();
-      if (profileError) throw profileError;
-      return out({ ok: true, result: data, profile }, 200, origin);
+      // A profile read is only needed when the entire match is completed and rewards are applied.
+      if (data?.match_complete) {
+        const { data: profile, error: profileError } = await db.from("baladi_game_profiles")
+          .select("coins,wins,losses,current_level,display_name,xp_total,experience_level").eq("user_id", user.id).single();
+        if (profileError) throw profileError;
+        return out({ ok: true, result: data, profile }, 200, origin);
+      }
+      return out({ ok: true, result: data }, 200, origin);
     }
 
     if (action === "duel_spend_hint") {
