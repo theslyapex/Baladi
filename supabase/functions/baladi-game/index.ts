@@ -555,6 +555,30 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, result: data }, 200, origin);
     }
 
+    if (action === "matchmaking_join") {
+      const { data, error } = await db.rpc("baladi_matchmaking_join", {
+        p_user_id: user.id
+      });
+      if (error) return out({ error: error.message || "ورود به صف حریف‌یابی انجام نشد." }, 409, origin);
+      return out({ ok: true, ...(data || {}) }, 200, origin);
+    }
+
+    if (action === "matchmaking_status") {
+      const { data, error } = await db.rpc("baladi_matchmaking_status", {
+        p_user_id: user.id
+      });
+      if (error) return out({ error: error.message || "وضعیت حریف‌یابی دریافت نشد." }, 409, origin);
+      return out({ ok: true, ...(data || {}) }, 200, origin);
+    }
+
+    if (action === "matchmaking_cancel") {
+      const { data, error } = await db.rpc("baladi_matchmaking_cancel", {
+        p_user_id: user.id
+      });
+      if (error) return out({ error: error.message || "لغو حریف‌یابی انجام نشد." }, 409, origin);
+      return out({ ok: true, ...(data || {}) }, 200, origin);
+    }
+
     if (action === "active_duel") {
       const { data: match, error } = await db.from("baladi_duel_matches")
         .select("id,status,started_at")
