@@ -393,6 +393,35 @@ Deno.serve(async (req: Request) => {
       })) }, 200, origin);
     }
 
+    if (action === "group_details") {
+      const groupId = String(body?.group_id || "");
+      if (!uuid(groupId)) return out({ error: "شناسه گروه معتبر نیست." }, 400, origin);
+      const { data: group, error: groupError } = await db.from("baladi_groups")
+        .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,created_at")
+        .eq("id", groupId).maybeSingle();
+      if (groupError) throw groupError;
+      if (!group) return out({ error: "گروه پیدا نشد یا دیگر در دسترس نیست." }, 404, origin);
+      const { data: members, error: membersError } = await db.from("baladi_group_members")
+        .select("user_id,role,joined_at").eq("group_id", groupId).order("joined_at", { ascending: true });
+      if (membersError) throw membersError;
+      const memberIds = (members || []).map((member: any) => member.user_id);
+      const { data: profiles, error: profilesError } = memberIds.length
+        ? await db.from("baladi_game_profiles")
+          .select("user_id,display_name,current_level,avatar_path,equipped_frame_id,equipped_avatar_id,wins,losses,is_verified")
+          .in("user_id", memberIds)
+        : { data: [], error: null };
+      if (profilesError) throw profilesError;
+      const profileMap = new Map((profiles || []).map((profile: any) => [profile.user_id, profile]));
+      return out({
+        ok: true,
+        group,
+        members: (members || []).map((member: any) => ({
+          ...member,
+          player: profileMap.get(member.user_id) || { display_name: "بازیکن" }
+        }))
+      }, 200, origin);
+    }
+
     if (action === "my_group") {
       const { data: membership, error } = await db.from("baladi_group_members")
         .select("group_id,role,joined_at").eq("user_id", user.id).maybeSingle();
@@ -424,6 +453,22 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await db.rpc("baladi_create_group", { p_user_id: user.id, p_name: name, p_description: description });
       if (error) return out({ error: error.message || "ساخت گروه انجام نشد." }, 409, origin);
       return out({ ok: true, ...data }, 201, origin);
+    }
+
+    if (action === "update_group_description") {
+      const groupId = String(body?.group_id || "");
+      const description = String(body?.description || "").trim();
+      if (!uuid(groupId)) return out({ error: "شناسه گروه معتبر نیست." }, 400, origin);
+      if (description.length > 500) return out({ error: "توضیحات گروه حداکثر می‌تواند ۵۰۰ نویسه باشد." }, 400, origin);
+      const { data: membership, error: membershipError } = await db.from("baladi_group_members")
+        .select("role").eq("group_id", groupId).eq("user_id", user.id).maybeSingle();
+      if (membershipError) throw membershipError;
+      if (!membership || membership.role !== "leader")
+        return out({ error: "فقط رهبر گروه می‌تواند توضیحات باشگاه را ویرایش کند." }, 403, origin);
+      const { error: updateError } = await db.from("baladi_groups")
+        .update({ description, updated_at: new Date().toISOString() }).eq("id", groupId);
+      if (updateError) throw updateError;
+      return out({ ok: true, description }, 200, origin);
     }
 
     if (action === "join_group") {
