@@ -313,6 +313,12 @@ func fetch_groups(search_text: String = "") -> Dictionary:
 func get_my_group() -> Dictionary:
 	return await api("my_group")
 
+func get_group_details(group_id: String) -> Dictionary:
+	return await api("group_details", {"group_id": group_id})
+
+func update_group_description(group_id: String, description: String) -> Dictionary:
+	return await api("update_group_description", {"group_id": group_id, "description": description})
+
 func create_group(group_name: String, description: String = "") -> Dictionary:
 	return await api("create_group", {"name": group_name, "description": description})
 
