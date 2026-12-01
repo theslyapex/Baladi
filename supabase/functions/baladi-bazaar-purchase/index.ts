@@ -4,9 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-const BAZAAR_CLIENT_ID = Deno.env.get("CAFEBAZAAR_CLIENT_ID") || "";
-const BAZAAR_CLIENT_SECRET = Deno.env.get("CAFEBAZAAR_CLIENT_SECRET") || "";
-const BAZAAR_REFRESH_TOKEN = Deno.env.get("CAFEBAZAAR_REFRESH_TOKEN") || "";
+const BAZAAR_PISHKHAN_API_SECRET = Deno.env.get("CAFEBAZAAR_PISHKHAN_API_SECRET") || "";
 const PACKAGE_NAME = "ir.alishams.baladi";
 const BAZAAR_BASE = "https://pardakht.cafebazaar.ir/devapi/v2/api";
 const BAZAAR_TOKEN_URL = "https://pardakht.cafebazaar.ir/devapi/v2/auth/token/";
@@ -43,36 +41,10 @@ function safeJson(value: string): Record<string, unknown> {
   }
 }
 
-async function getBazaarAccessToken(): Promise<string> {
-  if (!BAZAAR_CLIENT_ID || !BAZAAR_CLIENT_SECRET || !BAZAAR_REFRESH_TOKEN) {
-    throw new Error("Bazaar OAuth credentials are not configured.");
-  }
-
-  const form = new URLSearchParams();
-  form.set("grant_type", "refresh_token");
-  form.set("client_id", BAZAAR_CLIENT_ID);
-  form.set("client_secret", BAZAAR_CLIENT_SECRET);
-  form.set("refresh_token", BAZAAR_REFRESH_TOKEN);
-
-  const response = await fetch(BAZAAR_TOKEN_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      "Accept": "application/json",
-    },
-    body: form.toString(),
-  });
-  const result = safeJson(await response.text());
-  const accessToken = String(result.access_token || "");
-  if (!response.ok || !accessToken) {
-    console.error("Bazaar OAuth token refresh failed:", response.status, String(result.error || ""));
-    throw new Error("Could not obtain a Bazaar API access token.");
-  }
-  return accessToken;
-}
-
 async function validateBazaarPurchase(productId: string, purchaseToken: string) {
-  const accessToken = await getBazaarAccessToken();
+  if (!BAZAAR_PISHKHAN_API_SECRET) {
+    throw new Error("Bazaar Pishkhan API secret is not configured.");
+  }
   const url = BAZAAR_BASE + "/validate/" +
     encodeURIComponent(PACKAGE_NAME) + "/inapp/" +
     encodeURIComponent(productId) + "/purchases/" +
@@ -81,7 +53,7 @@ async function validateBazaarPurchase(productId: string, purchaseToken: string) 
   const response = await fetch(url, {
     method: "GET",
     headers: {
-      "Authorization": "Bearer " + accessToken,
+      "CAFEBAZAAR-PISHKHAN-API-SECRET": BAZAAR_PISHKHAN_API_SECRET,
       "Accept": "application/json",
     },
   });
@@ -99,8 +71,8 @@ Deno.serve(async (req: Request) => {
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SERVICE_ROLE_KEY) {
       return out({ ok: false, error: "تنظیمات سرور بازی کامل نیست." }, 503, origin);
     }
-    if (!BAZAAR_CLIENT_ID || !BAZAAR_CLIENT_SECRET || !BAZAAR_REFRESH_TOKEN) {
-      return out({ ok: false, error: "اعتبارنامه امن API بازار در تنظیمات Supabase ثبت نشده است." }, 503, origin);
+    if (!BAZAAR_PISHKHAN_API_SECRET) {
+      return out({ ok: false, error: "توکن API پیشخان بازار در تنظیمات امن Supabase ثبت نشده است." }, 503, origin);
     }
 
     const authorization = req.headers.get("Authorization") || "";
