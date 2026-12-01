@@ -451,6 +451,8 @@ func _return_from_coin_shop() -> void:
 	coin_shop_buttons.clear()
 	if coin_shop_return_page == "sticker_picker":
 		_show_global_sticker_picker()
+	elif coin_shop_return_page == "cosmetic_shop":
+		_show_cosmetic_shop()
 	else:
 		_show_settings()
 
@@ -3627,13 +3629,14 @@ func _show_global_sticker_picker() -> void:
 				price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				price_label.add_theme_color_override("font_color", GOLD)
 				card_body.add_child(price_label)
-				var action_text := "ارسال استیکر" if owned.has(sticker_id) else "خرید · %s سکه" % _format_coin_price(item.get("price_coins", 0))
+				var sticker_price := int(item.get("price_coins", 0))
+				var action_text := "ارسال استیکر" if owned.has(sticker_id) else "خرید · %s سکه" % _format_coin_price(sticker_price)
 				var action := _make_button(action_text, Color("#765a31"), CREAM)
 				action.pressed.connect(func():
 					if owned.has(sticker_id):
 						_send_global_chat_sticker(sticker_id)
 					else:
-						_purchase_sticker(sticker_id)
+						_purchase_sticker(sticker_id, sticker_price)
 				)
 				card_body.add_child(action)
 		else:
@@ -3648,10 +3651,61 @@ func _show_global_sticker_picker() -> void:
 	)
 	content_box.add_child(back)
 
-func _purchase_sticker(sticker_id: String) -> void:
+func _show_insufficient_coins_popup(return_page: String) -> void:
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.01, 0.04, 0.035, 0.82)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.z_index = 220
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.offset_left = 20
+	center.offset_right = -20
+	overlay.add_child(center)
+	var card := _panel(GOLD)
+	card.custom_minimum_size = Vector2(300, 0)
+	center.add_child(card)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	card.add_child(body)
+	var title := Label.new()
+	title.text = "سکه‌ات کافی نیست!"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", GOLD)
+	body.add_child(title)
+	var message := Label.new()
+	message.text = "برای خرید این آیتم به سکه بیشتری نیاز داری. می‌توانی از فروشگاه، بسته سکه تهیه کنی."
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message.add_theme_color_override("font_color", CREAM)
+	body.add_child(message)
+	var topup := _make_button("رفتن به صفحه خرید سکه", Color("#765a31"), CREAM)
+	topup.pressed.connect(func():
+		overlay.queue_free()
+		_show_coin_shop(return_page)
+	)
+	body.add_child(topup)
+	var close := _make_button("فعلاً نه", PANEL_ALT, CREAM)
+	close.pressed.connect(overlay.queue_free)
+	body.add_child(close)
+
+func _is_insufficient_coins_error(message: String) -> bool:
+	var normalized := message.to_lower()
+	return normalized.contains("insufficient") or normalized.contains("not enough coins") or normalized.contains("سکه کافی") or normalized.contains("موجودی سکه")
+
+func _purchase_sticker(sticker_id: String, price_coins: int) -> void:
+	if coins < price_coins:
+		_show_insufficient_coins_popup("sticker_picker")
+		return
 	var result: Dictionary = await CloudAccount.purchase_cosmetic(sticker_id)
 	if not result.get("ok", false):
-		_set_status(str(result.get("error", "خرید استیکر انجام نشد.")), RED)
+		var error_message := str(result.get("error", "خرید استیکر انجام نشد."))
+		if _is_insufficient_coins_error(error_message):
+			_show_insufficient_coins_popup("sticker_picker")
+		else:
+			_set_status(error_message, RED)
 		return
 	_apply_cloud_profile(result.get("profile", {}))
 	_show_global_sticker_picker()
@@ -4997,16 +5051,24 @@ func _show_cosmetic_shop() -> void:
 				body.add_child(bought)
 		else:
 			var buy := _make_button("خرید", Color("#765a31"), CREAM)
-			buy.pressed.connect(func(): _purchase_cosmetic(item_id))
+			var item_price := int(item.get("price_coins", 0))
+			buy.pressed.connect(func(): _purchase_cosmetic(item_id, item_price))
 			body.add_child(buy)
 	var back := _make_button("بازگشت به پروفایل", PANEL_ALT, CREAM)
 	back.pressed.connect(_show_profile)
 	content_box.add_child(back)
 
-func _purchase_cosmetic(cosmetic_id: String) -> void:
+func _purchase_cosmetic(cosmetic_id: String, price_coins: int) -> void:
+	if coins < price_coins:
+		_show_insufficient_coins_popup("cosmetic_shop")
+		return
 	var result: Dictionary = await CloudAccount.purchase_cosmetic(cosmetic_id)
 	if not result.get("ok", false):
-		_set_status(str(result.get("error", "خرید انجام نشد.")), RED)
+		var error_message := str(result.get("error", "خرید انجام نشد."))
+		if _is_insufficient_coins_error(error_message):
+			_show_insufficient_coins_popup("cosmetic_shop")
+		else:
+			_set_status(error_message, RED)
 		return
 	_apply_cloud_profile(result.get("profile", {}))
 	_animate_coin_reward(-int(result.get("item", {}).get("price_coins", 0)))
