@@ -2,9 +2,7 @@ package ir.alishams.baladi.billing
 
 import androidx.activity.ComponentActivity
 import ir.cafebazaar.poolakey.Connection
-import ir.cafebazaar.poolakey.ConnectionState
 import ir.cafebazaar.poolakey.Payment
-import ir.cafebazaar.poolakey.callback.ConnectionCallback
 import ir.cafebazaar.poolakey.config.PaymentConfiguration
 import ir.cafebazaar.poolakey.config.SecurityCheck
 import ir.cafebazaar.poolakey.request.PurchaseRequest
@@ -28,6 +26,8 @@ class BaladiBazaarBilling(godot: Godot) : GodotPlugin(godot) {
         SignalInfo("billing_error", String::class.java),
         SignalInfo("billing_disconnected"),
         SignalInfo("sku_details_received", String::class.java),
+        SignalInfo("unconsumed_purchases_received", String::class.java),
+        SignalInfo("unconsumed_purchases_failed", String::class.java),
         SignalInfo("sku_details_failed", String::class.java),
         SignalInfo("purchase_started", String::class.java),
         SignalInfo("purchase_succeeded", String::class.java, String::class.java, String::class.java, String::class.java),
@@ -126,6 +126,40 @@ class BaladiBazaarBilling(godot: Godot) : GodotPlugin(godot) {
                 }
             } catch (error: Throwable) {
                 emitSignal("sku_details_failed", error.message ?: "خواندن فهرست بسته‌های بازار ناموفق بود.")
+            }
+        }
+    }
+
+    @UsedByGodot
+    fun queryUnconsumedPurchases() {
+        runOnHostThread {
+            val currentPayment = payment
+            if (!connected || currentPayment == null) {
+                emitSignal("unconsumed_purchases_failed", "اتصال به بازار برقرار نیست.")
+                return@runOnHostThread
+            }
+
+            try {
+                currentPayment.getPurchasedProducts {
+                    querySucceed { purchases ->
+                        val result = JSONArray()
+                        purchases.forEach { info ->
+                            result.put(
+                                JSONObject()
+                                    .put("product_id", info.productId)
+                                    .put("purchase_token", info.purchaseToken)
+                                    .put("order_id", info.orderId)
+                                    .put("developer_payload", info.payload)
+                            )
+                        }
+                        emitSignal("unconsumed_purchases_received", result.toString())
+                    }
+                    queryFailed { error ->
+                        emitSignal("unconsumed_purchases_failed", error.message ?: "بازیابی خریدهای قبلی از بازار ناموفق بود.")
+                    }
+                }
+            } catch (error: Throwable) {
+                emitSignal("unconsumed_purchases_failed", error.message ?: "بازیابی خریدهای قبلی از بازار ناموفق بود.")
             }
         }
     }
