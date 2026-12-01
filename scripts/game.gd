@@ -3568,7 +3568,7 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 	var group_tag := str(group.get("tag", ""))
 	if not group_tag.is_empty():
 		var tag_button := _make_button("کد اختصاصی گروه: " + group_tag, Color("#385b75"), CREAM)
-		_set_icons8_home_button_icon(tag_button, "icons8_group_tag_copy", "https://img.icons8.com/3d-fluency/96/copy.png")
+		_set_icons8_home_button_icon(tag_button, "icons8_group_tag_copy_fluency", "https://img.icons8.com/fluency/96/copy.png")
 		tag_button.pressed.connect(func():
 			DisplayServer.clipboard_set(group_tag)
 			_set_status("کد گروه کپی شد: " + group_tag, GOLD)
@@ -3650,7 +3650,7 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 	body.add_child(chat)
 	if role == "leader":
 		var delete_group := _make_button("حذف کامل گروه", Color("#713e3b"), CREAM)
-		_set_icons8_home_button_icon(delete_group, "icons8_group_delete", "https://img.icons8.com/3d-fluency/96/delete-group.png")
+		_set_icons8_home_button_icon(delete_group, "icons8_group_delete_fluency", "https://img.icons8.com/fluency/96/delete.png")
 		delete_group.pressed.connect(func(): _confirm_group_delete(group_id, safe_group_name))
 		body.add_child(delete_group)
 		var upgrade := _make_button("افزایش ظرفیت به %d نفر · ۵۰٬۰۰۰ سکه" % (capacity + 5), Color("#765a31"), CREAM)
