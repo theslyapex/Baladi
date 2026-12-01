@@ -377,7 +377,7 @@ Deno.serve(async (req: Request) => {
       const { data: activeAds, error: adsError } = ids.length
         ? await db.from("baladi_group_ads")
           .select("id,group_id,starts_at,ends_at,duration_hours")
-          .in("group_id", ids).gt("ends_at", new Date().toISOString())
+          .in("group_id", ids).lte("starts_at", new Date().toISOString()).gt("ends_at", new Date().toISOString())
           .order("ends_at", { ascending: false })
         : { data: [], error: null };
       if (adsError) throw adsError;
