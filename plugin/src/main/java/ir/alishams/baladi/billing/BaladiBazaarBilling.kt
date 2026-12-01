@@ -59,7 +59,7 @@ class BaladiBazaarBilling(godot: Godot) : GodotPlugin(godot) {
             try {
                 val currentPayment = payment ?: Payment(
                     context = host,
-                    config = PaymentConfiguration(localSecurityCheck = SecurityCheck.Disable)
+                    config = PaymentConfiguration(localSecurityCheck = SecurityCheck.Enable(rsaPublicKey = "MIHNMA0GCSqGSIb3DQEBAQUAA4G7ADCBtwKBrwDB4N9n4h2V6VttW2fVBx8VgdXGrS2wSC46Emim4F38+kMxCbOt4Bn60CaokzeDj8LbTY8EvZED/9t8v91HG3oUHWcH+4AnOfsiqv31Dc63HqkVcjS01LlchbYlq6yvjYSiya9CKtXlTdNfIXe8JbtEjiGmPwX/K+hdd4w1kpo/WlGr44Vh29sNkhTEyl2lMWXsdnp3qlduO2fJknp6d24BK8RNs3Oz1HkzKbaPlWsCAwEAAQ=="))
                 ).also { payment = it }
 
                 paymentConnection = currentPayment.connect {
