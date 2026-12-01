@@ -3336,6 +3336,10 @@ func _show_sticker_picker() -> void:
 	subtitle.add_theme_font_size_override("font_size", 11)
 	subtitle.add_theme_color_override("font_color", MUTED)
 	shell.add_child(subtitle)
+	var premium_shop_button := _make_button("✦ فروشگاه استیکرهای ویژه", Color("#765a31"), GOLD)
+	premium_shop_button.custom_minimum_size = Vector2(0, 40)
+	premium_shop_button.pressed.connect(_show_global_sticker_picker)
+	shell.add_child(premium_shop_button)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -3534,8 +3538,14 @@ func _show_global_sticker_picker() -> void:
 				card_body.add_child(action)
 		else:
 			_set_status(str(result.get("error", "فروشگاه استیکر بارگذاری نشد.")), RED)
-	var back := _make_button("بازگشت به چت", PANEL_ALT, CREAM)
-	back.pressed.connect(_show_global_chat)
+	var back_text := "بازگشت به گفت‌وگوی گروه" if not active_group_chat_id.is_empty() else "بازگشت به چت"
+	var back := _make_button(back_text, PANEL_ALT, CREAM)
+	back.pressed.connect(func():
+		if not active_group_chat_id.is_empty():
+			_show_group_chat(active_group_chat_id, active_group_chat_name)
+		else:
+			_show_global_chat()
+	)
 	content_box.add_child(back)
 
 func _purchase_sticker(sticker_id: String) -> void:
@@ -3544,7 +3554,7 @@ func _purchase_sticker(sticker_id: String) -> void:
 		_set_status(str(result.get("error", "خرید استیکر انجام نشد.")), RED)
 		return
 	_apply_cloud_profile(result.get("profile", {}))
-	_show_sticker_picker()
+	_show_global_sticker_picker()
 
 func _send_global_chat_sticker(sticker_id: String) -> void:
 	var result: Dictionary
@@ -4760,6 +4770,12 @@ func _show_cosmetic_shop() -> void:
 		title.add_theme_font_size_override("font_size", 17)
 		title.add_theme_color_override("font_color", CREAM)
 		body.add_child(title)
+		if item_id.begins_with("sticker_premium_"):
+			var special_tag := Label.new()
+			special_tag.text = "✦ کالکشن ویژه"
+			special_tag.add_theme_color_override("font_color", GOLD)
+			special_tag.add_theme_font_size_override("font_size", 11)
+			body.add_child(special_tag)
 		var asset_path := str(item.get("asset_path", ""))
 		if item_kind == "frame":
 			var frame_preview := _build_avatar_widget("", item_id, 108)
