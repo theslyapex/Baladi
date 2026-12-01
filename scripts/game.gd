@@ -5461,12 +5461,14 @@ func _input(event: InputEvent) -> void:
 				page_touch_scroll = null
 		elif event is InputEventScreenDrag and page_touch_active and page_touch_scroll != null and is_instance_valid(page_touch_scroll):
 			var drag: Vector2 = event.position - page_touch_start
-			if not page_touch_scrolling and absf(drag.y) >= 8.0 and absf(drag.y) > absf(drag.x) * 1.15:
+			if not page_touch_scrolling and absf(drag.y) >= 6.0 and absf(drag.y) > absf(drag.x) * 1.05:
 				page_touch_scrolling = true
 			if page_touch_scrolling:
 				var scroll_bar := page_touch_scroll.get_v_scroll_bar()
 				var max_scroll := maxi(0, int(scroll_bar.max_value))
-				page_touch_scroll.scroll_vertical = clampi(page_touch_scroll_start - int(drag.y), 0, max_scroll)
+				# Amplify finger movement so long stage lists scroll faster with less effort.
+				var scroll_distance := int(round(drag.y * 1.55))
+				page_touch_scroll.scroll_vertical = clampi(page_touch_scroll_start - scroll_distance, 0, max_scroll)
 				get_viewport().set_input_as_handled()
 				return
 
