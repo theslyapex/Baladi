@@ -36,7 +36,7 @@ begin
   if not found then raise exception 'گروه پیدا نشد.'; end if;
   select role into v_role from public.baladi_group_members
     where group_id = p_group_id and user_id = p_user_id for update;
-  if v_role not in ('leader', 'deputy') then
+  if v_role is null or v_role not in ('leader', 'deputy') then
     raise exception 'فقط رهبر یا قائم‌مقام گروه می‌تواند تبلیغ ثبت کند.';
   end if;
   select * into v_profile from public.baladi_game_profiles where user_id = p_user_id for update;
