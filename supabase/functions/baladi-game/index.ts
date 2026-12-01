@@ -644,7 +644,10 @@ Deno.serve(async (req: Request) => {
             .in("message_id", messageIds)
         : { data: [], error: null };
       if (requestsError) throw requestsError;
-      const requestMap = new Map((groupDuelRequests || []).map((request: any) => [Number(request.message_id), request]));
+      const requestMap = new Map((groupDuelRequests || []).map((request: any) => {
+        const expiredPending = request.status === "pending" && Date.now() - new Date(request.created_at).getTime() > 10 * 60 * 1000;
+        return [Number(request.message_id), expiredPending ? { ...request, status: "expired" } : request];
+      }));
       const ids = [...new Set(rows.map((message: any) => message.user_id))];
       const { data: profiles, error: profilesError } = ids.length
         ? await db.from("baladi_game_profiles").select("user_id,display_name,avatar_path,equipped_frame_id,equipped_avatar_id,is_verified").in("user_id", ids)
