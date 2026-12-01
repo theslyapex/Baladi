@@ -1404,7 +1404,7 @@ func _show_map() -> void:
 	coin_panel.visible = true
 	coin_label.text = "%d" % coins
 
-	_add_page_heading("نقشه مراحل", "۲۰۰ مرحله برای کشف واژه‌ها و سرزمین‌های تازه")
+	_add_page_heading("نقشه مراحل", "%d مرحله برای کشف واژه‌ها و سرزمین‌های تازه" % levels.size())
 	var greeting_panel := _panel(Color("#9a8050"))
 	greeting_panel.add_theme_constant_override("separation", 0)
 	content_box.add_child(greeting_panel)
