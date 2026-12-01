@@ -360,26 +360,11 @@ Deno.serve(async (req: Request) => {
       const rawSearch = String(body?.search || "").trim();
       const isTagSearch = rawSearch.startsWith("#") || /^[A-Fa-f0-9]{1,8}$/.test(rawSearch);
       const cleanSearch = rawSearch.replace(/^#/, "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 8);
-      let groupsQuery = db.from("baladi_groups")
-        .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,created_at")
-        .order("created_at", { ascending: false });
-      if (rawSearch.length > 0) {
-        if (isTagSearch && cleanSearch.length > 0) {
-          groupsQuery = groupsQuery.ilike("tag", "#" + cleanSearch + "%");
-        } else {
-          const safeName = rawSearch.replace(/[%_]/g, " ").slice(0, 50);
-          groupsQuery = groupsQuery.ilike("name", "%" + safeName + "%");
-        }
-      }
-      const { data: groups, error } = await groupsQuery.limit(100);
-      if (error) throw error;
-      const ids = (groups || []).map((group: any) => group.id);
-      const { data: activeAds, error: adsError } = ids.length
-        ? await db.from("baladi_group_ads")
-          .select("id,group_id,starts_at,ends_at,duration_hours,ad_title,ad_description,ad_color")
-          .in("group_id", ids).lte("starts_at", new Date().toISOString()).gt("ends_at", new Date().toISOString())
-          .order("ends_at", { ascending: false })
-        : { data: [], error: null };
+      const nowIso = new Date().toISOString();
+      const { data: activeAds, error: adsError } = await db.from("baladi_group_ads")
+        .select("id,group_id,starts_at,ends_at,duration_hours,ad_title,ad_description,ad_color")
+        .lte("starts_at", nowIso).gt("ends_at", nowIso)
+        .order("ends_at", { ascending: false });
       if (adsError) throw adsError;
       const adsByGroup = new Map<string, any>();
       for (const ad of activeAds || []) {
@@ -387,19 +372,52 @@ Deno.serve(async (req: Request) => {
         if (!previous || new Date(ad.ends_at).getTime() > new Date(previous.ends_at).getTime())
           adsByGroup.set(ad.group_id, ad);
       }
+      let groups: any[] = [];
+      if (rawSearch.length > 0) {
+        let searchQuery = db.from("baladi_groups")
+          .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,created_at");
+        if (isTagSearch && cleanSearch.length > 0) {
+          searchQuery = searchQuery.ilike("tag", "#" + cleanSearch + "%");
+        } else {
+          const safeName = rawSearch.replace(/[%_]/g, " ").slice(0, 50);
+          searchQuery = searchQuery.ilike("name", "%" + safeName + "%");
+        }
+        const { data, error } = await searchQuery.order("created_at", { ascending: false }).limit(100);
+        if (error) throw error;
+        groups = data || [];
+      } else {
+        const promotedIds = [...adsByGroup.keys()];
+        let promotedGroups: any[] = [];
+        if (promotedIds.length) {
+          const { data, error } = await db.from("baladi_groups")
+            .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,created_at")
+            .in("id", promotedIds);
+          if (error) throw error;
+          promotedGroups = data || [];
+        }
+        const { data: recentGroups, error: recentError } = await db.from("baladi_groups")
+          .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,created_at")
+          .order("created_at", { ascending: false }).limit(100);
+        if (recentError) throw recentError;
+        const byId = new Map<string, any>();
+        for (const group of [...(recentGroups || []), ...promotedGroups])
+          byId.set(group.id, group);
+        groups = [...byId.values()];
+      }
+      const ids = groups.map((group: any) => group.id);
       const { data: members, error: memberError } = ids.length
         ? await db.from("baladi_group_members").select("group_id,user_id,role").in("group_id", ids)
         : { data: [], error: null };
       if (memberError) throw memberError;
       const memberCounts = new Map<string, number>();
       for (const member of members || []) memberCounts.set(member.group_id, (memberCounts.get(member.group_id) || 0) + 1);
-      const leaderIds = [...new Set((groups || []).map((group: any) => group.leader_id))];
+      const leaderIds = [...new Set(groups.map((group: any) => group.leader_id))];
       const { data: leaders, error: leaderError } = leaderIds.length
         ? await db.from("baladi_game_profiles").select("user_id,display_name,is_verified").in("user_id", leaderIds)
         : { data: [], error: null };
       if (leaderError) throw leaderError;
       const leaderMap = new Map((leaders || []).map((profile: any) => [profile.user_id, profile]));
-      const enrichedGroups = (groups || []).map((group: any) => {
+      const enrichedGroups = groups.map((group: any) => {
         const ad = adsByGroup.get(group.id);
         return {
           ...group, member_count: memberCounts.get(group.id) || 0,
@@ -416,7 +434,7 @@ Deno.serve(async (req: Request) => {
         if (a.is_promoted !== b.is_promoted) return a.is_promoted ? -1 : 1;
         if (a.is_promoted && b.is_promoted)
           return new Date(b.promotion_ends_at).getTime() - new Date(a.promotion_ends_at).getTime();
-        return 0;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       });
       return out({ ok: true, groups: enrichedGroups }, 200, origin);
     }
