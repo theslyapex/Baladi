@@ -3440,19 +3440,51 @@ func _render_group_discovery() -> void:
 	_set_icons8_home_button_icon(create_button, "icons8_group_create", "https://img.icons8.com/3d-fluency/96/add-user-group-man-man.png")
 	create_button.pressed.connect(_create_group_from_form)
 	create_box.add_child(create_button)
+	_render_group_directory(false, "")
 
-	var list_title := Label.new()
-	list_title.text = "گروه‌های قابل عضویت"
-	list_title.add_theme_font_size_override("font_size", 19)
-	list_title.add_theme_color_override("font_color", GOLD)
-	content_box.add_child(list_title)
-	var result: Dictionary = await CloudAccount.fetch_groups()
+func _render_group_directory(is_member: bool, current_group_id: String) -> void:
+	var directory_title := Label.new()
+	directory_title.text = "جست‌وجو و مشاهدهٔ گروه‌های دیگر"
+	directory_title.add_theme_font_size_override("font_size", 19)
+	directory_title.add_theme_color_override("font_color", GOLD)
+	content_box.add_child(directory_title)
+	var search_row := HBoxContainer.new()
+	search_row.add_theme_constant_override("separation", 6)
+	content_box.add_child(search_row)
+	var search_input := LineEdit.new()
+	search_input.placeholder_text = "نام گروه یا کد آن مثل #A1B2C3D4"
+	search_input.custom_minimum_size.y = 46
+	search_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_input(search_input)
+	search_row.add_child(search_input)
+	var search_button := _make_button("جست‌وجو", Color("#294c43"), GOLD)
+	_set_icons8_home_button_icon(search_button, "icons8_group_search", "https://img.icons8.com/3d-fluency/96/search.png")
+	search_button.custom_minimum_size = Vector2(108, 46)
+	search_row.add_child(search_button)
+	var results_box := VBoxContainer.new()
+	results_box.add_theme_constant_override("separation", 8)
+	content_box.add_child(results_box)
+	search_button.pressed.connect(func(): _load_group_directory(search_input.text.strip_edges(), results_box, is_member, current_group_id))
+	search_input.text_submitted.connect(func(value: String): _load_group_directory(value.strip_edges(), results_box, is_member, current_group_id))
+	_load_group_directory("", results_box, is_member, current_group_id)
+
+func _load_group_directory(search_text: String, results_box: VBoxContainer, is_member: bool, current_group_id: String) -> void:
+	if not is_instance_valid(results_box):
+		return
+	for child in results_box.get_children():
+		child.queue_free()
+	var result: Dictionary = await CloudAccount.fetch_groups(search_text)
 	if not result.get("ok", false):
 		_set_status(str(result.get("error", "فهرست گروه‌ها بارگذاری نشد.")), RED)
 		return
+	var found := 0
 	for group in result.get("groups", []):
+		var group_id := str(group.get("id", ""))
+		if group_id == current_group_id:
+			continue
+		found += 1
 		var card := _panel(TEAL)
-		content_box.add_child(card)
+		results_box.add_child(card)
 		var body := VBoxContainer.new()
 		body.add_theme_constant_override("separation", 5)
 		card.add_child(body)
@@ -3461,19 +3493,23 @@ func _render_group_discovery() -> void:
 		title.add_theme_font_size_override("font_size", 17)
 		title.add_theme_color_override("font_color", CREAM)
 		body.add_child(title)
+		var tag := Label.new()
+		tag.text = "کد اختصاصی: " + str(group.get("tag", "#--------"))
+		tag.add_theme_color_override("font_color", GOLD)
+		body.add_child(tag)
 		var info := Label.new()
 		info.text = "رهبر: %s%s  ·  اعضا: %d / %d  ·  سطح %d" % [_safe_player_name(group.get("leader_name", null)), ("  ✓" if bool(group.get("leader_is_verified", false)) else ""), int(group.get("member_count", 0)), int(group.get("capacity", 20)), int(group.get("group_level", 1))]
 		info.add_theme_color_override("font_color", MUTED)
 		body.add_child(info)
-		var group_reward := 120 if int(group.get("group_level", 1)) == 2 else (500 if int(group.get("group_level", 1)) == 3 else 0)
-		var reward_note := Label.new()
-		reward_note.text = "پاداش روزانه هر عضو: %s سکه" % ("بدون پاداش" if group_reward == 0 else _format_coin_price(group_reward))
-		reward_note.add_theme_color_override("font_color", GOLD)
-		body.add_child(reward_note)
-		if int(group.get("member_count", 0)) < int(group.get("capacity", 20)):
-			var join := _make_button("درخواست عضویت / ورود", Color("#287c68"), CREAM)
+		if is_member:
+			var note := Label.new()
+			note.text = "برای عضویت در این گروه، ابتدا باید از گروه فعلی خارج شوی."
+			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			note.add_theme_color_override("font_color", MUTED)
+			body.add_child(note)
+		elif int(group.get("member_count", 0)) < int(group.get("capacity", 20)):
+			var join := _make_button("عضویت در گروه", Color("#287c68"), CREAM)
 			_set_icons8_home_button_icon(join, "icons8_group_join", "https://img.icons8.com/3d-fluency/96/add-user-male.png")
-			var group_id := str(group.get("id", ""))
 			join.pressed.connect(func(): _join_group_now(group_id))
 			body.add_child(join)
 		else:
@@ -3481,6 +3517,12 @@ func _render_group_discovery() -> void:
 			full.text = "ظرفیت تکمیل است"
 			full.add_theme_color_override("font_color", RED)
 			body.add_child(full)
+	if found == 0:
+		var empty := Label.new()
+		empty.text = "گروهی با این نام یا کد پیدا نشد."
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_theme_color_override("font_color", MUTED)
+		results_box.add_child(empty)
 
 func _create_group_from_form() -> void:
 	if group_name_input == null or not is_instance_valid(group_name_input):
@@ -3669,6 +3711,8 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 				_set_icons8_home_button_icon(remove, "icons8_group_remove_member", "https://img.icons8.com/3d-fluency/96/remove-user-male.png")
 				remove.pressed.connect(func(): _remove_group_member_now(group_id, member_id))
 				row_box.add_child(remove)
+
+	_render_group_directory(true, group_id)
 
 func _group_role_label(role: String) -> String:
 	match role:
