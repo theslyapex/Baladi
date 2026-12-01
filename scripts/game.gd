@@ -2018,7 +2018,7 @@ func _show_profile() -> void:
 		change_avatar.pressed.connect(_pick_avatar_from_gallery)
 		content_box.add_child(change_avatar)
 	var settings_button := _make_button("تنظیمات بازی", Color("#294c43"), GOLD)
-	_set_icons8_home_button_icon(settings_button, "icons8_profile_settings_material", "https://img.icons8.com/material-rounded/96/settings.png")
+	_set_icons8_home_button_icon(settings_button, "icons8_profile_settings_fluency", "https://img.icons8.com/fluency/96/settings.png")
 	settings_button.pressed.connect(_show_settings)
 	content_box.add_child(settings_button)
 	var shop_button := _make_button("فروشگاه قاب‌ها و تصویر پروفایل", Color("#765a31"), CREAM)
@@ -2032,7 +2032,7 @@ func _show_profile() -> void:
 	var duel_hub_button := _make_button("ورود به میدان رقابت آنلاین", Color("#765a31"), CREAM)
 	duel_hub_button.custom_minimum_size.y = 60
 	duel_hub_button.add_theme_font_size_override("font_size", 17)
-	_set_icons8_home_button_icon(duel_hub_button, "icons8_profile_duel_hub_material", "https://img.icons8.com/material/96/battle.png")
+	_set_icons8_home_button_icon(duel_hub_button, "icons8_profile_duel_hub_fluent", "https://img.icons8.com/fluent/96/battle.png")
 	duel_hub_button.pressed.connect(_show_duel_hub)
 	content_box.add_child(duel_hub_button)
 
