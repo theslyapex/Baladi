@@ -1371,7 +1371,7 @@ func _show_map() -> void:
 	action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_row.add_theme_constant_override("separation", 10)
 	content_box.add_child(action_row)
-	var incoming_duels := _make_button("◈  درخواست‌های مسابقه\nدعوت‌های دریافتی", Color("#173d43"), CREAM)
+	var incoming_duels := _make_button("درخواست‌های مسابقه\nدعوت‌های دریافتی", Color("#173d43"), CREAM)
 	incoming_duels.custom_minimum_size = Vector2(0, 76)
 	incoming_duels.add_theme_font_size_override("font_size", 14)
 	_style_home_action_button(incoming_duels, Color("#6ca9b4"))
@@ -1379,7 +1379,7 @@ func _show_map() -> void:
 	incoming_duels.pressed.connect(_show_duel_invites)
 	action_row.add_child(incoming_duels)
 	_update_duel_invite_badge(incoming_duels)
-	var matchmaking_home := _make_button("✦  حریف‌یابی آنلاین\nپیدا کردن رقیب", Color("#51402a"), CREAM)
+	var matchmaking_home := _make_button("حریف‌یابی آنلاین\nپیدا کردن رقیب", Color("#51402a"), CREAM)
 	matchmaking_home.custom_minimum_size = Vector2(0, 76)
 	matchmaking_home.add_theme_font_size_override("font_size", 14)
 	_style_home_action_button(matchmaking_home, GOLD)
@@ -2069,7 +2069,7 @@ func _update_duel_invite_badge(button: Button) -> void:
 		return
 	if result.get("ok", false):
 		var count := (result.get("invites", []) as Array).size()
-		button.text = "◈  درخواست‌های مسابقه\n%d دعوت تازه" % count if count > 0 else "◈  درخواست‌های مسابقه\nدعوت‌های دریافتی"
+		button.text = "درخواست‌های مسابقه\n%d دعوت تازه" % count if count > 0 else "درخواست‌های مسابقه\nدعوت‌های دریافتی"
 func _show_matchmaking() -> void:
 	current_page = "matchmaking"
 	_clear_content()
