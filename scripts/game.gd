@@ -107,7 +107,7 @@ var active_group_role := ""
 var public_profile_return_page := "leaderboard"
 var leaderboard_render_id := 0
 var group_name_input: LineEdit
-var group_description_input: LineEdit
+var group_description_input: TextEdit
 var duel_mode := false
 var duel_match_id := ""
 var duel_round_number := 1
@@ -3543,10 +3543,12 @@ func _render_group_discovery() -> void:
 	group_name_input.custom_minimum_size.y = 46
 	_style_input(group_name_input)
 	create_box.add_child(group_name_input)
-	group_description_input = LineEdit.new()
-	group_description_input.placeholder_text = "توضیح کوتاه گروه (اختیاری)"
-	group_description_input.custom_minimum_size.y = 46
-	_style_input(group_description_input)
+	group_description_input = TextEdit.new()
+	group_description_input.placeholder_text = "معرفی باشگاه، قوانین، هدف‌ها و شرایط عضویت (حداکثر ۵۰۰ نویسه)"
+	group_description_input.custom_minimum_size = Vector2(0, 96)
+	group_description_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	group_description_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_style_group_description_editor(group_description_input)
 	create_box.add_child(group_description_input)
 	var create_button := _make_button("ساخت گروه · رایگان", Color("#287c68"), CREAM)
 	_set_icons8_home_button_icon(create_button, "icons8_group_create", "https://img.icons8.com/3d-fluency/96/add-user-group-man-man.png")
@@ -3617,22 +3619,16 @@ func _load_group_directory(search_text: String, results_box: VBoxContainer, is_m
 		info.text = "رهبر: %s%s  ·  اعضا: %d / %d  ·  سطح %d" % [_safe_player_name(group.get("leader_name", null)), ("  ✓" if bool(group.get("leader_is_verified", false)) else ""), int(group.get("member_count", 0)), int(group.get("capacity", 20)), int(group.get("group_level", 1))]
 		info.add_theme_color_override("font_color", MUTED)
 		body.add_child(info)
+		var preview := _make_button("مشاهده مشخصات و اعضای باشگاه", Color("#294c43"), GOLD)
+		_set_icons8_home_button_icon(preview, "icons8_group_directory_details", "https://img.icons8.com/fluency/96/info.png")
+		preview.pressed.connect(func(): _show_group_preview(group_id, is_member))
+		body.add_child(preview)
 		if is_member:
 			var note := Label.new()
 			note.text = "برای عضویت در این گروه، ابتدا باید از گروه فعلی خارج شوی."
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			note.add_theme_color_override("font_color", MUTED)
 			body.add_child(note)
-		elif int(group.get("member_count", 0)) < int(group.get("capacity", 20)):
-			var join := _make_button("عضویت در گروه", Color("#287c68"), CREAM)
-			_set_icons8_home_button_icon(join, "icons8_group_join", "https://img.icons8.com/3d-fluency/96/add-user-male.png")
-			join.pressed.connect(func(): _join_group_now(group_id))
-			body.add_child(join)
-		else:
-			var full := Label.new()
-			full.text = "ظرفیت تکمیل است"
-			full.add_theme_color_override("font_color", RED)
-			body.add_child(full)
 	if found == 0:
 		var empty := Label.new()
 		empty.text = "گروهی با این نام یا کد پیدا نشد."
@@ -3640,10 +3636,110 @@ func _load_group_directory(search_text: String, results_box: VBoxContainer, is_m
 		empty.add_theme_color_override("font_color", MUTED)
 		results_box.add_child(empty)
 
+func _show_group_preview(group_id: String, already_member: bool) -> void:
+	current_page = "group_preview"
+	_clear_content()
+	_add_page_heading("معرفی باشگاه", "پیش از عضویت، توضیحات و اعضای گروه را بررسی کن")
+	var result: Dictionary = await CloudAccount.get_group_details(group_id)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "مشخصات باشگاه بارگذاری نشد.")), RED)
+		return
+	var group: Dictionary = result.get("group", {})
+	var members: Array = result.get("members", [])
+	var panel := _panel(GOLD)
+	content_box.add_child(panel)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 9)
+	panel.add_child(body)
+	var name := Label.new()
+	name.text = str(group.get("name", "باشگاه"))
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name.add_theme_font_size_override("font_size", 23)
+	name.add_theme_color_override("font_color", GOLD)
+	body.add_child(name)
+	var tag := Label.new()
+	tag.text = "کد اختصاصی  %s" % str(group.get("tag", "#--------"))
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.add_theme_color_override("font_color", TEAL)
+	body.add_child(tag)
+	var description_heading := _make_button("معرفی و توضیحات باشگاه", Color("#294c43"), CREAM)
+	_set_icons8_home_button_icon(description_heading, "icons8_group_description_heading", "https://img.icons8.com/fluency/96/info.png")
+	description_heading.disabled = true
+	body.add_child(description_heading)
+	var description := Label.new()
+	description.text = str(group.get("description", "")).strip_edges()
+	if description.text.is_empty():
+		description.text = "مدیر این باشگاه هنوز توضیحی ثبت نکرده است."
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.add_theme_color_override("font_color", CREAM)
+	body.add_child(description)
+	var meta := Label.new()
+	meta.text = "سطح %d از ۳  ·  اعضا %d از %d نفر" % [int(group.get("group_level", 1)), members.size(), int(group.get("capacity", 20))]
+	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meta.add_theme_color_override("font_color", MUTED)
+	body.add_child(meta)
+	var members_heading := Label.new()
+	members_heading.text = "اعضای باشگاه (%d)" % members.size()
+	members_heading.add_theme_font_size_override("font_size", 19)
+	members_heading.add_theme_color_override("font_color", GOLD)
+	content_box.add_child(members_heading)
+	var leader_id := str(group.get("leader_id", ""))
+	for member in members:
+		var player: Dictionary = member.get("player", {})
+		var member_id := str(member.get("user_id", ""))
+		var member_role := str(member.get("role", "member"))
+		var member_panel := _panel(TEAL if member_id == leader_id else PANEL_ALT)
+		content_box.add_child(member_panel)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 9)
+		member_panel.add_child(row)
+		var avatar_button := Button.new()
+		avatar_button.flat = true
+		avatar_button.custom_minimum_size = Vector2(48, 48)
+		var avatar := _build_avatar_widget(str(player.get("avatar_path", "")), str(player.get("equipped_frame_id", "frame_default")), 46, str(player.get("equipped_avatar_id", "")))
+		avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		avatar_button.add_child(avatar)
+		avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.add_child(avatar_button)
+		var member_name := _make_button("%s  ·  %s" % [_safe_player_name(player.get("display_name", null)), _group_role_label(member_role)], Color("#294c43"), CREAM)
+		member_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		member_name.custom_minimum_size.y = 48
+		row.add_child(member_name)
+		var open_profile := func():
+			public_profile_return_page = "group_preview"
+			_show_public_profile(member_id)
+		avatar_button.pressed.connect(open_profile)
+		member_name.pressed.connect(open_profile)
+	if already_member:
+		var member_note := Label.new()
+		member_note.text = "تو هم‌اکنون عضو یک باشگاه هستی. برای پیوستن به این گروه، ابتدا باید از گروه فعلی خارج شوی."
+		member_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		member_note.add_theme_color_override("font_color", MUTED)
+		content_box.add_child(member_note)
+	elif members.size() < int(group.get("capacity", 20)):
+		var join := _make_button("عضویت در این باشگاه", Color("#287c68"), CREAM)
+		_set_icons8_home_button_icon(join, "icons8_group_preview_join", "https://img.icons8.com/3d-fluency/96/add-user-male.png")
+		join.pressed.connect(func(): _join_group_now(group_id))
+		content_box.add_child(join)
+	else:
+		var full := Label.new()
+		full.text = "ظرفیت این باشگاه تکمیل است."
+		full.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		full.add_theme_color_override("font_color", RED)
+		content_box.add_child(full)
+	var back := _make_button("بازگشت به فهرست باشگاه‌ها", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(back, "icons8_group_preview_back", "https://img.icons8.com/3d-fluency/96/home.png")
+	back.pressed.connect(_show_groups)
+	content_box.add_child(back)
+
 func _create_group_from_form() -> void:
 	if group_name_input == null or not is_instance_valid(group_name_input):
 		return
-	var result: Dictionary = await CloudAccount.create_group(group_name_input.text.strip_edges(), group_description_input.text.strip_edges() if group_description_input != null else "")
+	var description_text := group_description_input.text.strip_edges() if group_description_input != null else ""
+	if description_text.length() > 500:
+		_set_status("توضیحات باشگاه حداکثر ۵۰۰ نویسه است.", RED)
+		return
+	var result: Dictionary = await CloudAccount.create_group(group_name_input.text.strip_edges(), description_text)
 	if not result.get("ok", false):
 		_set_status(str(result.get("error", "ساخت گروه انجام نشد.")), RED)
 		return
@@ -4078,14 +4174,32 @@ func _show_group_chat_info(group_id: String) -> void:
 	group_title.add_theme_font_size_override("font_size", 22)
 	group_title.add_theme_color_override("font_color", GOLD)
 	detail_box.add_child(group_title)
-	var description := Label.new()
-	description.text = str(group.get("description", "")).strip_edges()
-	if description.text.is_empty():
-		description.text = "برای این گروه توضیحی ثبت نشده است."
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	description.add_theme_color_override("font_color", MUTED)
-	detail_box.add_child(description)
+	var description_heading := _make_button("معرفی و توضیحات باشگاه", Color("#294c43"), CREAM)
+	_set_icons8_home_button_icon(description_heading, "icons8_group_info_description", "https://img.icons8.com/fluency/96/info.png")
+	description_heading.disabled = true
+	detail_box.add_child(description_heading)
+	if str(group.get("my_role", "")) == "leader":
+		var description_editor := TextEdit.new()
+		description_editor.text = str(group.get("description", ""))
+		description_editor.placeholder_text = "توضیحات باشگاه را بنویس؛ قوانین، هدف‌ها و شرایط عضویت (حداکثر ۵۰۰ نویسه)"
+		description_editor.custom_minimum_size = Vector2(0, 112)
+		description_editor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		description_editor.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+		_style_group_description_editor(description_editor)
+		detail_box.add_child(description_editor)
+		var save_description := _make_button("ذخیره توضیحات باشگاه", Color("#287c68"), CREAM)
+		_set_icons8_home_button_icon(save_description, "icons8_group_description_save", "https://img.icons8.com/fluency/96/save.png")
+		save_description.pressed.connect(func(): _save_group_description(group_id, description_editor.text))
+		detail_box.add_child(save_description)
+	else:
+		var description := Label.new()
+		description.text = str(group.get("description", "")).strip_edges()
+		if description.text.is_empty():
+			description.text = "برای این گروه توضیحی ثبت نشده است."
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		description.add_theme_color_override("font_color", MUTED)
+		detail_box.add_child(description)
 	var meta := Label.new()
 	meta.text = "سطح %d از ۳ · اعضا %d از %d نفر" % [int(group.get("group_level", 1)), members.size(), int(group.get("capacity", 20))]
 	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -5065,6 +5179,39 @@ func _make_chime(notes: Array[float]) -> AudioStreamWAV:
 	stream.stereo = false
 	stream.data = pcm
 	return stream
+
+func _style_group_description_editor(field: TextEdit) -> void:
+	field.add_theme_font_size_override("font_size", 14)
+	field.add_theme_color_override("font_color", CREAM)
+	field.add_theme_color_override("font_placeholder_color", Color("#8ca99d"))
+	field.add_theme_color_override("caret_color", GOLD)
+	field.add_theme_color_override("selection_color", Color("#4b8876", 0.55))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("#0d2925")
+	normal.border_color = Color("#345d50")
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(15)
+	normal.content_margin_left = 12
+	normal.content_margin_right = 12
+	normal.content_margin_top = 10
+	normal.content_margin_bottom = 10
+	field.add_theme_stylebox_override("normal", normal)
+	var focus := normal.duplicate()
+	focus.border_color = GOLD
+	focus.set_border_width_all(2)
+	field.add_theme_stylebox_override("focus", focus)
+
+func _save_group_description(group_id: String, description: String) -> void:
+	var clean_description := description.strip_edges()
+	if clean_description.length() > 500:
+		_set_status("توضیحات باشگاه حداکثر ۵۰۰ نویسه است.", RED)
+		return
+	var result: Dictionary = await CloudAccount.update_group_description(group_id, clean_description)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "ذخیره توضیحات باشگاه انجام نشد.")), RED)
+		return
+	_set_status("توضیحات باشگاه با موفقیت ذخیره شد.", GREEN)
+	_show_group_chat_info(group_id)
 
 func _style_input(field: LineEdit) -> void:
 	field.custom_minimum_size.y = maxf(field.custom_minimum_size.y, 52.0)
