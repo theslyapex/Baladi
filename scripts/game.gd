@@ -3462,6 +3462,7 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 		contribution_row.add_child(amount_input)
 		var contribute := _make_button("مشارکت", Color("#765a31"), CREAM)
 		_set_icons8_home_button_icon(contribute, "icons8_group_contribute_coins", "https://img.icons8.com/3d-fluency/96/coins.png")
+		contribute.add_theme_constant_override("icon_max_width", 26)
 		contribute.custom_minimum_size = Vector2(95, 44)
 		contribute.pressed.connect(func(): _contribute_to_group(group_id, amount_input.text))
 		contribution_row.add_child(contribute)
@@ -3640,10 +3641,11 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	var header_row := HBoxContainer.new()
 	header_row.add_theme_constant_override("separation", 10)
 	header.add_child(header_row)
-	var group_icon := Label.new()
-	group_icon.text = "✦"
-	group_icon.add_theme_font_size_override("font_size", 26)
-	group_icon.add_theme_color_override("font_color", GOLD)
+	var group_icon := TextureRect.new()
+	group_icon.custom_minimum_size = Vector2(48, 48)
+	group_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	group_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_set_icons8_texture_rect_icon(group_icon, "icons8_group_chat_header", "https://img.icons8.com/3d-fluency/96/group.png")
 	header_row.add_child(group_icon)
 	var header_text := VBoxContainer.new()
 	header_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3716,6 +3718,7 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	composer.add_child(chat_input)
 	var send := _make_button("ارسال", Color("#287c68"), CREAM)
 	_set_icons8_home_button_icon(send, "icons8_group_chat_send", "https://img.icons8.com/3d-fluency/96/sent.png")
+	send.add_theme_constant_override("icon_max_width", 26)
 	send.custom_minimum_size = Vector2(76, 48)
 	send.pressed.connect(func(): _send_group_chat_message(group_id, chat_input.text.strip_edges()))
 	composer.add_child(send)
