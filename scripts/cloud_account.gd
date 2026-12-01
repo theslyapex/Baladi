@@ -338,6 +338,9 @@ func transfer_group_leadership(group_id: String, target_user_id: String) -> Dict
 func leave_group(group_id: String) -> Dictionary:
 	return await api("leave_group", {"group_id": group_id})
 
+func delete_group(group_id: String) -> Dictionary:
+	return await api("delete_group", {"group_id": group_id})
+
 func get_group_chat_messages(group_id: String) -> Dictionary:
 	return await api("group_chat_list", {"group_id": group_id})
 
