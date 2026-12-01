@@ -23,7 +23,7 @@ class BaladiPushNotifications(godot: Godot) : GodotPlugin(godot) {
     init { activeInstance = this }
 
     override fun getPluginSignals(): Set<SignalInfo> = setOf(
-        SignalInfo("notification_permission_result", Boolean::class.javaPrimitiveType!!),
+        SignalInfo("notification_permission_result", Boolean::class.javaObjectType),
         SignalInfo("notification_token_received", String::class.java),
         SignalInfo("notification_error", String::class.java),
         SignalInfo("notification_opened", String::class.java)
