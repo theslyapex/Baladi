@@ -3560,6 +3560,15 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 	summary.text = "مقام تو: %s  ·  اعضا: %d / %d" % [_group_role_label(role), count, capacity]
 	summary.add_theme_color_override("font_color", CREAM)
 	body.add_child(summary)
+	var group_tag := str(group.get("tag", ""))
+	if not group_tag.is_empty():
+		var tag_button := _make_button("کد اختصاصی گروه: " + group_tag, Color("#385b75"), CREAM)
+		_set_icons8_home_button_icon(tag_button, "icons8_group_tag_copy", "https://img.icons8.com/3d-fluency/96/copy.png")
+		tag_button.pressed.connect(func():
+			DisplayServer.clipboard_set(group_tag)
+			_set_status("کد گروه کپی شد: " + group_tag, GOLD)
+		)
+		body.add_child(tag_button)
 	var group_level := int(group.get("group_level", 1))
 	var upgrade_progress := int(group.get("upgrade_progress", 0))
 	var target_cost := 40000 if group_level == 1 else 200000
@@ -3647,7 +3656,7 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 	if role != "leader":
 		var leave := _make_button("ترک گروه", Color("#713e3b"), CREAM)
 		_set_icons8_home_button_icon(leave, "icons8_group_leave", "https://img.icons8.com/3d-fluency/96/exit.png")
-		leave.pressed.connect(func(): _leave_my_group(group_id))
+		leave.pressed.connect(func(): _confirm_group_leave(group_id, safe_group_name))
 		body.add_child(leave)
 
 	var members_title := Label.new()
@@ -3781,6 +3790,18 @@ func _transfer_group_leadership(group_id: String, target_id: String) -> void:
 		_set_status(str(result.get("error", "انتقال رهبری انجام نشد.")), RED)
 		return
 	_show_groups()
+
+func _confirm_group_leave(group_id: String, group_name: String) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "ترک گروه"
+	dialog.dialog_text = "از گروه «%s» خارج می‌شوی؟ بعد از خروج می‌توانی گروه دیگری را انتخاب کنی." % group_name
+	dialog.ok_button_text = "ترک گروه"
+	dialog.cancel_button_text = "انصراف"
+	dialog.confirmed.connect(func(): _leave_my_group(group_id))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.confirmed.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()
 
 func _leave_my_group(group_id: String) -> void:
 	var result: Dictionary = await CloudAccount.leave_group(group_id)
