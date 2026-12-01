@@ -3961,9 +3961,9 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	await _refresh_global_chat()
 	if chat_poll_timer == null:
 		chat_poll_timer = Timer.new()
-		chat_poll_timer.wait_time = 5.0
 		chat_poll_timer.timeout.connect(_refresh_global_chat)
 		add_child(chat_poll_timer)
+	chat_poll_timer.wait_time = 3.0
 	chat_poll_timer.start()
 
 func _show_group_chat_info(group_id: String) -> void:
