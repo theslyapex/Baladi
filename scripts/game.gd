@@ -3633,9 +3633,8 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 		member_avatar_button.add_child(member_avatar)
 		member_avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		member_avatar_button.pressed.connect(func():
-			if member_id != CloudAccount.user_id:
-				public_profile_return_page = "groups"
-				_show_public_profile(member_id)
+			public_profile_return_page = "groups"
+			_show_public_profile(member_id)
 		)
 		member_top.add_child(member_avatar_button)
 		var name := _make_button("%s%s  ·  %s" % [_safe_player_name(player.get("display_name", null)), ("  ✓" if bool(player.get("is_verified", false)) else ""), _group_role_label(member_role)], Color("#294c43"), CREAM)
@@ -3946,15 +3945,11 @@ func _show_group_chat_info(group_id: String) -> void:
 		profile_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		profile_button.custom_minimum_size.y = 48
 		row.add_child(profile_button)
-		if member_id == CloudAccount.user_id:
-			avatar_button.disabled = true
-			profile_button.disabled = true
-		else:
-			var open_member_profile := func():
-				public_profile_return_page = "group_info"
-				_show_public_profile(member_id)
-			avatar_button.pressed.connect(open_member_profile)
-			profile_button.pressed.connect(open_member_profile)
+		var open_member_profile := func():
+			public_profile_return_page = "group_info"
+			_show_public_profile(member_id)
+		avatar_button.pressed.connect(open_member_profile)
+		profile_button.pressed.connect(open_member_profile)
 	var back := _make_button("بازگشت به گفت‌وگوی گروه", PANEL_ALT, CREAM)
 	_set_icons8_home_button_icon(back, "icons8_group_info_back_chat", "https://img.icons8.com/3d-fluency/96/chat.png")
 	back.pressed.connect(func(): _show_group_chat(group_id, active_group_chat_name))
