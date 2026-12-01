@@ -64,4 +64,5 @@ dependencies {
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("com.google.firebase:firebase-messaging:24.1.2")
+    implementation("com.github.cafebazaar.Poolakey:poolakey:2.3.0")
 }
