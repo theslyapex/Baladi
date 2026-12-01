@@ -4368,11 +4368,11 @@ func _add_profile_stat(parent: GridContainer, caption: String, value: String, ac
 	caption_row.add_theme_constant_override("separation", 4)
 	stack.add_child(caption_row)
 	var icon_map := {
-		"مرحله فعلی": ["icons8_profile_current_stage", "https://img.icons8.com/3d-fluency/96/map.png"],
+		"مرحله فعلی": ["icons8_profile_current_stage_fluency", "https://img.icons8.com/fluency/96/map.png"],
 		"مراحل کامل‌شده": ["icons8_profile_completed_stages", "https://img.icons8.com/3d-fluency/96/checked-checkbox.png"],
 		"واژه‌های پیدا‌شده": ["icons8_profile_words_found", "https://img.icons8.com/3d-fluency/96/book.png"],
 		"موجودی سکه": ["icons8_profile_coins", "https://img.icons8.com/3d-fluency/96/coins.png"],
-		"موجودی الماس": ["icons8_profile_diamonds", "https://img.icons8.com/3d-fluency/96/diamond.png"],
+		"موجودی الماس": ["icons8_profile_diamonds_fluency", "https://img.icons8.com/fluency/96/diamond.png"],
 		"برد دونفره": ["icons8_profile_duel_wins", "https://img.icons8.com/3d-fluency/96/trophy.png"],
 		"باخت دونفره": ["icons8_profile_duel_losses", "https://img.icons8.com/3d-fluency/96/cancel.png"]
 	}
