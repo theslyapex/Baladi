@@ -489,6 +489,14 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, result: data }, 200, origin);
     }
 
+    if (action === "delete_group") {
+      const groupId = String(body?.group_id || "");
+      if (!uuid(groupId)) return out({ error: "شناسه گروه معتبر نیست." }, 400, origin);
+      const { data, error } = await db.rpc("baladi_delete_group", { p_user_id: user.id, p_group_id: groupId });
+      if (error) return out({ error: error.message || "حذف گروه انجام نشد." }, 409, origin);
+      return out({ ok: true, result: data }, 200, origin);
+    }
+
     if (action === "group_chat_list") {
       const groupId = String(body?.group_id || "");
       if (!uuid(groupId)) return out({ error: "شناسه گروه معتبر نیست." }, 400, origin);
