@@ -170,11 +170,14 @@ func sign_in(email: String, password: String) -> Dictionary:
 	_accept_session(result.data)
 	return {"ok": true, "email": user_email}
 
-func sign_up(email: String, password: String, full_name: String) -> Dictionary:
+func sign_up(email: String, password: String, full_name: String, referral_code: String = "") -> Dictionary:
+	var signup_data := {"full_name": full_name.strip_edges()}
+	if not referral_code.strip_edges().is_empty():
+		signup_data["referral_code"] = referral_code.strip_edges().to_upper()
 	var result := await _request_json(AUTH_PATH + "/signup", HTTPClient.METHOD_POST, _headers(), {
 		"email": email.strip_edges().to_lower(),
 		"password": password,
-		"data": {"full_name": full_name.strip_edges()}
+		"data": signup_data
 	})
 	if not result.ok:
 		# Only show a duplicate-account error when Supabase explicitly returns one.
@@ -409,6 +412,12 @@ func send_global_chat_sticker(sticker_id: String) -> Dictionary:
 
 func get_cosmetics_catalog() -> Dictionary:
 	return await api("cosmetics_catalog")
+
+func get_free_coins_status() -> Dictionary:
+	return await api("free_coins_status")
+
+func claim_free_coins_instagram() -> Dictionary:
+	return await api("claim_free_coins_instagram")
 
 func purchase_cosmetic(cosmetic_id: String) -> Dictionary:
 	return await api("purchase_cosmetic", {"cosmetic_id": cosmetic_id})
