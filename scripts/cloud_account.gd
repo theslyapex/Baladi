@@ -312,6 +312,9 @@ func accept_duel_invite(invite_id: String) -> Dictionary:
 func decline_duel_invite(invite_id: String) -> Dictionary:
 	return await api("decline_duel_invite", {"invite_id": invite_id})
 
+func enter_duel(match_id: String) -> Dictionary:
+	return await api("duel_enter", {"match_id": match_id})
+
 func get_duel_state(match_id: String) -> Dictionary:
 	return await api("duel_state", {"match_id": match_id})
 
