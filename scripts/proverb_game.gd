@@ -1,0 +1,569 @@
+extends Control
+
+signal closed
+
+const DATA_PATH := "res://data/proverbs/proverbs.json"
+const GOLD := Color("#efcb78")
+const CREAM := Color("#fff4df")
+const MUTED := Color("#a9c3b8")
+const TEAL := Color("#55c6b5")
+const PANEL := Color("#153a34")
+const PANEL_ALT := Color("#1d4b41")
+const CHAPTER_NAMES := [
+	"آغاز دانایی", "گنجینه سخن", "راه و رسم زندگی", "تجربه و خرد", "زبان و رفتار",
+	"کار و کوشش", "آدم‌ها و روابط", "فرصت و انتخاب", "رازهای زندگی", "استاد ضرب‌المثل‌ها"
+]
+
+var proverbs: Array = []
+var completed_levels: Array[int] = []
+var current_level := 1
+var selected_letters: Array[String] = []
+var selected_tile_indices: Array[int] = []
+var letter_buttons: Array[Button] = []
+var body_box: VBoxContainer
+var answer_label: Label
+var clue_label: Label
+var status_label: Label
+var check_button: Button
+var next_button: Button
+var hint_button: Button
+var current_answer_panel: PanelContainer
+var current_proverb: Dictionary = {}
+var current_letter_pool: Array[String] = []
+var hint_visible := false
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layout_direction = Control.LAYOUT_DIRECTION_RTL
+	theme = preload("res://assets/theme/baladi_theme.tres")
+	_load_proverbs()
+	_load_progress()
+	_build_shell()
+	_show_level_map()
+
+func _load_proverbs() -> void:
+	if not FileAccess.file_exists(DATA_PATH):
+		push_error("Proverb puzzle data is missing.")
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
+	if parsed is Dictionary and parsed.get("proverbs") is Array:
+		proverbs = parsed["proverbs"]
+	if proverbs.size() != 100:
+		push_error("Proverb puzzle pack must contain exactly 100 levels.")
+
+func _save_path() -> String:
+	var player_key := str(CloudAccount.user_id) if CloudAccount.is_authenticated() else "guest"
+	return "user://baladi_proverbs_%s.cfg" % player_key
+
+func _load_progress() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(_save_path()) != OK:
+		return
+	var saved = cfg.get_value("proverbs", "completed_levels", [])
+	if saved is Array:
+		for item in saved:
+			var level_id := int(item)
+			if level_id >= 1 and level_id <= 100 and not completed_levels.has(level_id):
+				completed_levels.append(level_id)
+	completed_levels.sort()
+
+func _save_progress() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("proverbs", "completed_levels", completed_levels)
+	cfg.set_value("proverbs", "updated_at", Time.get_unix_time_from_system())
+	cfg.save(_save_path())
+
+func _unlocked_level() -> int:
+	var unlocked := 1
+	while unlocked < 100 and completed_levels.has(unlocked):
+		unlocked += 1
+	return unlocked
+
+func _build_shell() -> void:
+	var backdrop := ColorRect.new()
+	backdrop.color = Color("#081b19")
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
+
+	var ambient := TextureRect.new()
+	ambient.texture = load("res://assets/backgrounds/ambient.svg")
+	ambient.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ambient.stretch_mode = TextureRect.STRETCH_SCALE
+	ambient.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ambient.modulate = Color(0.65, 0.85, 0.78, 0.22)
+	ambient.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(ambient)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 13)
+	margin.add_theme_constant_override("margin_right", 13)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	add_child(margin)
+
+	var shell := VBoxContainer.new()
+	shell.add_theme_constant_override("separation", 10)
+	margin.add_child(shell)
+
+	var header := _panel(Color("#a9823f"))
+	header.custom_minimum_size.y = 68
+	shell.add_child(header)
+	var header_row := HBoxContainer.new()
+	header_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	header_row.add_theme_constant_override("separation", 9)
+	header.add_child(header_row)
+
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override("separation", 1)
+	header_row.add_child(title_box)
+	var title := Label.new()
+	title.text = "گنجینه ضرب‌المثل‌ها"
+	title.add_theme_font_size_override("font_size", 21)
+	title.add_theme_color_override("font_color", GOLD)
+	title_box.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "۱۰۰ چیستان از دل زبان فارسی"
+	subtitle.add_theme_font_size_override("font_size", 11)
+	subtitle.add_theme_color_override("font_color", MUTED)
+	title_box.add_child(subtitle)
+
+	var close_button := _make_icon_button("بستن بازی ضرب‌المثل", "icons8_proverb_close", "https://img.icons8.com/3d-fluency/96/close-window.png", Color("#5b3935"))
+	close_button.custom_minimum_size = Vector2(46, 46)
+	close_button.pressed.connect(func(): closed.emit())
+	header_row.add_child(close_button)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	shell.add_child(scroll)
+	body_box = VBoxContainer.new()
+	body_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_box.add_theme_constant_override("separation", 12)
+	scroll.add_child(body_box)
+
+func _panel(border_color: Color = TEAL) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var style := StyleBoxFlat.new()
+	style.bg_color = PANEL
+	style.border_color = border_color
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(18)
+	style.shadow_color = Color(0, 0, 0, 0.24)
+	style.shadow_size = 7
+	style.shadow_offset = Vector2(0, 3)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 11
+	style.content_margin_bottom = 11
+	panel.add_theme_stylebox_override("panel", style)
+	return panel
+
+func _make_button(label_text: String, color: Color, min_height: float = 48.0) -> Button:
+	var button := Button.new()
+	button.text = label_text
+	button.custom_minimum_size = Vector2(0, min_height)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_color_override("font_color", CREAM)
+	button.add_theme_color_override("font_hover_color", CREAM)
+	button.add_theme_color_override("font_pressed_color", CREAM)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = color
+	normal.border_color = color.lightened(0.18)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(14)
+	normal.shadow_color = Color(0, 0, 0, 0.2)
+	normal.shadow_size = 4
+	normal.shadow_offset = Vector2(0, 2)
+	normal.content_margin_left = 10
+	normal.content_margin_right = 10
+	button.add_theme_stylebox_override("normal", normal)
+	var hover := normal.duplicate()
+	hover.bg_color = color.lightened(0.12)
+	button.add_theme_stylebox_override("hover", hover)
+	var pressed := normal.duplicate()
+	pressed.bg_color = color.darkened(0.12)
+	button.add_theme_stylebox_override("pressed", pressed)
+	return button
+
+func _make_icon_button(label_text: String, cache_name: String, icon_url: String, color: Color) -> Button:
+	var button := _make_button(label_text, color, 48)
+	_set_icon(button, cache_name, icon_url, 30)
+	return button
+
+func _set_icon(button: Button, cache_name: String, icon_url: String, max_width: int = 30) -> void:
+	if not is_instance_valid(button):
+		return
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.expand_icon = true
+	button.add_theme_constant_override("icon_max_width", max_width)
+	var cache_path := "user://%s.png" % cache_name
+	if FileAccess.file_exists(cache_path):
+		var cached := Image.new()
+		if cached.load(cache_path) == OK:
+			button.icon = ImageTexture.create_from_image(cached)
+			return
+	var request := HTTPRequest.new()
+	request.timeout = 12.0
+	add_child(request)
+	request.request_completed.connect(func(_result: int, response_code: int, _headers: PackedStringArray, bytes: PackedByteArray):
+		if response_code == 200 and is_instance_valid(button):
+			var image := Image.new()
+			if image.load_png_from_buffer(bytes) == OK:
+				button.icon = ImageTexture.create_from_image(image)
+				var cache := FileAccess.open(cache_path, FileAccess.WRITE)
+				if cache != null:
+					cache.store_buffer(bytes)
+		request.queue_free()
+	)
+	if request.request(icon_url) != OK:
+		request.queue_free()
+
+func _clear_body() -> void:
+	for child in body_box.get_children():
+		child.queue_free()
+
+func _show_level_map() -> void:
+	_clear_body()
+	var done_count := completed_levels.size()
+	var unlocked := _unlocked_level()
+	var summary := _panel(GOLD)
+	body_box.add_child(summary)
+	var summary_box := VBoxContainer.new()
+	summary_box.add_theme_constant_override("separation", 7)
+	summary.add_child(summary_box)
+	var summary_title := Label.new()
+	summary_title.text = "مسیر حکمت"
+	summary_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	summary_title.add_theme_font_size_override("font_size", 22)
+	summary_title.add_theme_color_override("font_color", GOLD)
+	summary_box.add_child(summary_title)
+	var summary_text := Label.new()
+	summary_text.text = "%d از ۱۰۰ ضرب‌المثل کشف شده" % done_count
+	summary_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	summary_text.add_theme_color_override("font_color", CREAM)
+	summary_box.add_child(summary_text)
+	var progress := ProgressBar.new()
+	progress.min_value = 0
+	progress.max_value = 100
+	progress.value = done_count
+	progress.show_percentage = false
+	progress.custom_minimum_size.y = 12
+	summary_box.add_child(progress)
+	var intro := Label.new()
+	intro.text = "حروف پراکنده را کنار هم بچین، ضرب‌المثل را کامل کن و مرحله بعدی را باز کن."
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	intro.add_theme_font_size_override("font_size", 12)
+	intro.add_theme_color_override("font_color", MUTED)
+	summary_box.add_child(intro)
+
+	for chapter in range(10):
+		var first_level := chapter * 10 + 1
+		var chapter_panel := _panel(Color("#947b4a"))
+		body_box.add_child(chapter_panel)
+		var chapter_box := VBoxContainer.new()
+		chapter_box.add_theme_constant_override("separation", 8)
+		chapter_panel.add_child(chapter_box)
+		var chapter_title := Label.new()
+		chapter_title.text = "فصل %02d  ·  %s" % [chapter + 1, CHAPTER_NAMES[chapter]]
+		chapter_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		chapter_title.add_theme_font_size_override("font_size", 16)
+		chapter_title.add_theme_color_override("font_color", GOLD)
+		chapter_box.add_child(chapter_title)
+		var chapter_done := 0
+		for level_id in range(first_level, first_level + 10):
+			if completed_levels.has(level_id):
+				chapter_done += 1
+		var chapter_progress := ProgressBar.new()
+		chapter_progress.min_value = 0
+		chapter_progress.max_value = 10
+		chapter_progress.value = chapter_done
+		chapter_progress.show_percentage = false
+		chapter_progress.custom_minimum_size.y = 7
+		chapter_box.add_child(chapter_progress)
+		var chapter_grid := GridContainer.new()
+		chapter_grid.columns = 5
+		chapter_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chapter_grid.add_theme_constant_override("h_separation", 7)
+		chapter_grid.add_theme_constant_override("v_separation", 7)
+		chapter_box.add_child(chapter_grid)
+		for level_id in range(first_level, first_level + 10):
+			var is_done := completed_levels.has(level_id)
+			var is_locked := level_id > unlocked
+			var stage := Button.new()
+			stage.custom_minimum_size = Vector2(0, 52)
+			stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			stage.text = "✓\n%02d" % level_id if is_done else ("🔒" if is_locked else "%02d" % level_id)
+			stage.add_theme_font_size_override("font_size", 14)
+			stage.add_theme_color_override("font_color", GOLD if is_done else CREAM)
+			stage.disabled = is_locked
+			var stage_style := StyleBoxFlat.new()
+			stage_style.bg_color = Color("#285e4d") if is_done else (Color("#1b5146") if not is_locked else Color("#172d29"))
+			stage_style.border_color = GOLD if is_done else (TEAL if not is_locked else Color("#29443d"))
+			stage_style.set_border_width_all(1 if is_locked else 2)
+			stage_style.set_corner_radius_all(13)
+			stage.add_theme_stylebox_override("normal", stage_style)
+			stage.add_theme_stylebox_override("disabled", stage_style)
+			var stage_hover := stage_style.duplicate()
+			stage_hover.bg_color = stage_style.bg_color.lightened(0.12)
+			stage.add_theme_stylebox_override("hover", stage_hover)
+			stage.pressed.connect(_show_puzzle.bind(level_id))
+			chapter_grid.add_child(stage)
+
+	var back := _make_icon_button("بازگشت به نقشه مراحل", "icons8_proverb_back_map", "https://img.icons8.com/3d-fluency/96/home.png", Color("#28564a"))
+	back.pressed.connect(func(): closed.emit())
+	body_box.add_child(back)
+
+func _clean_proverb(text_value: String) -> String:
+	return text_value.replace("‌", "").replace("\u200c", "").strip_edges()
+
+func _show_puzzle(level_id: int) -> void:
+	if level_id < 1 or level_id > proverbs.size() or level_id > _unlocked_level():
+		return
+	current_level = level_id
+	current_proverb = proverbs[level_id - 1]
+	selected_letters.clear()
+	selected_tile_indices.clear()
+	letter_buttons.clear()
+	hint_visible = false
+	_clear_body()
+
+	var progress_panel := _panel(GOLD)
+	body_box.add_child(progress_panel)
+	var progress_box := VBoxContainer.new()
+	progress_box.add_theme_constant_override("separation", 6)
+	progress_panel.add_child(progress_box)
+	var level_title := Label.new()
+	level_title.text = "مرحله %d از ۱۰۰" % level_id
+	level_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_title.add_theme_font_size_override("font_size", 20)
+	level_title.add_theme_color_override("font_color", GOLD)
+	progress_box.add_child(level_title)
+	var level_progress := ProgressBar.new()
+	level_progress.min_value = 0
+	level_progress.max_value = 100
+	level_progress.value = completed_levels.size()
+	level_progress.show_percentage = false
+	level_progress.custom_minimum_size.y = 9
+	progress_box.add_child(level_progress)
+	var clue_title := Label.new()
+	clue_title.text = "ضرب‌المثل را از روی حروف بساز"
+	clue_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	clue_title.add_theme_font_size_override("font_size", 15)
+	clue_title.add_theme_color_override("font_color", CREAM)
+	body_box.add_child(clue_title)
+
+	current_answer_panel = _panel(TEAL)
+	body_box.add_child(current_answer_panel)
+	var answer_box := VBoxContainer.new()
+	answer_box.add_theme_constant_override("separation", 8)
+	current_answer_panel.add_child(answer_box)
+	var answer_caption := Label.new()
+	answer_caption.text = "پاسخ تو"
+	answer_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	answer_caption.add_theme_font_size_override("font_size", 12)
+	answer_caption.add_theme_color_override("font_color", MUTED)
+	answer_box.add_child(answer_caption)
+	answer_label = Label.new()
+	answer_label.text = _answer_preview()
+	answer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	answer_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	answer_label.add_theme_font_size_override("font_size", 22)
+	answer_label.add_theme_color_override("font_color", GOLD)
+	answer_label.custom_minimum_size.y = 64
+	answer_box.add_child(answer_label)
+
+	clue_label = Label.new()
+	clue_label.text = "راهنما: " + str(current_proverb.get("hint", ""))
+	clue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	clue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	clue_label.add_theme_font_size_override("font_size", 13)
+	clue_label.add_theme_color_override("font_color", TEAL)
+	clue_label.visible = false
+	body_box.add_child(clue_label)
+
+	status_label = Label.new()
+	status_label.text = "حروف را به ترتیب انتخاب کن."
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.add_theme_font_size_override("font_size", 13)
+	status_label.add_theme_color_override("font_color", MUTED)
+	body_box.add_child(status_label)
+
+	var clean_text := _clean_proverb(str(current_proverb.get("text", ""))).replace(" ", "")
+	current_letter_pool.clear()
+	for i in range(clean_text.length()):
+		current_letter_pool.append(clean_text.substr(i, 1))
+	var shuffled := current_letter_pool.duplicate()
+	shuffled.shuffle()
+	var letters_panel := _panel(Color("#6d8d79"))
+	body_box.add_child(letters_panel)
+	var letters_box := VBoxContainer.new()
+	letters_box.add_theme_constant_override("separation", 8)
+	letters_panel.add_child(letters_box)
+	var letters_title := Label.new()
+	letters_title.text = "حروف درهم‌ریخته"
+	letters_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	letters_title.add_theme_color_override("font_color", GOLD)
+	letters_title.add_theme_font_size_override("font_size", 14)
+	letters_box.add_child(letters_title)
+	var letters_grid := GridContainer.new()
+	letters_grid.columns = 7
+	letters_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	letters_grid.add_theme_constant_override("h_separation", 5)
+	letters_grid.add_theme_constant_override("v_separation", 6)
+	letters_box.add_child(letters_grid)
+	for i in range(shuffled.size()):
+		var letter_button := Button.new()
+		letter_button.text = shuffled[i]
+		letter_button.custom_minimum_size = Vector2(0, 43)
+		letter_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		letter_button.add_theme_font_size_override("font_size", 20)
+		letter_button.add_theme_color_override("font_color", CREAM)
+		var tile_style := StyleBoxFlat.new()
+		tile_style.bg_color = Color("#27634f")
+		tile_style.border_color = Color("#76b89a")
+		tile_style.set_border_width_all(1)
+		tile_style.set_corner_radius_all(10)
+		letter_button.add_theme_stylebox_override("normal", tile_style)
+		var tile_hover := tile_style.duplicate()
+		tile_hover.bg_color = Color("#347b61")
+		letter_button.add_theme_stylebox_override("hover", tile_hover)
+		var tile_disabled := tile_style.duplicate()
+		tile_disabled.bg_color = Color("#142d28")
+		tile_disabled.border_color = Color("#29443d")
+		letter_button.add_theme_stylebox_override("disabled", tile_disabled)
+		letter_button.pressed.connect(_on_letter_pressed.bind(i, shuffled[i]))
+		letter_buttons.append(letter_button)
+		letters_grid.add_child(letter_button)
+
+	var actions := GridContainer.new()
+	actions.columns = 2
+	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_theme_constant_override("h_separation", 8)
+	actions.add_theme_constant_override("v_separation", 8)
+	body_box.add_child(actions)
+	hint_button = _make_icon_button("راهنما", "icons8_proverb_hint", "https://img.icons8.com/3d-fluency/96/idea.png", Color("#725a2d"))
+	hint_button.pressed.connect(_toggle_hint)
+	actions.add_child(hint_button)
+	var undo := _make_icon_button("حذف حرف آخر", "icons8_proverb_undo", "https://img.icons8.com/3d-fluency/96/undo.png", Color("#38566b"))
+	undo.pressed.connect(_undo_letter)
+	actions.add_child(undo)
+	var clear := _make_icon_button("پاک‌کردن پاسخ", "icons8_proverb_clear", "https://img.icons8.com/3d-fluency/96/eraser.png", Color("#65413c"))
+	clear.pressed.connect(_clear_answer)
+	actions.add_child(clear)
+	check_button = _make_icon_button("بررسی پاسخ", "icons8_proverb_check", "https://img.icons8.com/3d-fluency/96/checkmark.png", Color("#1c765d"))
+	check_button.disabled = true
+	check_button.pressed.connect(_check_answer)
+	actions.add_child(check_button)
+
+	next_button = _make_icon_button("مرحله بعد", "icons8_proverb_next", "https://img.icons8.com/3d-fluency/96/fast-forward.png", Color("#1c765d"))
+	next_button.visible = false
+	next_button.pressed.connect(func():
+		if current_level < 100:
+			_show_puzzle(current_level + 1)
+		else:
+			_show_level_map()
+	)
+	body_box.add_child(next_button)
+
+	var map_back := _make_icon_button("فهرست ۱۰۰ مرحله", "icons8_proverb_level_map", "https://img.icons8.com/3d-fluency/96/list.png", Color("#28564a"))
+	map_back.pressed.connect(_show_level_map)
+	body_box.add_child(map_back)
+
+func _answer_preview() -> String:
+	var text_value := _clean_proverb(str(current_proverb.get("text", "")))
+	var words := text_value.split(" ", false)
+	var parts: Array[String] = []
+	var cursor := 0
+	for word in words:
+		var clean_word := _clean_proverb(word)
+		var piece := ""
+		for _i in range(clean_word.length()):
+			if cursor < selected_letters.size():
+				piece += selected_letters[cursor]
+			else:
+				piece += "◦"
+			cursor += 1
+		parts.append(piece)
+	return "   ".join(parts)
+
+func _on_letter_pressed(tile_index: int, letter: String) -> void:
+	if selected_letters.size() >= current_letter_pool.size():
+		return
+	selected_letters.append(letter)
+	selected_tile_indices.append(tile_index)
+	letter_buttons[tile_index].disabled = true
+	answer_label.text = _answer_preview()
+	check_button.disabled = selected_letters.size() != current_letter_pool.size()
+	status_label.text = "ادامه بده، حروف را به ترتیب بچین."
+	status_label.add_theme_color_override("font_color", MUTED)
+
+func _undo_letter() -> void:
+	if selected_tile_indices.is_empty():
+		return
+	var last_index: int = selected_tile_indices.pop_back()
+	selected_letters.pop_back()
+	letter_buttons[last_index].disabled = false
+	answer_label.text = _answer_preview()
+	check_button.disabled = true
+	status_label.text = "آخرین حرف برداشته شد."
+	status_label.add_theme_color_override("font_color", MUTED)
+
+func _clear_answer() -> void:
+	for tile_index in selected_tile_indices:
+		if tile_index >= 0 and tile_index < letter_buttons.size():
+			letter_buttons[tile_index].disabled = false
+	selected_tile_indices.clear()
+	selected_letters.clear()
+	answer_label.text = _answer_preview()
+	check_button.disabled = true
+	status_label.text = "پاسخ پاک شد. دوباره تلاش کن."
+	status_label.add_theme_color_override("font_color", MUTED)
+
+func _toggle_hint() -> void:
+	hint_visible = not hint_visible
+	clue_label.visible = hint_visible
+	if hint_visible:
+		status_label.text = "از راهنما کمک بگیر و ضرب‌المثل را کامل کن."
+
+func _check_answer() -> void:
+	if selected_letters.size() != current_letter_pool.size():
+		return
+	var answer := ""
+	for letter in selected_letters:
+		answer += letter
+	var target := _clean_proverb(str(current_proverb.get("text", ""))).replace(" ", "")
+	if answer == target:
+		if not completed_levels.has(current_level):
+			completed_levels.append(current_level)
+			completed_levels.sort()
+			_save_progress()
+		status_label.text = "آفرین! ضرب‌المثل را درست ساختی."
+		status_label.add_theme_color_override("font_color", GOLD)
+		for button in letter_buttons:
+			button.disabled = true
+		check_button.disabled = true
+		hint_button.disabled = true
+		next_button.visible = true
+		if current_level == 100:
+			next_button.text = "پایان گنجینه · مشاهده نتیجه"
+		else:
+			next_button.text = "مرحله بعد · %d" % (current_level + 1)
+		_play_success_effect()
+	else:
+		status_label.text = "هنوز درست نیست. حروف را بررسی کن یا از حذف حرف آخر کمک بگیر."
+		status_label.add_theme_color_override("font_color", Color("#f08c80"))
+
+func _play_success_effect() -> void:
+	if not is_instance_valid(current_answer_panel):
+		return
+	var tween := create_tween()
+	tween.tween_property(current_answer_panel, "scale", Vector2(1.025, 1.025), 0.12)
+	tween.tween_property(current_answer_panel, "scale", Vector2.ONE, 0.18)
