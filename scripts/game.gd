@@ -126,6 +126,7 @@ var duel_poll_timer: Timer
 var duel_poll_busy := false
 var duel_waiting_message_label: Label
 var duel_remaining_seconds := 600
+var duel_personal_timeout := false
 var crop_source_image: Image
 var crop_viewport: Control
 var crop_texture_rect: TextureRect
@@ -2914,6 +2915,7 @@ func _refresh_duel_round() -> void:
 		_show_map()
 		return
 	var state: Dictionary = result.get("state", {})
+	duel_personal_timeout = bool(state.get("player_time_expired", false))
 	duel_remaining_seconds = int(state.get("remaining_wait_seconds", state.get("remaining_match_seconds", 600))) if bool(state.get("waiting_for_opponent", false)) else int(state.get("remaining_match_seconds", 600))
 	_apply_cloud_profile(result.get("profile", {}))
 	if str(state.get("status", "")) == "completed":
@@ -2942,6 +2944,7 @@ func _poll_duel_status() -> void:
 	if result.get("ok", false):
 		_apply_cloud_profile(result.get("profile", {}))
 		var state: Dictionary = result.get("state", {})
+		duel_personal_timeout = bool(state.get("player_time_expired", false))
 		duel_remaining_seconds = int(state.get("remaining_wait_seconds", state.get("remaining_match_seconds", 0))) if bool(state.get("waiting_for_opponent", false)) else int(state.get("remaining_match_seconds", 0))
 		if str(state.get("status", "")) == "completed":
 			_show_duel_result(_duel_winner_id(state), int(state.get("winner_elapsed_ms", 0)))
@@ -2960,7 +2963,7 @@ func _show_duel_waiting(remaining_seconds: int = 600) -> void:
 	waiting_stack.add_theme_constant_override("separation", 12)
 	waiting_card.add_child(waiting_stack)
 	var title := Label.new()
-	title.text = "نوبت حریف است"
+	title.text = "زمان تو تمام شد" if duel_personal_timeout else "نوبت حریف است"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 25)
 	title.add_theme_color_override("font_color", GOLD)
@@ -2981,7 +2984,10 @@ func _update_duel_waiting_countdown(remaining_seconds: int) -> void:
 	var safe_seconds := maxi(0, remaining_seconds)
 	var minutes := int(safe_seconds / 60)
 	var seconds := safe_seconds % 60
-	duel_waiting_message_label.text = "زمان هر بازیکن از لحظه ورود خودش محاسبه می‌شود.\nتا تعیین نتیجه: %02d:%02d\nاگر حریف بیش از یک ثانیه از زمان ثبت‌شده تو عبور کند، نتیجه به سود تو ثبت می‌شود." % [minutes, seconds]
+	if duel_personal_timeout:
+		duel_waiting_message_label.text = "مهلت ۱۰ دقیقه‌ای تو به پایان رسیده است.\nزمان باقی‌مانده برای حریف: %02d:%02d\nپس از پایان زمان حریف، نتیجه بر اساس پیشرفت هر دو نفر ثبت می‌شود." % [minutes, seconds]
+	else:
+		duel_waiting_message_label.text = "زمان هر بازیکن از لحظه ورود خودش محاسبه می‌شود.\nتا تعیین نتیجه: %02d:%02d\nاگر حریف بیش از یک ثانیه از زمان ثبت‌شده تو عبور کند، نتیجه به سود تو ثبت می‌شود." % [minutes, seconds]
 
 func _update_duel_game_timer_label() -> void:
 	if subtitle_label == null or not is_instance_valid(subtitle_label):
