@@ -261,7 +261,7 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       const userIds = [...new Set((messages || []).map((message: any) => message.user_id))];
       const { data: profiles, error: profilesError } = userIds.length
-        ? await db.from("baladi_game_profiles").select("user_id,display_name,avatar_path,equipped_frame_id,equipped_avatar_id,current_level,is_verified").in("user_id", userIds)
+        ? await db.from("baladi_game_profiles").select("user_id,display_name,avatar_path,equipped_frame_id,equipped_avatar_id,current_level,is_verified,has_gold_star").in("user_id", userIds)
         : { data: [], error: null };
       if (profilesError) throw profilesError;
       const profileMap = new Map((profiles || []).map((profile: any) => [profile.user_id, profile]));
@@ -305,6 +305,12 @@ Deno.serve(async (req: Request) => {
         .select("cosmetic_id,purchased_at").eq("user_id", user.id);
       if (ownedError) throw ownedError;
       return out({ ok: true, catalog: catalog || [], owned: owned || [] }, 200, origin);
+    }
+
+    if (action === "purchase_gold_star") {
+      const { data, error } = await db.rpc("baladi_purchase_gold_star", { p_user_id: user.id });
+      if (error) return out({ error: error.message || "خرید ستاره طلایی انجام نشد." }, 409, origin);
+      return out({ ok: true, profile: data?.profile || null, item: data?.item || null }, 200, origin);
     }
 
     if (action === "purchase_cosmetic") {
@@ -401,7 +407,7 @@ Deno.serve(async (req: Request) => {
       }));
 
       const { data, error } = await db.from("baladi_game_profiles")
-        .select("user_id,display_name,current_level,xp_total,coins,wins,losses,avatar_path,equipped_frame_id,equipped_avatar_id,is_verified")
+        .select("user_id,display_name,current_level,xp_total,coins,wins,losses,avatar_path,equipped_frame_id,equipped_avatar_id,is_verified,has_gold_star")
         .order("current_level", { ascending: false })
         .order("coins", { ascending: false })
         .order("wins", { ascending: false })
@@ -423,7 +429,7 @@ Deno.serve(async (req: Request) => {
       const targetId = String(body?.user_id || "");
       if (!uuid(targetId)) return out({ error: "شناسه بازیکن معتبر نیست." }, 400, origin);
       const { data: profile, error } = await db.from("baladi_game_profiles")
-        .select("user_id,display_name,player_tag,current_level,levels_completed,total_play_seconds,sessions_count,words_found,bonus_words_found,wins,losses,avatar_path,equipped_frame_id,equipped_avatar_id,created_at,is_verified")
+        .select("user_id,display_name,player_tag,current_level,levels_completed,total_play_seconds,sessions_count,words_found,bonus_words_found,wins,losses,avatar_path,equipped_frame_id,equipped_avatar_id,created_at,is_verified,has_gold_star")
         .eq("user_id", targetId).maybeSingle();
       if (error) throw error;
       if (!profile) return out({ error: "پروفایل بازیکن پیدا نشد." }, 404, origin);
@@ -560,7 +566,7 @@ Deno.serve(async (req: Request) => {
       const memberIds = (members || []).map((member: any) => member.user_id);
       const { data: profiles, error: profilesError } = memberIds.length
         ? await db.from("baladi_game_profiles")
-          .select("user_id,display_name,current_level,avatar_path,equipped_frame_id,equipped_avatar_id,wins,losses,is_verified")
+          .select("user_id,display_name,current_level,avatar_path,equipped_frame_id,equipped_avatar_id,wins,losses,is_verified,has_gold_star")
           .in("user_id", memberIds)
         : { data: [], error: null };
       if (profilesError) throw profilesError;
@@ -592,7 +598,7 @@ Deno.serve(async (req: Request) => {
       if (membersError) throw membersError;
       const ids = (members || []).map((member: any) => member.user_id);
       const { data: profiles, error: profilesError } = ids.length
-        ? await db.from("baladi_game_profiles").select("user_id,display_name,current_level,avatar_path,equipped_frame_id,equipped_avatar_id,wins,losses,is_verified").in("user_id", ids)
+        ? await db.from("baladi_game_profiles").select("user_id,display_name,current_level,avatar_path,equipped_frame_id,equipped_avatar_id,wins,losses,is_verified,has_gold_star").in("user_id", ids)
         : { data: [], error: null };
       if (profilesError) throw profilesError;
       const profileMap = new Map((profiles || []).map((profile: any) => [profile.user_id, profile]));
@@ -772,7 +778,7 @@ Deno.serve(async (req: Request) => {
       }));
       const ids = [...new Set(rows.map((message: any) => message.user_id))];
       const { data: profiles, error: profilesError } = ids.length
-        ? await db.from("baladi_game_profiles").select("user_id,display_name,avatar_path,equipped_frame_id,equipped_avatar_id,is_verified").in("user_id", ids)
+        ? await db.from("baladi_game_profiles").select("user_id,display_name,avatar_path,equipped_frame_id,equipped_avatar_id,is_verified,has_gold_star").in("user_id", ids)
         : { data: [], error: null };
       if (profilesError) throw profilesError;
       const profileMap = new Map((profiles || []).map((profile: any) => [profile.user_id, profile]));
@@ -880,7 +886,7 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       const ids = [...new Set((invites || []).map((invite: any) => invite.sender_id))];
       const { data: profiles, error: profilesError } = ids.length
-        ? await db.from("baladi_game_profiles").select("user_id,display_name,current_level,avatar_path,equipped_frame_id,equipped_avatar_id,is_verified").in("user_id", ids)
+        ? await db.from("baladi_game_profiles").select("user_id,display_name,current_level,avatar_path,equipped_frame_id,equipped_avatar_id,is_verified,has_gold_star").in("user_id", ids)
         : { data: [], error: null };
       if (profilesError) throw profilesError;
       const profileMap = new Map((profiles || []).map((profile: any) => [profile.user_id, profile]));
