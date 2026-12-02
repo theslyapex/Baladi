@@ -1718,6 +1718,12 @@ func _show_map() -> void:
 	settings_nav.pressed.connect(_show_settings)
 	utility_row.add_child(settings_nav)
 
+	var support_button := _make_button("پشتیبانی", Color("#245b52"), CREAM)
+	support_button.custom_minimum_size = Vector2(0, 52)
+	support_button.add_theme_font_size_override("font_size", 15)
+	_set_icons8_home_button_icon(support_button, "icons8_map_support", "https://img.icons8.com/3d-fluency/96/customer-support.png")
+	support_button.pressed.connect(func(): OS.shell_open("https://alishams.ir/contact-center.html"))
+	content_box.add_child(support_button)
 
 	if cloud_current_level > levels.size():
 		var finished := Label.new()
