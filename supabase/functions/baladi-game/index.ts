@@ -254,6 +254,25 @@ Deno.serve(async (req: Request) => {
       }, 200, origin);
     }
 
+    if (action === "proverb_complete") {
+      const level = Number(body?.level);
+      if (!Number.isInteger(level) || level < 1 || level > 100) {
+        return out({ error: "شماره ضرب‌المثل معتبر نیست." }, 400, origin);
+      }
+      const { data, error } = await db.rpc("baladi_award_proverb_xp", {
+        p_user_id: user.id,
+        p_level: level
+      });
+      if (error) return out({ error: error.message || "ثبت پاداش ضرب‌المثل انجام نشد." }, 409, origin);
+      return out({
+        ok: true,
+        level,
+        xp_awarded: Number(data?.xp_awarded || 0),
+        already_awarded: Boolean(data?.already_awarded),
+        profile: data?.profile || null
+      }, 200, origin);
+    }
+
     if (action === "hint_clue") {
       const sessionId = body?.session_id;
       const level = Number(body?.level);
