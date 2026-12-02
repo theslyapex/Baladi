@@ -776,6 +776,7 @@ func _retry_pending_bazaar_purchases() -> void:
 		_update_controls()
 		if coin_label != null and is_instance_valid(coin_label):
 			coin_label.text = "%d" % coins
+	_add_proverb_floating_button()
 		if current_page == "coin_shop" or current_page == "diamond_shop":
 			if added_diamonds > 0:
 				_set_coin_shop_status("%d الماس پس از تأیید بازار به حسابت اضافه شد." % added_diamonds)
@@ -2028,7 +2029,6 @@ func _show_map() -> void:
 	_add_stage_jump_button()
 
 func _add_stage_jump_button() -> void:
-	_add_proverb_floating_button()
 	if current_stage_button == null or not is_instance_valid(current_stage_button):
 		return
 	if stage_jump_button != null and is_instance_valid(stage_jump_button):
@@ -2131,6 +2131,8 @@ func _add_proverb_floating_button() -> void:
 	proverb_floating_tween.tween_property(proverb_floating_button, "scale", Vector2.ONE, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _open_proverb_game() -> void:
+	if proverb_floating_tween != null and proverb_floating_tween.is_valid():
+		proverb_floating_tween.kill()
 	if proverb_floating_button != null and is_instance_valid(proverb_floating_button):
 		proverb_floating_button.visible = false
 	if stage_jump_button != null and is_instance_valid(stage_jump_button):
