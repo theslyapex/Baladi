@@ -366,25 +366,30 @@ func _show_level_map() -> void:
 		chapter_box.add_child(chapter_grid)
 		for level_id in range(first_level, first_level + 10):
 			var is_done := completed_levels.has(level_id)
-			var is_locked := false
 			var stage := Button.new()
 			stage.custom_minimum_size = Vector2(0, 52)
 			stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			stage.text = "✓\n%02d" % level_id if is_done else ("🔒" if is_locked else "%02d" % level_id)
+			stage.text = "%02d" % level_id
 			stage.add_theme_font_size_override("font_size", 14)
 			stage.add_theme_color_override("font_color", GOLD if is_done else CREAM)
-			stage.disabled = is_locked
+			stage.disabled = is_done
+			if is_done:
+				stage.tooltip_text = "این ضرب‌المثل را قبلاً پیدا کرده‌ای"
+				_set_icon(stage, "icons8_proverb_completed_medal", "https://img.icons8.com/3d-fluency/96/medal.png", 25)
+				stage.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				stage.add_theme_constant_override("h_separation", 3)
 			var stage_style := StyleBoxFlat.new()
-			stage_style.bg_color = Color("#285e4d") if is_done else (Color("#1b5146") if not is_locked else Color("#172d29"))
-			stage_style.border_color = GOLD if is_done else (TEAL if not is_locked else Color("#29443d"))
-			stage_style.set_border_width_all(1 if is_locked else 2)
+			stage_style.bg_color = Color("#285e4d") if is_done else Color("#1b5146")
+			stage_style.border_color = GOLD if is_done else TEAL
+			stage_style.set_border_width_all(2)
 			stage_style.set_corner_radius_all(13)
 			stage.add_theme_stylebox_override("normal", stage_style)
 			stage.add_theme_stylebox_override("disabled", stage_style)
 			var stage_hover := stage_style.duplicate()
 			stage_hover.bg_color = stage_style.bg_color.lightened(0.12)
 			stage.add_theme_stylebox_override("hover", stage_hover)
-			stage.pressed.connect(_show_puzzle.bind(level_id))
+			if not is_done:
+				stage.pressed.connect(_show_puzzle.bind(level_id))
 			chapter_grid.add_child(stage)
 
 	var back := _make_icon_button("بازگشت به نقشه مراحل", "icons8_proverb_back_map", "https://img.icons8.com/3d-fluency/96/home.png", Color("#28564a"))
@@ -435,9 +440,9 @@ func _clean_proverb(text_value: String) -> String:
 	return text_value.replace("‌", "").strip_edges()
 
 func _show_puzzle(level_id: int) -> void:
-	showing_level_map = false
-	if level_id < 1 or level_id > proverbs.size():
+	if level_id < 1 or level_id > proverbs.size() or completed_levels.has(level_id):
 		return
+	showing_level_map = false
 	current_level = level_id
 	current_proverb = proverbs[level_id - 1]
 	selected_letters.clear()
