@@ -2,6 +2,26 @@ alter table public.baladi_bazaar_purchases
   add column if not exists diamonds integer not null default 0
   check (diamonds >= 0);
 
+-- Permit every server-defined Bazaar reward, including the 100k coin offer
+-- and the 10-diamond pack. Keep each product tied to its exact reward.
+alter table public.baladi_bazaar_purchases
+  drop constraint if exists baladi_bazaar_purchases_coins_check;
+alter table public.baladi_bazaar_purchases
+  drop constraint if exists baladi_bazaar_purchases_product_id_check;
+alter table public.baladi_bazaar_purchases
+  drop constraint if exists baladi_bazaar_purchases_product_reward_check;
+alter table public.baladi_bazaar_purchases
+  add constraint baladi_bazaar_purchases_product_reward_check
+  check (
+    (product_id = 'coins_1000' and coins = 1000 and diamonds = 0) or
+    (product_id = 'coins_2500' and coins = 2500 and diamonds = 0) or
+    (product_id = 'coins_6000' and coins = 6000 and diamonds = 0) or
+    (product_id = 'coins_12000' and coins = 12000 and diamonds = 0) or
+    (product_id = 'coins_25000' and coins = 25000 and diamonds = 0) or
+    (product_id = 'coins_100000' and coins = 100000 and diamonds = 0) or
+    (product_id = 'diamonds_10' and coins = 0 and diamonds = 10)
+  );
+
 alter table public.baladi_game_events
   add column if not exists diamond_delta integer not null default 0;
 
