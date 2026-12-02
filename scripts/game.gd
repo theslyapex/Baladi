@@ -5962,13 +5962,22 @@ func _show_cosmetic_shop() -> void:
 			body.add_child(special_tag)
 		var asset_path := str(item.get("asset_path", ""))
 		if item_kind == "gold_star":
+			var badge_art_row := HBoxContainer.new()
+			badge_art_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			badge_art_row.add_theme_constant_override("separation", 8)
+			body.add_child(badge_art_row)
 			var star_preview := TextureRect.new()
 			star_preview.custom_minimum_size = Vector2(76, 76)
-			star_preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			star_preview.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 			star_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			body.add_child(star_preview)
+			badge_art_row.add_child(star_preview)
 			_set_icons8_texture_rect_icon(star_preview, "icons8_gold_name_star", "https://img.icons8.com/3d-fluency/96/star.png")
+			var gold_coin_preview := TextureRect.new()
+			gold_coin_preview.custom_minimum_size = Vector2(52, 52)
+			gold_coin_preview.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+			gold_coin_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			badge_art_row.add_child(gold_coin_preview)
+			_set_icons8_texture_rect_icon(gold_coin_preview, "icons8_gold_name_coin", "https://img.icons8.com/3d-fluency/96/coins.png")
 		elif item_kind == "frame":
 			var frame_preview := _build_avatar_widget("", item_id, 108)
 			body.add_child(frame_preview)
