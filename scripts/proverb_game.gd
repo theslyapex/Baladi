@@ -407,8 +407,8 @@ func _find_scroll_container_at(node: Node, point: Vector2) -> ScrollContainer:
 	return best
 
 func _input(event: InputEvent) -> void:
-	# لمس و کشیدن انگشت را مستقیماً به اسکرول نقشه مراحل متصل کن.
-	if not showing_level_map or level_map_scroll == null or not is_instance_valid(level_map_scroll):
+	# لمس و کشیدن انگشت را در نقشه و صفحه هر مرحله به اسکرول محتوای ضرب‌المثل متصل کن.
+	if level_map_scroll == null or not is_instance_valid(level_map_scroll):
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
