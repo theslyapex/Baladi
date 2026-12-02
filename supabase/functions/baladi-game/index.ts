@@ -865,6 +865,16 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, result: data }, 200, origin);
     }
 
+    if (action === "duel_enter") {
+      const matchId = String(body?.match_id || "");
+      if (!uuid(matchId)) return out({ error: "شناسه مسابقه معتبر نیست." }, 400, origin);
+      const { data, error } = await db.rpc("baladi_enter_duel", {
+        p_user_id: user.id, p_match_id: matchId
+      });
+      if (error) return out({ error: error.message || "ورود به مسابقه ثبت نشد." }, 409, origin);
+      return out({ ok: true, entry: data }, 200, origin);
+    }
+
     if (action === "duel_state") {
       const matchId = String(body?.match_id || "");
       if (!uuid(matchId)) return out({ error: "شناسه مسابقه معتبر نیست." }, 400, origin);
