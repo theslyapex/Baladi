@@ -1,5 +1,32 @@
 extends Control
 
+class LuckyWheelGraphic extends Control:
+	const PRIZES: Array[int] = [10, 20, 30, 40, 50, 60, 80, 100]
+	const SEGMENT_COLORS: Array[Color] = [
+		Color("#286653"), Color("#b17a35"), Color("#244f62"), Color("#9b583d"),
+		Color("#3d7556"), Color("#8d7137"), Color("#315b70"), Color("#9a633c")
+	]
+
+	func _draw() -> void:
+		var center := size * 0.5
+		var radius := minf(size.x, size.y) * 0.435
+		draw_circle(center, radius + 8.0, Color("#d8b15c"))
+		for i in range(PRIZES.size()):
+			var start_angle := -PI / 2.0 + TAU * float(i) / float(PRIZES.size())
+			var end_angle := -PI / 2.0 + TAU * float(i + 1) / float(PRIZES.size())
+			var points := PackedVector2Array()
+			points.append(center)
+			for step in range(17):
+				var angle := lerpf(start_angle, end_angle, float(step) / 16.0)
+				points.append(center + Vector2(cos(angle), sin(angle)) * radius)
+			draw_colored_polygon(points, SEGMENT_COLORS[i])
+			draw_arc(center, radius, start_angle, end_angle, 24, Color("#f4dfad"), 2.0, true)
+			var middle_angle := (start_angle + end_angle) * 0.5
+			var label_position := center + Vector2(cos(middle_angle), sin(middle_angle)) * radius * 0.68
+			draw_string(ThemeDB.fallback_font, label_position + Vector2(-14.0, 6.0), str(PRIZES[i]), HORIZONTAL_ALIGNMENT_CENTER, 30.0, 16, Color("#fff8e7"))
+		draw_arc(center, radius + 4.0, 0.0, TAU, 96, Color("#f2d58c"), 3.0, true)
+
+
 const LEVELS_PATH := "res://data/levels/levels.json"
 const BONUS_DICTIONARY_PATH := "res://data/dictionary/bonus_words.json"
 const SAVE_PATH_PREFIX := "user://baladi_save_"
@@ -102,6 +129,12 @@ var pending_chat_is_own := false
 var pending_chat_message_text := ""
 var chat_input: LineEdit
 var chat_status_label: Label
+var daily_wheel_graphic: LuckyWheelGraphic
+var daily_wheel_spin_button: Button
+var daily_wheel_status_label: Label
+var daily_wheel_reward_label: Label
+var daily_wheel_busy := false
+var daily_wheel_claimed_today := false
 var chat_poll_busy := false
 var active_group_chat_id := ""
 var active_group_chat_name := ""
@@ -3464,6 +3497,7 @@ func _show_global_chat() -> void:
 		chat_poll_timer.stop()
 	active_group_chat_id = ""
 	active_group_chat_name = ""
+	daily_wheel_busy = false
 	_clear_content()
 	_add_page_heading("گفت‌وگوی عمومی Alishams", "انجمن زنده کاربران، با امکانات کامل پیام‌رسانی")
 	var intro_panel := _panel(Color("#8d7548"))
@@ -3487,6 +3521,91 @@ func _show_global_chat() -> void:
 	chat_status_label.add_theme_color_override("font_color", MUTED)
 	content_box.add_child(chat_status_label)
 	open_chat.disabled = guest_mode or not CloudAccount.is_authenticated()
+
+	var wheel_panel := _panel(Color("#d8b15c"))
+	var wheel_style := StyleBoxFlat.new()
+	wheel_style.bg_color = Color("#153b32")
+	wheel_style.border_color = Color("#d8b15c")
+	wheel_style.set_border_width_all(2)
+	wheel_style.set_corner_radius_all(22)
+	wheel_style.shadow_color = Color(0.82, 0.57, 0.18, 0.24)
+	wheel_style.shadow_size = 10
+	wheel_style.shadow_offset = Vector2(0, 4)
+	wheel_style.content_margin_left = 12
+	wheel_style.content_margin_right = 12
+	wheel_style.content_margin_top = 14
+	wheel_style.content_margin_bottom = 14
+	wheel_panel.add_theme_stylebox_override("panel", wheel_style)
+	wheel_panel.add_theme_constant_override("separation", 8)
+	content_box.add_child(wheel_panel)
+	var wheel_content := VBoxContainer.new()
+	wheel_content.add_theme_constant_override("separation", 8)
+	wheel_panel.add_child(wheel_content)
+	var wheel_title := Label.new()
+	wheel_title.text = "گردونه شانس روزانه"
+	wheel_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wheel_title.add_theme_font_size_override("font_size", 20)
+	wheel_title.add_theme_color_override("font_color", GOLD)
+	wheel_content.add_child(wheel_title)
+	var wheel_subtitle := Label.new()
+	wheel_subtitle.text = "هر روز یک بار بچرخون و از ۱۰ تا ۱۰۰ سکه جایزه بگیر!"
+	wheel_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wheel_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wheel_subtitle.add_theme_font_size_override("font_size", 13)
+	wheel_subtitle.add_theme_color_override("font_color", CREAM)
+	wheel_content.add_child(wheel_subtitle)
+
+	var wheel_center := CenterContainer.new()
+	wheel_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wheel_content.add_child(wheel_center)
+	var wheel_stage := Control.new()
+	wheel_stage.custom_minimum_size = Vector2(270, 270)
+	wheel_center.add_child(wheel_stage)
+	daily_wheel_graphic = LuckyWheelGraphic.new()
+	daily_wheel_graphic.custom_minimum_size = Vector2(270, 270)
+	daily_wheel_graphic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wheel_stage.add_child(daily_wheel_graphic)
+	var pointer := Polygon2D.new()
+	pointer.color = Color("#ffe39a")
+	pointer.polygon = PackedVector2Array([Vector2(135, 2), Vector2(119, 27), Vector2(151, 27)])
+	pointer.z_index = 3
+	wheel_stage.add_child(pointer)
+	daily_wheel_spin_button = _make_button("بچرخون", Color("#f0cf79"), Color("#17352b"))
+	daily_wheel_spin_button.custom_minimum_size = Vector2(112, 58)
+	daily_wheel_spin_button.size = Vector2(112, 58)
+	daily_wheel_spin_button.position = Vector2(79, 106)
+	daily_wheel_spin_button.add_theme_font_size_override("font_size", 16)
+	daily_wheel_spin_button.add_theme_constant_override("icon_max_width", 30)
+	_set_icons8_home_button_icon(daily_wheel_spin_button, "icons8_daily_wheel_spin", "https://img.icons8.com/3d-fluency/96/roulette.png")
+	daily_wheel_spin_button.pressed.connect(_on_daily_wheel_spin_pressed)
+	wheel_stage.add_child(daily_wheel_spin_button)
+
+	var wheel_reward_row := HBoxContainer.new()
+	wheel_reward_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	wheel_reward_row.add_theme_constant_override("separation", 7)
+	wheel_content.add_child(wheel_reward_row)
+	var wheel_coin_icon := TextureRect.new()
+	wheel_coin_icon.custom_minimum_size = Vector2(29, 29)
+	wheel_coin_icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	wheel_coin_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	wheel_reward_row.add_child(wheel_coin_icon)
+	_set_icons8_texture_rect_icon(wheel_coin_icon, "icons8_daily_wheel_coins", "https://img.icons8.com/3d-fluency/96/coins.png")
+	daily_wheel_reward_label = Label.new()
+	daily_wheel_reward_label.text = "جایزه این چرخش: هنوز مشخص نشده"
+	daily_wheel_reward_label.add_theme_font_size_override("font_size", 15)
+	daily_wheel_reward_label.add_theme_color_override("font_color", GOLD)
+	wheel_reward_row.add_child(daily_wheel_reward_label)
+	daily_wheel_status_label = Label.new()
+	daily_wheel_status_label.text = "برای دریافت جایزه، وارد حساب بازی شو."
+	daily_wheel_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	daily_wheel_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	daily_wheel_status_label.add_theme_font_size_override("font_size", 12)
+	daily_wheel_status_label.add_theme_color_override("font_color", MUTED)
+	wheel_content.add_child(daily_wheel_status_label)
+	daily_wheel_spin_button.disabled = guest_mode or not CloudAccount.is_authenticated()
+	if not guest_mode and CloudAccount.is_authenticated():
+		_load_daily_wheel_status()
+
 	var game_actions := HBoxContainer.new()
 	game_actions.add_theme_constant_override("separation", 8)
 	content_box.add_child(game_actions)
@@ -3499,6 +3618,107 @@ func _show_global_chat() -> void:
 	_set_icons8_home_button_icon(back, "icons8_global_chat_back_to_map", "https://img.icons8.com/3d-fluency/96/home.png")
 	back.pressed.connect(_show_map)
 	content_box.add_child(back)
+
+func _daily_wheel_digits(value: int) -> String:
+	var result := str(value)
+	for pair in [["0", "۰"], ["1", "۱"], ["2", "۲"], ["3", "۳"], ["4", "۴"], ["5", "۵"], ["6", "۶"], ["7", "۷"], ["8", "۸"], ["9", "۹"]]:
+		result = result.replace(pair[0], pair[1])
+	return result
+
+func _load_daily_wheel_status() -> void:
+	if daily_wheel_status_label == null or not is_instance_valid(daily_wheel_status_label):
+		return
+	daily_wheel_status_label.text = "در حال بررسی شانس امروز…"
+	var result: Dictionary = await CloudAccount.daily_wheel(false)
+	if current_page != "global_chat" or daily_wheel_status_label == null or not is_instance_valid(daily_wheel_status_label):
+		return
+	if not result.get("ok", false):
+		daily_wheel_status_label.text = str(result.get("error", "وضعیت گردونه دریافت نشد."))
+		return
+	var profile: Variant = result.get("profile", {})
+	if profile is Dictionary:
+		_apply_cloud_profile(profile)
+	daily_wheel_claimed_today = bool(result.get("already_claimed", false))
+	if daily_wheel_claimed_today:
+		var previous_reward := int(result.get("reward", 0))
+		daily_wheel_reward_label.text = "جایزه امروز: %s سکه" % _daily_wheel_digits(previous_reward)
+		daily_wheel_status_label.text = "امروز گردونه را چرخانده‌ای. فردا دوباره شانس داری."
+		daily_wheel_spin_button.disabled = true
+		_set_daily_wheel_resting_angle(previous_reward)
+	else:
+		daily_wheel_reward_label.text = "جایزه این چرخش: ۱۰ تا ۱۰۰ سکه"
+		daily_wheel_status_label.text = "آماده‌ای؟ شانس امروزت منتظرته!"
+		daily_wheel_spin_button.disabled = false
+
+func _set_daily_wheel_resting_angle(reward: int) -> void:
+	if daily_wheel_graphic == null or not is_instance_valid(daily_wheel_graphic):
+		return
+	var prizes: Array[int] = [10, 20, 30, 40, 50, 60, 80, 100]
+	var index := prizes.find(reward)
+	if index < 0:
+		return
+	var middle_angle := -PI / 2.0 + TAU * (float(index) + 0.5) / float(prizes.size())
+	daily_wheel_graphic.rotation = fposmod(-PI / 2.0 - middle_angle, TAU)
+
+func _on_daily_wheel_spin_pressed() -> void:
+	if daily_wheel_busy or daily_wheel_claimed_today:
+		return
+	if guest_mode or not CloudAccount.is_authenticated():
+		if daily_wheel_status_label != null:
+			daily_wheel_status_label.text = "برای چرخاندن گردونه ابتدا وارد حساب بازی شو."
+		return
+	daily_wheel_busy = true
+	daily_wheel_spin_button.disabled = true
+	daily_wheel_status_label.text = "گردونه در حال چرخش است…"
+	var result: Dictionary = await CloudAccount.daily_wheel(true)
+	if current_page != "global_chat":
+		daily_wheel_busy = false
+		return
+	if not result.get("ok", false):
+		daily_wheel_busy = false
+		daily_wheel_spin_button.disabled = false
+		daily_wheel_status_label.text = str(result.get("error", "چرخاندن گردونه انجام نشد."))
+		return
+	var reward := int(result.get("reward", 0))
+	var profile: Variant = result.get("profile", {})
+	if profile is Dictionary:
+		_apply_cloud_profile(profile)
+	if bool(result.get("already_claimed", false)) and reward > 0:
+		daily_wheel_claimed_today = true
+		daily_wheel_reward_label.text = "جایزه امروز: %s سکه" % _daily_wheel_digits(reward)
+		daily_wheel_status_label.text = "جایزه امروزت قبلاً دریافت شده است."
+		_set_daily_wheel_resting_angle(reward)
+		daily_wheel_busy = false
+		daily_wheel_spin_button.disabled = true
+		return
+	if reward <= 0:
+		daily_wheel_busy = false
+		daily_wheel_spin_button.disabled = false
+		daily_wheel_status_label.text = "جایزه معتبر از سرور دریافت نشد. دوباره تلاش کن."
+		return
+	var prizes: Array[int] = [10, 20, 30, 40, 50, 60, 80, 100]
+	var prize_index := prizes.find(reward)
+	if prize_index < 0:
+		daily_wheel_busy = false
+		daily_wheel_spin_button.disabled = false
+		daily_wheel_status_label.text = "مقدار جایزه نامعتبر است."
+		return
+	var segment_middle := -PI / 2.0 + TAU * (float(prize_index) + 0.5) / float(prizes.size())
+	var desired_rotation := fposmod(-PI / 2.0 - segment_middle, TAU)
+	var current_rotation := daily_wheel_graphic.rotation
+	var rotation_delta := fposmod(desired_rotation - fposmod(current_rotation, TAU), TAU)
+	var tween := create_tween()
+	tween.tween_property(daily_wheel_graphic, "rotation", current_rotation + TAU * 6.0 + rotation_delta, 4.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await tween.finished
+	if current_page != "global_chat":
+		daily_wheel_busy = false
+		return
+	daily_wheel_claimed_today = true
+	daily_wheel_busy = false
+	daily_wheel_reward_label.text = "برنده شدی: %s سکه" % _daily_wheel_digits(reward)
+	daily_wheel_status_label.text = "تبریک! %s سکه به موجودی حسابت اضافه شد. فردا دوباره امتحان کن." % _daily_wheel_digits(reward)
+	daily_wheel_spin_button.disabled = true
+
 
 func _launch_community_chat() -> void:
 	if guest_mode or not CloudAccount.is_authenticated():
