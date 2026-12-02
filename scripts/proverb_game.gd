@@ -727,7 +727,6 @@ func _toggle_hint() -> void:
 
 func _build_extra_hint() -> String:
 	var meaning := str(current_proverb.get("hint", "")).strip_edges()
-	var proverb := str(current_proverb.get("text", "")).strip_edges()
 	var example := "مثال: موقعیتی را در نظر بگیر که این مفهوم در آن اتفاق می‌افتد؛ ببین کدام عبارت، همین پیام را کوتاه و کنایه‌آمیز بیان می‌کند."
 	if meaning.contains("ظاهر") or meaning.contains("قضاوت"):
 		example = "مثال: ممکن است چیزی در نگاه اول ارزشمند یا درست به نظر برسد، اما وقتی آن را دقیق بررسی می‌کنی واقعیت متفاوتی ببینی."
