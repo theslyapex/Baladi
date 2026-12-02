@@ -27,6 +27,8 @@ var status_label: Label
 var check_button: Button
 var next_button: Button
 var hint_button: Button
+var undo_button: Button
+var clear_answer_button: Button
 var current_answer_panel: PanelContainer
 var current_proverb: Dictionary = {}
 var current_letter_pool: Array[String] = []
@@ -132,6 +134,7 @@ func _build_shell() -> void:
 
 	var close_button := _make_icon_button("بستن بازی ضرب‌المثل", "icons8_proverb_close", "https://img.icons8.com/3d-fluency/96/close-window.png", Color("#5b3935"))
 	close_button.custom_minimum_size = Vector2(46, 46)
+	close_button.text = ""
 	close_button.pressed.connect(func(): closed.emit())
 	header_row.add_child(close_button)
 
@@ -452,12 +455,12 @@ func _show_puzzle(level_id: int) -> void:
 	hint_button = _make_icon_button("راهنما", "icons8_proverb_hint", "https://img.icons8.com/3d-fluency/96/idea.png", Color("#725a2d"))
 	hint_button.pressed.connect(_toggle_hint)
 	actions.add_child(hint_button)
-	var undo := _make_icon_button("حذف حرف آخر", "icons8_proverb_undo", "https://img.icons8.com/3d-fluency/96/undo.png", Color("#38566b"))
-	undo.pressed.connect(_undo_letter)
-	actions.add_child(undo)
-	var clear := _make_icon_button("پاک‌کردن پاسخ", "icons8_proverb_clear", "https://img.icons8.com/3d-fluency/96/eraser.png", Color("#65413c"))
-	clear.pressed.connect(_clear_answer)
-	actions.add_child(clear)
+	undo_button = _make_icon_button("حذف حرف آخر", "icons8_proverb_undo", "https://img.icons8.com/3d-fluency/96/undo.png", Color("#38566b"))
+	undo_button.pressed.connect(_undo_letter)
+	actions.add_child(undo_button)
+	clear_answer_button = _make_icon_button("پاک‌کردن پاسخ", "icons8_proverb_clear", "https://img.icons8.com/3d-fluency/96/eraser.png", Color("#65413c"))
+	clear_answer_button.pressed.connect(_clear_answer)
+	actions.add_child(clear_answer_button)
 	check_button = _make_icon_button("بررسی پاسخ", "icons8_proverb_check", "https://img.icons8.com/3d-fluency/96/checkmark.png", Color("#1c765d"))
 	check_button.disabled = true
 	check_button.pressed.connect(_check_answer)
@@ -556,6 +559,8 @@ func _check_answer() -> void:
 			button.disabled = true
 		check_button.disabled = true
 		hint_button.disabled = true
+		undo_button.disabled = true
+		clear_answer_button.disabled = true
 		next_button.visible = true
 		if current_level == 100:
 			next_button.text = "پایان گنجینه · مشاهده نتیجه"
