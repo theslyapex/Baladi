@@ -190,6 +190,8 @@ var tutorial_step_label: Label
 var tutorial_back_button: Button
 var tutorial_next_button: Button
 var tutorial_page_index := 0
+var tutorial_action_done: Dictionary = {}
+var tutorial_action_ids: Array[String] = ["open_level", "open_proverb", "open_wheel", "open_groups", "open_leaderboard", "open_community", "open_coin_shop", "open_cosmetic_shop", "open_settings"]
 var proverb_hint_tween: Tween
 var active_proverb_game: Node
 var stage_jump_tween: Tween
@@ -478,6 +480,7 @@ func _set_icons8_coin_shop_button_icon(button: Button, cache_name: String, icon_
 
 
 func _show_coin_shop(return_page: String = "settings") -> void:
+	_tutorial_mark_action("open_coin_shop")
 	coin_shop_return_page = return_page
 	current_page = "coin_shop"
 	coin_shop_buttons.clear()
@@ -1521,7 +1524,7 @@ func _show_guest_warning() -> void:
 	overlay.color = Color(0.015, 0.055, 0.048, 0.78)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.z_index = 180
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(overlay)
 
 	var center := CenterContainer.new()
@@ -1658,6 +1661,7 @@ func _show_first_time_tutorial() -> void:
 	if tutorial_overlay != null and is_instance_valid(tutorial_overlay):
 		return
 	tutorial_page_index = 0
+	tutorial_action_done.clear()
 	var overlay := ColorRect.new()
 	overlay.name = "FirstTimeTutorialOverlay"
 	overlay.color = Color(0.015, 0.045, 0.04, 0.88)
@@ -1671,8 +1675,10 @@ func _show_first_time_tutorial() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.offset_left = 16
 	center.offset_right = -16
-	center.offset_top = 18
-	center.offset_bottom = -18
+	center.anchor_top = 0.0
+	center.anchor_bottom = 0.0
+	center.offset_top = 12
+	center.offset_bottom = 322
 	overlay.add_child(center)
 
 	var card := _panel(GOLD)
@@ -1779,7 +1785,23 @@ func _update_first_time_tutorial_page() -> void:
 	tutorial_body_label.text = str(step.get("body", ""))
 	tutorial_step_label.text = "آموزش %d از %d" % [tutorial_page_index + 1, steps.size()]
 	tutorial_back_button.disabled = tutorial_page_index == 0
+	var action_id := tutorial_action_ids[clampi(tutorial_page_index, 0, tutorial_action_ids.size() - 1)]
 	tutorial_next_button.text = "شروع بازی" if tutorial_page_index == steps.size() - 1 else "بعدی"
+	tutorial_next_button.disabled = not tutorial_action_done.has(action_id)
+
+
+func _tutorial_mark_action(action_id: String) -> void:
+	if tutorial_overlay == null or not is_instance_valid(tutorial_overlay):
+		return
+	if tutorial_page_index < 0 or tutorial_page_index >= tutorial_action_ids.size():
+		return
+	if tutorial_action_ids[tutorial_page_index] != action_id:
+		return
+	tutorial_action_done[action_id] = true
+	if tutorial_next_button != null and is_instance_valid(tutorial_next_button):
+		tutorial_next_button.disabled = false
+	if tutorial_body_label != null and is_instance_valid(tutorial_body_label):
+		tutorial_body_label.text += "\n\n✓ عالی! این بخش را پیدا کردی. حالا می‌توانی ادامه بدهی."
 
 
 func _finish_first_time_tutorial() -> void:
@@ -2370,6 +2392,7 @@ func _add_proverb_floating_button() -> void:
 	proverb_floating_tween.tween_property(proverb_floating_button, "scale", Vector2.ONE, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _open_proverb_game() -> void:
+	_tutorial_mark_action("open_proverb")
 	if proverb_floating_tween != null and proverb_floating_tween.is_valid():
 		proverb_floating_tween.kill()
 	if proverb_floating_button != null and is_instance_valid(proverb_floating_button):
@@ -2412,6 +2435,7 @@ func _jump_to_current_stage() -> void:
 	_play_sfx("select")
 
 func _show_settings() -> void:
+	_tutorial_mark_action("open_settings")
 	current_page = "settings"
 	_clear_content()
 	var heading := Label.new()
@@ -3959,6 +3983,7 @@ func _decline_duel_invite(invite_id: String) -> void:
 	_show_duel_invites()
 
 func _show_global_chat() -> void:
+	_tutorial_mark_action("open_wheel")
 	current_page = "global_chat"
 	if chat_poll_timer != null:
 		chat_poll_timer.stop()
@@ -4189,6 +4214,7 @@ func _on_daily_wheel_spin_pressed() -> void:
 
 
 func _launch_community_chat() -> void:
+	_tutorial_mark_action("open_community")
 	if guest_mode or not CloudAccount.is_authenticated():
 		if chat_status_label != null and is_instance_valid(chat_status_label):
 			chat_status_label.text = "برای ورود به انجمن، ابتدا وارد حساب بازی شو."
@@ -5094,6 +5120,7 @@ func _send_global_chat_sticker(sticker_id: String) -> void:
 		_show_group_chat(active_group_chat_id, active_group_chat_name)
 
 func _show_groups() -> void:
+	_tutorial_mark_action("open_groups")
 	current_page = "groups"
 	if chat_poll_timer != null:
 		chat_poll_timer.stop()
@@ -6355,6 +6382,7 @@ func _confirm_avatar_crop() -> void:
 	_show_profile()
 
 func _show_cosmetic_shop() -> void:
+	_tutorial_mark_action("open_cosmetic_shop")
 	current_page = "cosmetic_shop"
 	_clear_content()
 	_add_section_art("assets/backgrounds/chapter-palace.svg", 92)
@@ -6610,6 +6638,7 @@ func _add_leaderboard_icon_text(parent: Control, text_value: String, cache_name:
 
 
 func _show_leaderboard() -> void:
+	_tutorial_mark_action("open_leaderboard")
 	leaderboard_render_id += 1
 	var this_render_id := leaderboard_render_id
 	current_page = "leaderboard"
@@ -6885,6 +6914,7 @@ func _save_profile_name() -> void:
 	profile_status_label.add_theme_color_override("font_color", GREEN)
 
 func _open_level(index: int) -> void:
+	_tutorial_mark_action("open_level")
 	if index < 0 or index >= levels.size():
 		return
 	_reconcile_completed_levels_with_progress()
