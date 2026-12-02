@@ -392,6 +392,15 @@ Deno.serve(async (req: Request) => {
         .select("rank,user_id,display_name,valid_words,highest_level,coins_earned,duel_wins,reward_coins")
         .eq("month_key", previousMonth.key).lte("rank", 3).order("rank", { ascending: true });
       if (winnersError) throw winnersError;
+      const previousWinnerIds = [...new Set((previousWinners || []).map((item: any) => item.user_id).filter((id: string) => uuid(id)))];
+      const { data: previousWinnerProfiles, error: previousWinnerProfilesError } = previousWinnerIds.length
+        ? await db.from("baladi_game_profiles").select("user_id,has_gold_star").in("user_id", previousWinnerIds)
+        : { data: [], error: null };
+      if (previousWinnerProfilesError) throw previousWinnerProfilesError;
+      const previousWinnerStarMap = new Map((previousWinnerProfiles || []).map((profile: any) => [profile.user_id, Boolean(profile.has_gold_star)]));
+      const previousWinnersWithBadges = (previousWinners || []).map((winner: any) => ({
+        ...winner, has_gold_star: previousWinnerStarMap.get(winner.user_id) || false
+      }));
 
       const monthlyRows = monthly.data?.leaderboard || [];
       const monthlyIds = monthlyRows.map((item: any) => item.user_id).filter((id: string) => uuid(id));
@@ -420,7 +429,7 @@ Deno.serve(async (req: Request) => {
         monthly_leaderboard: monthlyWithLevels,
         monthly_month_key: currentMonth.key,
         previous_month_key: previousMonth.key,
-        previous_month_winners: previousWinners || [],
+        previous_month_winners: previousWinnersWithBadges,
         previous_month_finalization: finalized.data || {}
       }, 200, origin);
     }
