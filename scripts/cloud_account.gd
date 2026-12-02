@@ -274,6 +274,9 @@ func delete_account() -> Dictionary:
 func daily_checkin() -> Dictionary:
 	return await api("daily_checkin")
 
+func daily_wheel(spin: bool = false) -> Dictionary:
+	return await api("daily_wheel", {"spin": spin})
+
 func use_hint_clue(hint_type: String, level: int, clue_key: String) -> Dictionary:
 	return await api("hint_clue", {
 		"hint_type": hint_type,
