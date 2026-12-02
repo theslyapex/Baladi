@@ -46,6 +46,7 @@ var map_touch_active := false
 var map_touch_scrolling := false
 var map_touch_start := Vector2.ZERO
 var map_touch_scroll_start := 0
+var map_touch_scroll: ScrollContainer
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -386,31 +387,47 @@ func _show_level_map() -> void:
 	back.pressed.connect(func(): closed.emit())
 	body_box.add_child(back)
 
+func _find_scroll_container_at(node: Node, point: Vector2) -> ScrollContainer:
+	var best: ScrollContainer = null
+	if node is ScrollContainer:
+		var candidate := node as ScrollContainer
+		if candidate.is_visible_in_tree() and candidate.get_global_rect().has_point(point):
+			best = candidate
+	for child in node.get_children():
+		var found := _find_scroll_container_at(child, point)
+		if found != null:
+			if best == null or found.get_global_rect().get_area() < best.get_global_rect().get_area():
+				best = found
+	return best
+
 func _input(event: InputEvent) -> void:
-	# پشتیبانی از کشیدن صفحه با انگشت حتی وقتی لمس روی کارت فصل یا دکمه مرحله است.
-	if not showing_level_map or level_map_scroll == null or not is_instance_valid(level_map_scroll):
+	# لمس را از روی تمام کنترل‌های داخل فهرست مراحل به اسکرول منتقل کن.
+	if not showing_level_map:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			map_touch_active = level_map_scroll.get_global_rect().has_point(event.position)
+			map_touch_scroll = _find_scroll_container_at(get_tree().root, event.position)
+			map_touch_active = map_touch_scroll != null and map_touch_scroll == level_map_scroll
 			map_touch_scrolling = false
 			map_touch_start = event.position
-			map_touch_scroll_start = level_map_scroll.scroll_vertical if map_touch_active else 0
+			map_touch_scroll_start = map_touch_scroll.scroll_vertical if map_touch_active else 0
 		else:
 			if map_touch_scrolling:
 				get_viewport().set_input_as_handled()
 			map_touch_active = false
 			map_touch_scrolling = false
-	elif event is InputEventScreenDrag and map_touch_active:
+			map_touch_scroll = null
+	elif event is InputEventScreenDrag and map_touch_active and map_touch_scroll != null and is_instance_valid(map_touch_scroll):
 		var drag: Vector2 = event.position - map_touch_start
 		if not map_touch_scrolling and absf(drag.y) >= 6.0 and absf(drag.y) > absf(drag.x) * 1.05:
 			map_touch_scrolling = true
 		if map_touch_scrolling:
-			var scroll_bar := level_map_scroll.get_v_scroll_bar()
+			var scroll_bar := map_touch_scroll.get_v_scroll_bar()
 			var max_scroll := maxi(0, int(scroll_bar.max_value))
 			var scroll_distance := int(round(drag.y * 1.55))
-			level_map_scroll.scroll_vertical = clampi(map_touch_scroll_start - scroll_distance, 0, max_scroll)
+			map_touch_scroll.scroll_vertical = clampi(map_touch_scroll_start - scroll_distance, 0, max_scroll)
 			get_viewport().set_input_as_handled()
+			return
 
 func _clean_proverb(text_value: String) -> String:
 	return text_value.replace("‌", "").strip_edges()
