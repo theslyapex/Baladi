@@ -2760,7 +2760,7 @@ func _set_icons8_texture_rect_icon(target: TextureRect, cache_name: String, icon
 
 
 func _group_flag_icon_url(flag_id: int) -> String:
-	var flag_icons := ["flag.png", "shield.png", "crown.png", "star.png", "trophy.png", "medal.png", "diamond.png", "fire.png", "lightning-bolt.png", "target.png"]
+	var flag_icons := ["gift.png", "shield.png", "crown.png", "star.png", "trophy.png", "medal.png", "coins.png", "fire-element.png", "lightning.png", "search.png"]
 	var safe_id := clampi(flag_id, 1, flag_icons.size())
 	return "https://img.icons8.com/3d-fluency/96/%s" % flag_icons[safe_id - 1]
 
