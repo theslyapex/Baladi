@@ -819,6 +819,12 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, match_id: match.id, state }, 200, origin);
     }
 
+    if (action === "duel_history") {
+      const { data, error } = await db.rpc("baladi_duel_history", { p_user_id: user.id });
+      if (error) return out({ error: error.message || "تاریخچه مسابقات دریافت نشد." }, 409, origin);
+      return out({ ok: true, history: data || [] }, 200, origin);
+    }
+
     if (action === "duel_invites_list") {
       const { data: invites, error } = await db.from("baladi_duel_invites")
         .select("id,sender_id,created_at,expires_at,status")
