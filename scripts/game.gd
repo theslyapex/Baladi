@@ -1652,11 +1652,20 @@ func _apply_cloud_profile(profile: Dictionary) -> void:
 	_update_controls()
 
 func _reconcile_completed_levels_with_progress() -> void:
-	# Older accounts may have a valid current_level but an empty legacy
-	# completed_levels array. Every stage before current_level is already passed.
-	if completed_levels.is_empty() and cloud_current_level > 1:
-		for stage_id in range(1, cloud_current_level):
-			completed_levels.append(stage_id)
+	# Normalize IDs from cloud/local saves: JSON may return numeric IDs as strings.
+	# Also rebuild every stage before current_level as completed, even when the
+	# legacy array is only partially populated.
+	var normalized: Array[int] = []
+	for raw_stage_id in completed_levels:
+		var stage_id := int(raw_stage_id)
+		if stage_id >= 1 and stage_id <= levels.size() and not normalized.has(stage_id):
+			normalized.append(stage_id)
+	var last_completed := mini(cloud_current_level - 1, levels.size())
+	for stage_id in range(1, last_completed + 1):
+		if not normalized.has(stage_id):
+			normalized.append(stage_id)
+	normalized.sort()
+	completed_levels = normalized
 	levels_completed_count = maxi(levels_completed_count, completed_levels.size())
 
 
@@ -6645,6 +6654,7 @@ func _save_profile_name() -> void:
 func _open_level(index: int) -> void:
 	if index < 0 or index >= levels.size():
 		return
+	_reconcile_completed_levels_with_progress()
 	var stage_id := int(levels[index].get("id", index + 1))
 	# Enforce completion at the entry point as well as in the stage-grid UI.
 	# This prevents replay even if _open_level is triggered by another code path.
