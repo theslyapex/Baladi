@@ -115,6 +115,7 @@ var avatar_path := ""
 var avatar_unlocked := false
 var equipped_frame_id := "frame_default"
 var equipped_avatar_id := ""
+var has_gold_star := false
 var wins := 0
 var losses := 0
 var chat_unlocked := true
@@ -753,6 +754,7 @@ func _enter_game() -> void:
 	avatar_unlocked = bool(profile.get("avatar_unlocked", false))
 	equipped_frame_id = str(profile.get("equipped_frame_id", "frame_default"))
 	equipped_avatar_id = str(profile.get("equipped_avatar_id", ""))
+	has_gold_star = bool(profile.get("has_gold_star", false))
 	wins = int(profile.get("wins", 0))
 	losses = int(profile.get("losses", 0))
 	# Public chat is available to every signed-in player; no coin unlock flag is required.
@@ -930,6 +932,15 @@ func _load_save() -> void:
 		var legacy = cfg.get_value("player", "solved", [])
 		if legacy is Array and not legacy.is_empty() and not levels.is_empty():
 			level_solved[str(levels[level_index].get("id", level_index + 1))] = legacy
+
+func _player_name_with_badges(player: Dictionary, include_verified: bool = true) -> String:
+	var result := _safe_player_name(player.get("display_name", null))
+	if bool(player.get("has_gold_star", false)):
+		result += "  ⭐"
+	if include_verified and bool(player.get("is_verified", false)):
+		result += "  ✓"
+	return result
+
 
 func _safe_player_name(value: Variant, fallback: String = "بازیکن") -> String:
 	if value == null:
@@ -1497,6 +1508,7 @@ func _apply_cloud_profile(profile: Dictionary) -> void:
 	avatar_unlocked = bool(profile.get("avatar_unlocked", avatar_unlocked))
 	equipped_frame_id = str(profile.get("equipped_frame_id", equipped_frame_id))
 	equipped_avatar_id = str(profile.get("equipped_avatar_id", equipped_avatar_id))
+	has_gold_star = bool(profile.get("has_gold_star", has_gold_star))
 	wins = int(profile.get("wins", wins))
 	losses = int(profile.get("losses", losses))
 	# Keep legacy profile flags from re-locking the public chat.
@@ -5926,7 +5938,7 @@ func _show_cosmetic_shop() -> void:
 	for item in result.get("catalog", []):
 		var item_id := str(item.get("id", ""))
 		var item_kind := str(item.get("kind", ""))
-		var card := _panel(GOLD if item_kind == "avatar_unlock" else (Color("#b18a4d") if item_kind == "sticker" else TEAL))
+		var card := _panel(GOLD if item_kind == "avatar_unlock" or item_kind == "gold_star" else (Color("#b18a4d") if item_kind == "sticker" else TEAL))
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card.custom_minimum_size = Vector2(0, 268)
@@ -5946,7 +5958,15 @@ func _show_cosmetic_shop() -> void:
 			special_tag.add_theme_font_size_override("font_size", 11)
 			body.add_child(special_tag)
 		var asset_path := str(item.get("asset_path", ""))
-		if item_kind == "frame":
+		if item_kind == "gold_star":
+			var star_preview := TextureRect.new()
+			star_preview.custom_minimum_size = Vector2(76, 76)
+			star_preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			star_preview.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+			star_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			body.add_child(star_preview)
+			_set_icons8_texture_rect_icon(star_preview, "icons8_gold_name_star", "https://img.icons8.com/3d-fluency/96/star.png")
+		elif item_kind == "frame":
 			var frame_preview := _build_avatar_widget("", item_id, 108)
 			body.add_child(frame_preview)
 		elif item_kind == "avatar":
@@ -5976,13 +5996,30 @@ func _show_cosmetic_shop() -> void:
 			item_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			body.add_child(item_art)
 		var price := Label.new()
-		price.text = "رایگان" if int(item.get("price_coins", 0)) == 0 else "%s سکه" % _format_coin_price(item.get("price_coins", 0))
+		if item_kind == "gold_star":
+			price.text = "۵۰ الماس"
+		else:
+			price.text = "رایگان" if int(item.get("price_coins", 0)) == 0 else "%s سکه" % _format_coin_price(item.get("price_coins", 0))
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		price.add_theme_font_size_override("font_size", 15)
 		price.add_theme_color_override("font_color", GOLD)
 		body.add_child(price)
+		if item_kind == "gold_star":
+			var diamond_icon := TextureRect.new()
+			diamond_icon.custom_minimum_size = Vector2(25, 25)
+			diamond_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			diamond_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			diamond_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			body.add_child(diamond_icon)
+			_set_icons8_texture_rect_icon(diamond_icon, "icons8_gold_star_price_diamond", "https://img.icons8.com/3d-fluency/96/diamond.png")
 		if owned_ids.has(item_id):
-			if item_kind == "frame":
+			if item_kind == "gold_star":
+				var owned_star := Label.new()
+				owned_star.text = "★ فعال است، کنار نامت نمایش داده می‌شود"
+				owned_star.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				owned_star.add_theme_color_override("font_color", GOLD)
+				body.add_child(owned_star)
+			elif item_kind == "frame":
 				var equip := _make_button("استفاده از این قاب" if equipped_frame_id != item_id else "قاب فعال", Color("#287c68"), CREAM)
 				equip.disabled = equipped_frame_id == item_id
 				equip.pressed.connect(func(): _equip_cosmetic_frame(item_id))
@@ -6002,13 +6039,32 @@ func _show_cosmetic_shop() -> void:
 				bought.add_theme_color_override("font_color", GREEN)
 				body.add_child(bought)
 		else:
-			var buy := _make_button("خرید", Color("#765a31"), CREAM)
-			var item_price := int(item.get("price_coins", 0))
-			buy.pressed.connect(func(): _purchase_cosmetic(item_id, item_price))
+			var buy := _make_button("خرید با ۵۰ الماس" if item_kind == "gold_star" else "خرید", Color("#765a31"), CREAM)
+			if item_kind == "gold_star":
+				buy.disabled = diamonds < 50
+				buy.pressed.connect(_purchase_gold_name_star)
+			else:
+				var item_price := int(item.get("price_coins", 0))
+				buy.pressed.connect(func(): _purchase_cosmetic(item_id, item_price))
 			body.add_child(buy)
 	var back := _make_button("بازگشت به پروفایل", PANEL_ALT, CREAM)
 	back.pressed.connect(_show_profile)
 	content_box.add_child(back)
+
+func _purchase_gold_name_star() -> void:
+	if diamonds < 50:
+		_set_status("برای خرید ستاره طلایی به ۵۰ الماس نیاز داری.", GOLD)
+		return
+	var result: Dictionary = await CloudAccount.purchase_gold_star()
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "خرید ستاره طلایی انجام نشد.")), RED)
+		return
+	_apply_cloud_profile(result.get("profile", {}))
+	has_gold_star = true
+	_animate_coin_reward(0)
+	_set_status("ستاره طلایی خریداری شد و کنار نامت در بازی نمایش داده می‌شود.", GREEN)
+	_show_cosmetic_shop()
+
 
 func _purchase_cosmetic(cosmetic_id: String, price_coins: int) -> void:
 	if coins < price_coins:
