@@ -492,7 +492,12 @@ func _answer_preview() -> String:
 				piece += "◦"
 			cursor += 1
 		parts.append(piece)
-	return "   ".join(parts)
+	var result := ""
+	for part_index in range(parts.size()):
+		if part_index > 0:
+			result += "   "
+		result += parts[part_index]
+	return result
 
 func _on_letter_pressed(tile_index: int, letter: String) -> void:
 	if selected_letters.size() >= current_letter_pool.size():
