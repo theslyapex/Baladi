@@ -1751,7 +1751,7 @@ func _show_first_time_tutorial() -> void:
 	tutorial_next_button = _make_button("بعدی", Color("#287c68"), CREAM)
 	tutorial_next_button.custom_minimum_size.y = 46
 	tutorial_next_button.pressed.connect(func():
-		if tutorial_page_index >= 9:
+		if tutorial_page_index >= 8:
 			_finish_first_time_tutorial()
 		else:
 			tutorial_page_index += 1
@@ -1788,7 +1788,6 @@ func _update_first_time_tutorial_page() -> void:
 	tutorial_body_label.text = str(step.get("body", ""))
 	tutorial_step_label.text = "آموزش %d از %d" % [tutorial_page_index + 1, steps.size()]
 	tutorial_back_button.disabled = tutorial_page_index == 0
-	var action_id := tutorial_action_ids[clampi(tutorial_page_index, 0, tutorial_action_ids.size() - 1)]
 	tutorial_next_button.text = "بعدی"
 	tutorial_next_button.disabled = false
 
