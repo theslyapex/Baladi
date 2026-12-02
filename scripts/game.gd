@@ -4072,23 +4072,33 @@ func _show_global_chat() -> void:
 	var wheel_center := CenterContainer.new()
 	wheel_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	wheel_content.add_child(wheel_center)
+	# اندازه گردونه با عرض واقعی صفحه هماهنگ می‌شود تا در گوشی‌های باریک
+	# هیچ‌کدام از اجزای آن از محدوده کارت بیرون نزند.
+	var wheel_size := clampf(get_viewport_rect().size.x - 96.0, 200.0, 270.0)
 	var wheel_stage := Control.new()
-	wheel_stage.custom_minimum_size = Vector2(270, 270)
+	wheel_stage.custom_minimum_size = Vector2(wheel_size, wheel_size)
 	wheel_center.add_child(wheel_stage)
 	daily_wheel_graphic = LuckyWheelGraphic.new()
-	daily_wheel_graphic.custom_minimum_size = Vector2(270, 270)
+	daily_wheel_graphic.custom_minimum_size = Vector2(wheel_size, wheel_size)
 	daily_wheel_graphic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	wheel_stage.add_child(daily_wheel_graphic)
 	daily_wheel_pointer = Polygon2D.new()
 	daily_wheel_pointer.color = Color("#ffe39a")
-	daily_wheel_pointer.position = Vector2(135, 135)
-	daily_wheel_pointer.polygon = PackedVector2Array([Vector2(0, -133), Vector2(-16, -108), Vector2(16, -108)])
+	var wheel_center_point := Vector2(wheel_size * 0.5, wheel_size * 0.5)
+	var wheel_scale := wheel_size / 270.0
+	daily_wheel_pointer.position = wheel_center_point
+	daily_wheel_pointer.polygon = PackedVector2Array([
+		Vector2(0, -133 * wheel_scale),
+		Vector2(-16 * wheel_scale, -108 * wheel_scale),
+		Vector2(16 * wheel_scale, -108 * wheel_scale)
+	])
 	daily_wheel_pointer.z_index = 3
 	wheel_stage.add_child(daily_wheel_pointer)
 	daily_wheel_spin_button = _make_button("بچرخون", Color("#f0cf79"), Color("#17352b"))
-	daily_wheel_spin_button.custom_minimum_size = Vector2(112, 58)
-	daily_wheel_spin_button.size = Vector2(112, 58)
-	daily_wheel_spin_button.position = Vector2(79, 106)
+	var spin_button_size := Vector2(minf(112.0, wheel_size * 0.46), 58.0)
+	daily_wheel_spin_button.custom_minimum_size = spin_button_size
+	daily_wheel_spin_button.size = spin_button_size
+	daily_wheel_spin_button.position = (Vector2(wheel_size, wheel_size) - spin_button_size) * 0.5
 	daily_wheel_spin_button.add_theme_font_size_override("font_size", 16)
 	daily_wheel_spin_button.add_theme_constant_override("icon_max_width", 30)
 	_set_icons8_home_button_icon(daily_wheel_spin_button, "icons8_daily_wheel_spin", "https://img.icons8.com/3d-fluency/96/roulette.png")
