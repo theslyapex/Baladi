@@ -205,11 +205,13 @@ func _ready() -> void:
 		bazaar_billing_plugin.connectBilling()
 	back_confirm = ConfirmationDialog.new()
 	back_confirm.title = "خروج از بازی"
-	back_confirm.dialog_text = "می‌خواهی از برنامه خارج شوی؟"
-	back_confirm.ok_button_text = "خروج از برنامه"
-	back_confirm.cancel_button_text = "ادامه بازی"
+	back_confirm.dialog_text = "مطمئنی می‌خواهی از بازی خارج شوی؟"
+	back_confirm.ok_button_text = "بله، می‌خواهم خارج شوم"
+	back_confirm.cancel_button_text = "خیر"
+	back_confirm.min_size = Vector2i(430, 230)
 	back_confirm.confirmed.connect(_confirm_app_exit)
 	add_child(back_confirm)
+	_style_exit_confirmation()
 	_load_levels()
 	_load_bonus_dictionary()
 	_build_base()
@@ -7371,33 +7373,69 @@ func _update_controls() -> void:
 		submit_button.disabled = _is_level_complete() or selected_word.is_empty()
 
 func _handle_back_request() -> void:
-	if back_confirm != null and back_confirm.visible:
+	if back_confirm == null or not is_instance_valid(back_confirm):
 		return
-	if current_page == "map" or current_page == "auth":
-		if back_confirm != null:
-			back_confirm.popup_centered()
+	if back_confirm.visible:
 		return
-	match current_page:
-		"game":
-			_show_map()
-		"duel_game":
-			_show_duel_invites()
-		"duel_result":
-			_show_duel_invites()
-		"public_profile":
-			_return_from_public_profile()
-		"sticker_picker":
-			if not active_group_chat_id.is_empty():
-				_show_group_chat(active_group_chat_id, active_group_chat_name)
-			else:
-				_show_global_chat()
-		"coin_shop":
-			_return_from_coin_shop()
-		"avatar_crop":
-			_show_profile()
-		_:
-			var parent_page := str(back_navigation.get(current_page, "map"))
-			_navigate_back_to(parent_page)
+	back_confirm.popup_centered()
+
+
+func _style_exit_confirmation() -> void:
+	if back_confirm == null:
+		return
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("#12352f")
+	panel.border_color = Color("#78c99a")
+	panel.set_border_width_all(2)
+	panel.set_corner_radius_all(22)
+	panel.shadow_color = Color(0, 0, 0, 0.42)
+	panel.shadow_size = 18
+	panel.content_margin_left = 26
+	panel.content_margin_right = 26
+	panel.content_margin_top = 22
+	panel.content_margin_bottom = 22
+	back_confirm.add_theme_stylebox_override("panel", panel)
+	back_confirm.add_theme_color_override("font_color", CREAM)
+	back_confirm.add_theme_color_override("font_hover_color", CREAM)
+	back_confirm.add_theme_font_size_override("font_size", 19)
+	var message_label := back_confirm.get_label()
+	if message_label != null:
+		message_label.add_theme_color_override("font_color", CREAM)
+		message_label.add_theme_font_size_override("font_size", 20)
+		message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var yes_button := back_confirm.get_ok_button()
+	var no_button := back_confirm.get_cancel_button()
+	_style_exit_dialog_button(yes_button, Color("#78c99a"), Color("#0b2924"), Color("#91e0b0"))
+	_style_exit_dialog_button(no_button, Color("#24534a"), CREAM, Color("#31685c"))
+	if yes_button != null:
+		yes_button.custom_minimum_size = Vector2(0, 54)
+		yes_button.add_theme_font_size_override("font_size", 15)
+	if no_button != null:
+		no_button.custom_minimum_size = Vector2(0, 54)
+		no_button.add_theme_font_size_override("font_size", 16)
+
+
+func _style_exit_dialog_button(button: Button, base_color: Color, text_color: Color, hover_color: Color) -> void:
+	if button == null:
+		return
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = base_color
+	normal.set_corner_radius_all(13)
+	normal.content_margin_left = 14
+	normal.content_margin_right = 14
+	normal.content_margin_top = 10
+	normal.content_margin_bottom = 10
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = hover_color
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = base_color.darkened(0.16)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_color_override("font_color", text_color)
+	button.add_theme_color_override("font_hover_color", text_color)
+	button.add_theme_color_override("font_pressed_color", text_color)
 
 func _navigate_back_to(page: String) -> void:
 	match page:
