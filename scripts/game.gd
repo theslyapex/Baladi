@@ -633,14 +633,16 @@ func _show_diamond_shop(return_page: String = "settings") -> void:
 		var product_id := str(product.get("id", ""))
 		var button := _make_button(_coin_shop_button_text(product), Color("#176b61"), CREAM)
 		button.custom_minimum_size = Vector2(0, 68)
-		_set_icons8_coin_shop_button_icon(button, "icons8_diamond_shop_%s" % product_id, "https://img.icons8.com/3d-fluency/96/diamond.png")
+		_set_icons8_home_button_icon(button, "icons8_diamond_shop_%s" % product_id, "https://img.icons8.com/3d-fluency/96/diamond.png")
+		button.expand_icon = true
 		button.add_theme_constant_override("icon_max_width", 42)
 		button.pressed.connect(_start_bazaar_purchase.bind(product_id))
 		coin_shop_buttons[product_id] = button
 		content_box.add_child(button)
 
 	var restore := _make_button("بازیابی خریدهای قبلی", Color("#28564a"), CREAM)
-	_set_icons8_coin_shop_button_icon(restore, "icons8_diamond_shop_restore", "https://img.icons8.com/3d-fluency/96/restore.png")
+	_set_icons8_home_button_icon(restore, "icons8_diamond_shop_restore", "https://img.icons8.com/3d-fluency/96/restore.png")
+	restore.expand_icon = true
 	restore.pressed.connect(_recover_bazaar_purchases)
 	content_box.add_child(restore)
 	var note := Label.new()
@@ -651,6 +653,8 @@ func _show_diamond_shop(return_page: String = "settings") -> void:
 	note.add_theme_color_override("font_color", MUTED)
 	content_box.add_child(note)
 	var back := _make_button("بازگشت", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(back, "icons8_diamond_shop_back", "https://img.icons8.com/fluency/96/back.png")
+	back.expand_icon = true
 	back.pressed.connect(_return_from_coin_shop)
 	content_box.add_child(back)
 	_refresh_coin_shop_buttons()
