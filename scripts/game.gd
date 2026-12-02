@@ -183,7 +183,7 @@ var proverb_floating_button: Button
 var proverb_floating_tween: Tween
 var proverb_floating_hint: PanelContainer
 var tutorial_overlay: Control
-var tutorial_icon_label: Label
+var tutorial_icon_label: TextureRect
 var tutorial_title_label: Label
 var tutorial_body_label: Label
 var tutorial_step_label: Label
@@ -1691,10 +1691,12 @@ func _show_first_time_tutorial() -> void:
 	welcome.add_theme_color_override("font_color", MUTED)
 	body.add_child(welcome)
 
-	tutorial_icon_label = Label.new()
-	tutorial_icon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tutorial_icon_label.add_theme_font_size_override("font_size", 42)
-	tutorial_icon_label.add_theme_color_override("font_color", GOLD)
+	tutorial_icon_label = TextureRect.new()
+	tutorial_icon_label.custom_minimum_size = Vector2(76, 76)
+	tutorial_icon_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tutorial_icon_label.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	tutorial_icon_label.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tutorial_icon_label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	body.add_child(tutorial_icon_label)
 
 	tutorial_title_label = Label.new()
@@ -1761,18 +1763,18 @@ func _update_first_time_tutorial_page() -> void:
 	if tutorial_title_label == null or not is_instance_valid(tutorial_title_label):
 		return
 	var steps := [
-		{"icon": "🧩", "title": "۱. بازی واژه‌ها", "body": "در هر مرحله چند واژه پنهان شده است. انگشتت را روی حروف بکش و آن‌ها را به ترتیب وصل کن. با پیدا کردن همه واژه‌های اصلی، مرحله را کامل می‌کنی و به مرحله بعد می‌روی."},
-		{"icon": "📜", "title": "۲. بازی ضرب‌المثل‌ها", "body": "از حباب شناور ضرب‌المثل‌ها در صفحه اصلی وارد یک بازی جداگانه با ۱۰۰ مرحله شو. مفهوم هر ضرب‌المثل را بخوان و عبارت درست را حدس بزن. اگر گیر کردی، از راهنمای حرف تصادفی با هزینه ۷۰ سکه استفاده کن."},
-		{"icon": "🔥", "title": "۳. زنجیره ورود روزانه", "body": "هر روز که با حساب بازی وارد شوی، پاداش سکه به‌صورت خودکار به حسابت اضافه می‌شود و زنجیره حضورت ادامه پیدا می‌کند. اگر یک روز کامل وارد بازی نشوی، زنجیره قطع می‌شود و دریافت جوایز از روز اول چرخه شروع خواهد شد."},
-		{"icon": "🎡", "title": "۴. گردونه شانس", "body": "هر روز یک بار گردونه شانس را بچرخان و جایزه تصادفی ۱۰ تا ۱۰۰ سکه بگیر. اگر امروز چرخاندی، برای چرخش بعدی باید تا فردا صبر کنی."},
-		{"icon": "👥", "title": "۵. گروه‌ها و امکانات آن‌ها", "body": "می‌توانی گروه‌ها را جست‌وجو کنی، عضو شوی یا گروه خودت را بسازی. در گروه گفت‌وگو کن، اعضا و اطلاعات گروه را ببین، در رشد و ارتقای گروه مشارکت کن، پاداش روزانه گروه را دریافت کن و از امکاناتی مثل تبلیغ گروه و درخواست رقابت گروهی استفاده کن. هر زمان هم خواستی می‌توانی گروهت را ترک کنی."},
-		{"icon": "🏆", "title": "۶. رتبه‌بندی و جوایز ماهانه", "body": "در رقابت ماهانه با بازیکنان دیگر امتیاز جمع کن. رتبه بر اساس عملکردهایی مثل واژه‌های معتبر، بالاترین مرحله، سکه‌های کسب‌شده و بردهای دونفره محاسبه می‌شود. پایان هر ماه نفر اول ۷٬۵۰۰، نفر دوم ۴٬۸۰۰ و نفر سوم ۳٬۰۰۰ سکه جایزه می‌گیرند."},
-		{"icon": "💬", "title": "۷. چت عمومی سایت علی شمس", "body": "از بخش گفت‌وگوی عمومی با دیگر بازیکنان صحبت کن، پیام بفرست و پیام‌ها و استیکرها را ببین. چت عمومی برای بازیکنان واردشده به حساب در دسترس است. با لمس نام یا تصویر بازیکن می‌توانی پروفایل عمومی او را ببینی."},
-		{"icon": "🛍️", "title": "۸. فروشگاه‌ها", "body": "در فروشگاه سکه می‌توانی بسته‌های سکه تهیه کنی و در فروشگاه الماس، الماس بخری. سکه و الماس برای امکانات و آیتم‌های مختلف بازی استفاده می‌شوند. فروشگاه آیتم‌های ظاهری و استیکرها هم امکان تهیه و استفاده از موارد تزئینی را می‌دهد. قیمت و هزینه هر خرید پیش از تأیید نمایش داده می‌شود."},
-		{"icon": "⚙️", "title": "۹. تنظیمات و حساب کاربری", "body": "از بخش تنظیمات به گزینه‌های مدیریت بازی و حساب دسترسی داری. پروفایل و اطلاعات بازیکنت را بررسی و تنظیم کن، موجودی و امکانات حساب را ببین و هر زمان برای راهنمایی بیشتر به بخش پشتیبانی و پرسش‌های متداول مراجعه کن. حالا آماده‌ای، بازی شروع می‌شود!"}
+		{"icon_name": "tutorial_word_puzzle", "icon_url": "https://img.icons8.com/3d-fluency/96/puzzle.png", "title": "۱. بازی واژه‌ها", "body": "در هر مرحله چند واژه پنهان شده است. انگشتت را روی حروف بکش و آن‌ها را به ترتیب وصل کن. با پیدا کردن همه واژه‌های اصلی، مرحله را کامل می‌کنی و به مرحله بعد می‌روی."},
+		{"icon_name": "tutorial_proverbs", "icon_url": "https://img.icons8.com/3d-fluency/96/scroll.png", "title": "۲. بازی ضرب‌المثل‌ها", "body": "از حباب شناور ضرب‌المثل‌ها در صفحه اصلی وارد یک بازی جداگانه با ۱۰۰ مرحله شو. مفهوم هر ضرب‌المثل را بخوان و عبارت درست را حدس بزن. اگر گیر کردی، از راهنمای حرف تصادفی با هزینه ۷۰ سکه استفاده کن."},
+		{"icon_name": "tutorial_daily_streak", "icon_url": "https://img.icons8.com/3d-fluency/96/fire-element.png", "title": "۳. زنجیره ورود روزانه", "body": "هر روز که با حساب بازی وارد شوی، پاداش سکه به‌صورت خودکار به حسابت اضافه می‌شود و زنجیره حضورت ادامه پیدا می‌کند. اگر یک روز کامل وارد بازی نشوی، زنجیره قطع می‌شود و دریافت جوایز از روز اول چرخه شروع خواهد شد."},
+		{"icon_name": "tutorial_wheel", "icon_url": "https://img.icons8.com/3d-fluency/96/roulette.png", "title": "۴. گردونه شانس", "body": "هر روز یک بار گردونه شانس را بچرخان و جایزه تصادفی ۱۰ تا ۱۰۰ سکه بگیر. اگر امروز چرخاندی، برای چرخش بعدی باید تا فردا صبر کنی."},
+		{"icon_name": "tutorial_groups", "icon_url": "https://img.icons8.com/3d-fluency/96/conference.png", "title": "۵. گروه‌ها و امکانات آن‌ها", "body": "می‌توانی گروه‌ها را جست‌وجو کنی، عضو شوی یا گروه خودت را بسازی. در گروه گفت‌وگو کن، اعضا و اطلاعات گروه را ببین، در رشد و ارتقای گروه مشارکت کن، پاداش روزانه گروه را دریافت کن و از امکاناتی مثل تبلیغ گروه و درخواست رقابت گروهی استفاده کن. هر زمان هم خواستی می‌توانی گروهت را ترک کنی."},
+		{"icon_name": "tutorial_leaderboard", "icon_url": "https://img.icons8.com/3d-fluency/96/trophy.png", "title": "۶. رتبه‌بندی و جوایز ماهانه", "body": "در رقابت ماهانه با بازیکنان دیگر امتیاز جمع کن. رتبه بر اساس عملکردهایی مثل واژه‌های معتبر، بالاترین مرحله، سکه‌های کسب‌شده و بردهای دونفره محاسبه می‌شود. پایان هر ماه نفر اول ۷٬۵۰۰، نفر دوم ۴٬۸۰۰ و نفر سوم ۳٬۰۰۰ سکه جایزه می‌گیرند."},
+		{"icon_name": "tutorial_public_chat", "icon_url": "https://img.icons8.com/3d-fluency/96/chat.png", "title": "۷. چت عمومی سایت علی شمس", "body": "از بخش گفت‌وگوی عمومی با دیگر بازیکنان صحبت کن، پیام بفرست و پیام‌ها و استیکرها را ببین. چت عمومی برای بازیکنان واردشده به حساب در دسترس است. با لمس نام یا تصویر بازیکن می‌توانی پروفایل عمومی او را ببینی."},
+		{"icon_name": "tutorial_shops", "icon_url": "https://img.icons8.com/3d-fluency/96/shop.png", "title": "۸. فروشگاه‌ها", "body": "در فروشگاه سکه می‌توانی بسته‌های سکه تهیه کنی و در فروشگاه الماس، الماس بخری. سکه و الماس برای امکانات و آیتم‌های مختلف بازی استفاده می‌شوند. فروشگاه آیتم‌های ظاهری و استیکرها هم امکان تهیه و استفاده از موارد تزئینی را می‌دهد. قیمت و هزینه هر خرید پیش از تأیید نمایش داده می‌شود."},
+		{"icon_name": "tutorial_settings", "icon_url": "https://img.icons8.com/3d-fluency/96/settings.png", "title": "۹. تنظیمات و حساب کاربری", "body": "از بخش تنظیمات به گزینه‌های مدیریت بازی و حساب دسترسی داری. پروفایل و اطلاعات بازیکنت را بررسی و تنظیم کن، موجودی و امکانات حساب را ببین و هر زمان برای راهنمایی بیشتر به بخش پشتیبانی و پرسش‌های متداول مراجعه کن. حالا آماده‌ای، بازی شروع می‌شود!"}
 	]
 	var step: Dictionary = steps[clampi(tutorial_page_index, 0, steps.size() - 1)]
-	tutorial_icon_label.text = str(step.get("icon", "🧩"))
+	_set_icons8_texture_rect_icon(tutorial_icon_label, str(step.get("icon_name", "tutorial_word_puzzle")), str(step.get("icon_url", "https://img.icons8.com/3d-fluency/96/puzzle.png")))
 	tutorial_title_label.text = str(step.get("title", ""))
 	tutorial_body_label.text = str(step.get("body", ""))
 	tutorial_step_label.text = "آموزش %d از %d" % [tutorial_page_index + 1, steps.size()]
