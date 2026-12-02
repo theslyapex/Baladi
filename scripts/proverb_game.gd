@@ -137,10 +137,8 @@ func _sync_progress_to_cloud() -> void:
 	cloud_sync_in_progress = false
 
 func _unlocked_level() -> int:
-	var unlocked := 1
-	while unlocked < 100 and completed_levels.has(unlocked):
-		unlocked += 1
-	return unlocked
+	# All 100 proverb puzzles are available from the beginning.
+	return 100
 
 func _build_shell() -> void:
 	var backdrop := ColorRect.new()
@@ -329,7 +327,7 @@ func _show_level_map() -> void:
 	progress.custom_minimum_size.y = 12
 	summary_box.add_child(progress)
 	var intro := Label.new()
-	intro.text = "حروف پراکنده را کنار هم بچین، ضرب‌المثل را کامل کن و مرحله بعدی را باز کن."
+	intro.text = "هر کدام از ۱۰۰ ضرب‌المثل را به انتخاب خودت حل کن و برای هر پاسخ درست ۳۵۰ امتیاز تجربه بگیر."
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	intro.add_theme_font_size_override("font_size", 12)
@@ -368,7 +366,7 @@ func _show_level_map() -> void:
 		chapter_box.add_child(chapter_grid)
 		for level_id in range(first_level, first_level + 10):
 			var is_done := completed_levels.has(level_id)
-			var is_locked := level_id > unlocked
+			var is_locked := false
 			var stage := Button.new()
 			stage.custom_minimum_size = Vector2(0, 52)
 			stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -438,7 +436,7 @@ func _clean_proverb(text_value: String) -> String:
 
 func _show_puzzle(level_id: int) -> void:
 	showing_level_map = false
-	if level_id < 1 or level_id > proverbs.size() or level_id > _unlocked_level():
+	if level_id < 1 or level_id > proverbs.size():
 		return
 	current_level = level_id
 	current_proverb = proverbs[level_id - 1]
@@ -844,14 +842,31 @@ func _check_answer() -> void:
 			answer += selected_letters[selected_index]
 	var target := _clean_proverb(str(current_proverb.get("text", ""))).replace(" ", "")
 	if answer == target:
+		var game_root := get_parent()
+		var reward_xp := 0
 		if not completed_levels.has(current_level):
+			if CloudAccount.is_authenticated():
+				var reward_result: Dictionary = await CloudAccount.complete_proverb(current_level)
+				if not reward_result.get("ok", false):
+					status_label.text = "پاسخ درست است، اما ثبت پاداش انجام نشد. اتصال اینترنت را بررسی کن و دوباره بزن."
+					status_label.add_theme_color_override("font_color", Color("#f08c80"))
+					return
+				reward_xp = int(reward_result.get("xp_awarded", 0))
+				var cloud_profile: Dictionary = reward_result.get("profile", {})
+				if game_root != null and game_root.has_method("_apply_cloud_profile") and not cloud_profile.is_empty():
+					game_root.call("_apply_cloud_profile", cloud_profile)
+			else:
+				reward_xp = 350
+				if game_root != null and game_root.has_method("_add_local_experience"):
+					game_root.call("_add_local_experience", reward_xp)
 			completed_levels.append(current_level)
 			completed_levels.sort()
 			_save_progress()
 			_sync_progress_to_cloud()
-		status_label.text = "آفرین! ضرب‌المثل را درست ساختی."
+			status_label.text = "آفرین! ضرب‌المثل را درست ساختی.  +%d XP" % reward_xp
+		else:
+			status_label.text = "این ضرب‌المثل قبلاً تکمیل شده است."
 		status_label.add_theme_color_override("font_color", GOLD)
-		var game_root := get_parent()
 		if game_root != null and game_root.has_method("_play_praise_voice"):
 			game_root.call("_play_praise_voice")
 		for button in letter_buttons:
@@ -864,7 +879,7 @@ func _check_answer() -> void:
 		if current_level == 100:
 			next_button.text = "پایان گنجینه · مشاهده نتیجه"
 		else:
-			next_button.text = "مرحله بعد · %d" % (current_level + 1)
+			next_button.text = "مرحله بعد · بازگشت به فهرست"
 		_play_success_effect()
 	else:
 		status_label.text = "هنوز درست نیست. حروف را بررسی کن یا از حذف حرف آخر کمک بگیر."
