@@ -249,7 +249,7 @@ Deno.serve(async (req: Request) => {
       return out({
         ok: true,
         coins: Number(data?.coins || 0),
-        cost: Number(data?.cost || 70),
+        cost: Number(data?.cost || 195),
         level
       }, 200, origin);
     }
