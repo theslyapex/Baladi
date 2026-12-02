@@ -74,6 +74,7 @@ var coin_icon_control: TextureRect
 var level_label: Label
 var subtitle_label: Label
 var board_box: GridContainer
+var board_word_animation_target := ""
 var selection_label: Label
 var letters_grid: Control
 var status_label: Label
@@ -7502,6 +7503,44 @@ func _render_board() -> void:
 		slot_answer.add_theme_color_override("font_color", CREAM if is_found else Color("#8da69a"))
 		slot_box.add_child(slot_answer)
 		answer_grid.add_child(slot)
+		if is_found and answer == board_word_animation_target:
+			call_deferred("_animate_answer_slot", slot, slot_style, slot_answer)
+	board_word_animation_target = ""
+
+func _animate_answer_slot(slot: PanelContainer, slot_style: StyleBoxFlat, answer_label: Label) -> void:
+	if not is_instance_valid(slot) or not is_instance_valid(answer_label):
+		return
+	slot.pivot_offset = slot.size * 0.5
+	slot.scale = Vector2(0.82, 0.82)
+	slot.modulate.a = 0.55
+	answer_label.pivot_offset = answer_label.size * 0.5
+	answer_label.scale = Vector2(0.72, 0.72)
+	var pop := create_tween()
+	pop.set_parallel(true)
+	pop.tween_property(slot, "scale", Vector2.ONE, 0.46).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pop.tween_property(slot, "modulate:a", 1.0, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	pop.tween_property(answer_label, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pop.tween_property(slot_style, "border_color", Color("#fff0ad"), 0.18)
+	pop.chain().tween_property(slot_style, "border_color", Color("#c5a35e"), 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	for i in range(3):
+		var sparkle := Label.new()
+		sparkle.text = "✦"
+		sparkle.add_theme_font_size_override("font_size", 17 if i == 1 else 13)
+		sparkle.add_theme_color_override("font_color", Color("#ffe7a0"))
+		sparkle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(sparkle)
+		sparkle.position = Vector2(slot.size.x * (0.25 + float(i) * 0.25), 5.0)
+		sparkle.pivot_offset = Vector2(8, 8)
+		sparkle.scale = Vector2(0.25, 0.25)
+		sparkle.modulate.a = 0.0
+		var sparkle_tween := create_tween()
+		sparkle_tween.set_parallel(true)
+		sparkle_tween.tween_property(sparkle, "position:y", -13.0 - float(i % 2) * 7.0, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		sparkle_tween.tween_property(sparkle, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		sparkle_tween.tween_property(sparkle, "modulate:a", 1.0, 0.12)
+		sparkle_tween.tween_property(sparkle, "rotation", 0.45 if i % 2 == 0 else -0.45, 0.42)
+		sparkle_tween.chain().tween_property(sparkle, "modulate:a", 0.0, 0.22)
+		sparkle_tween.finished.connect(sparkle.queue_free)
 
 func _render_letters() -> void:
 	for child in letters_grid.get_children():
@@ -7823,6 +7862,7 @@ func _submit_word() -> void:
 				_complete_guest_level()
 			else:
 				_set_status("آفرین! واژه پیدا شد و ۳ سکه گرفتی.", GREEN)
+				board_word_animation_target = matched
 				_render_board()
 		else:
 			# Show the found word immediately. Cloud persistence runs in the background.
@@ -7832,6 +7872,7 @@ func _submit_word() -> void:
 			pending_word_syncs += 1
 			_play_sfx("found")
 			_clear_selection()
+			board_word_animation_target = matched
 			_render_board()
 			_save()
 			_set_status("آفرین! واژه پیدا شد.", GREEN)
