@@ -7212,12 +7212,17 @@ func _init_audio() -> void:
 	praise_player.name = "PraiseVoicePlayer"
 	praise_player.volume_db = 0.0
 	add_child(praise_player)
-	for voice_path in ["res://assets/audio/voice/praise_01.ogg", "res://assets/audio/voice/praise_02.ogg", "res://assets/audio/voice/praise_03.ogg"]:
+	for voice_path in ["res://assets/audio/voice/praise_01.mp3", "res://assets/audio/voice/praise_02.mp3", "res://assets/audio/voice/praise_03.mp3"]:
+		if not FileAccess.file_exists(voice_path):
+			push_error("Baladi praise voice file is missing: " + voice_path)
+			continue
 		var voice_stream := load(voice_path) as AudioStream
 		if voice_stream != null:
 			praise_streams.append(voice_stream)
+		else:
+			push_error("Baladi could not load praise voice: " + voice_path)
 	if praise_streams.size() != 3:
-		push_warning("Baladi praise voices: expected 3 audio files, loaded %d." % praise_streams.size())
+		push_warning("Baladi praise voices: expected 3 MP3 files, loaded %d." % praise_streams.size())
 
 func _set_background_music_enabled(enabled: bool) -> void:
 	if music_player == null or not is_instance_valid(music_player):
@@ -7286,7 +7291,9 @@ func _play_sfx(kind: String) -> void:
 	sfx_player.play()
 
 func _play_praise_voice() -> void:
-	if not praise_enabled or praise_player == null or praise_streams.is_empty():
+	if not praise_enabled or praise_player == null or not is_instance_valid(praise_player) or praise_streams.is_empty():
+		return
+	if not praise_player.is_inside_tree():
 		return
 	var candidates: Array[int] = []
 	for i in range(praise_streams.size()):
