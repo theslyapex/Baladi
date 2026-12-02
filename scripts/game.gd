@@ -6655,18 +6655,33 @@ func _add_leaderboard_icon_text(parent: Control, text_value: String, cache_name:
 	parent.add_child(line)
 
 
-func _show_leaderboard() -> void:
+func _show_leaderboard(view: String = "monthly") -> void:
 	leaderboard_render_id += 1
 	var this_render_id := leaderboard_render_id
 	current_page = "leaderboard"
 	_clear_content()
 	_add_section_art("assets/backgrounds/chapter-mountains.svg", 92)
-	_add_page_heading("رقابت ماهانه", "با بهترین بازیکنان رقابت کن و جایزه بگیر")
+	_add_page_heading("رتبه‌بندی بازیکنان", "جایگاهت را در رقابت ماهانه و جدول کلی بازی ببین")
+	var ranking_tabs := HBoxContainer.new()
+	ranking_tabs.add_theme_constant_override("separation", 8)
+	content_box.add_child(ranking_tabs)
+	var monthly_tab := _make_button("رتبه‌بندی ماهانه", Color("#765a31") if view == "monthly" else PANEL_ALT, CREAM)
+	monthly_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	monthly_tab.custom_minimum_size.y = 54
+	_set_icons8_leaderboard_button_icon(monthly_tab, "icons8_leaderboard_monthly_tab", "https://img.icons8.com/3d-fluency/96/calendar.png")
+	monthly_tab.pressed.connect(func(): _show_leaderboard("monthly"))
+	ranking_tabs.add_child(monthly_tab)
+	var alltime_tab := _make_button("رتبه‌بندی کلی", Color("#765a31") if view == "alltime" else PANEL_ALT, CREAM)
+	alltime_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	alltime_tab.custom_minimum_size.y = 54
+	_set_icons8_leaderboard_button_icon(alltime_tab, "icons8_leaderboard_alltime_tab", "https://img.icons8.com/3d-fluency/96/trophy.png")
+	alltime_tab.pressed.connect(func(): _show_leaderboard("alltime"))
+	ranking_tabs.add_child(alltime_tab)
 	if not guest_mode:
 		var refresh_button := _make_button("به‌روزرسانی رتبه‌بندی", Color("#245448"), CREAM)
-		refresh_button.custom_minimum_size.y = 46
+		refresh_button.custom_minimum_size.y = 44
 		_set_icons8_leaderboard_button_icon(refresh_button, "icons8_leaderboard_refresh", "https://img.icons8.com/3d-fluency/96/refresh.png")
-		refresh_button.pressed.connect(_show_leaderboard)
+		refresh_button.pressed.connect(func(): _show_leaderboard(view))
 		content_box.add_child(refresh_button)
 	if guest_mode:
 		_set_status("برای شرکت در رقابت ماهانه و دریافت جایزه، وارد حساب کاربری شو.", GOLD)
@@ -6677,95 +6692,99 @@ func _show_leaderboard() -> void:
 		if not result.get("ok", false):
 			_set_status(str(result.get("error", "جدول رتبه‌بندی بارگذاری نشد.")), RED)
 		else:
-			var month_key := str(result.get("monthly_month_key", ""))
-			var month_parts := month_key.split("-")
-			var month_names := ["", "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"]
-			var month_label := month_key
-			if month_parts.size() == 2:
-				var month_number := int(month_parts[1])
-				if month_number >= 1 and month_number <= 12:
-					month_label = "%s %s" % [month_names[month_number], month_parts[0]]
-			_add_leaderboard_icon_text(content_box, "جدول امتیازات %s" % month_label, "icons8_leaderboard_calendar", "https://img.icons8.com/3d-fluency/96/calendar.png", 17, TEAL)
-			_add_leaderboard_icon_text(content_box, "اولویت رتبه: واژه معتبر ← مرحله ← سکه کسب‌شده ← برد دونفره", "icons8_leaderboard_criteria", "https://img.icons8.com/3d-fluency/96/statistics-report.png", 12, MUTED)
-
-			var prize_panel := _panel(GOLD)
-			content_box.add_child(prize_panel)
-			var prize_stack := VBoxContainer.new()
-			prize_stack.add_theme_constant_override("separation", 5)
-			prize_panel.add_child(prize_stack)
-			_add_leaderboard_icon_text(prize_stack, "جوایز پایان ماه", "icons8_leaderboard_prize_title", "https://img.icons8.com/3d-fluency/96/prize.png", 17, GOLD)
-			var prize_specs := [
-				["نفر اول: ۷٬۵۰۰ سکه", "icons8_leaderboard_prize_first", "https://img.icons8.com/3d-fluency/96/trophy.png"],
-				["نفر دوم: ۴٬۸۰۰ سکه", "icons8_leaderboard_prize_second", "https://img.icons8.com/3d-fluency/96/medal.png"],
-				["نفر سوم: ۳٬۰۰۰ سکه", "icons8_leaderboard_prize_third", "https://img.icons8.com/3d-fluency/96/gift.png"]
-			]
-			for prize_spec in prize_specs:
-				_add_leaderboard_icon_text(prize_stack, str(prize_spec[0]), str(prize_spec[1]), str(prize_spec[2]), 15, CREAM)
-
-			var monthly_players: Array = result.get("monthly_leaderboard", [])
-			if monthly_players.is_empty():
-				_set_status("هنوز امتیازی برای این ماه ثبت نشده است. اولین نفری باش که وارد رقابت می‌شود!", TEAL)
-			else:
-				var seen_monthly_players: Dictionary = {}
-				for player in monthly_players:
+			if view == "monthly":
+				var month_key := str(result.get("monthly_month_key", ""))
+				var month_parts := month_key.split("-")
+				var month_names := ["", "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"]
+				var month_label := month_key
+				if month_parts.size() == 2:
+					var month_number := int(month_parts[1])
+					if month_number >= 1 and month_number <= 12:
+						month_label = "%s %s" % [month_names[month_number], month_parts[0]]
+				_add_leaderboard_icon_text(content_box, "جدول امتیازات %s" % month_label, "icons8_leaderboard_calendar", "https://img.icons8.com/3d-fluency/96/calendar.png", 17, TEAL)
+				_add_leaderboard_icon_text(content_box, "اولویت رتبه: واژه معتبر ← مرحله ← سکه کسب‌شده ← برد دونفره", "icons8_leaderboard_criteria", "https://img.icons8.com/3d-fluency/96/statistics-report.png", 12, MUTED)
+	
+				var prize_panel := _panel(GOLD)
+				content_box.add_child(prize_panel)
+				var prize_stack := VBoxContainer.new()
+				prize_stack.add_theme_constant_override("separation", 5)
+				prize_panel.add_child(prize_stack)
+				_add_leaderboard_icon_text(prize_stack, "جوایز پایان ماه", "icons8_leaderboard_prize_title", "https://img.icons8.com/3d-fluency/96/prize.png", 17, GOLD)
+				var prize_specs := [
+					["نفر اول: ۷٬۵۰۰ سکه", "icons8_leaderboard_prize_first", "https://img.icons8.com/3d-fluency/96/trophy.png"],
+					["نفر دوم: ۴٬۸۰۰ سکه", "icons8_leaderboard_prize_second", "https://img.icons8.com/3d-fluency/96/medal.png"],
+					["نفر سوم: ۳٬۰۰۰ سکه", "icons8_leaderboard_prize_third", "https://img.icons8.com/3d-fluency/96/gift.png"]
+				]
+				for prize_spec in prize_specs:
+					_add_leaderboard_icon_text(prize_stack, str(prize_spec[0]), str(prize_spec[1]), str(prize_spec[2]), 15, CREAM)
+	
+				var monthly_players: Array = result.get("monthly_leaderboard", [])
+				if monthly_players.is_empty():
+					_set_status("هنوز امتیازی برای این ماه ثبت نشده است. اولین نفری باش که وارد رقابت می‌شود!", TEAL)
+				else:
+					var seen_monthly_players: Dictionary = {}
+					for player in monthly_players:
+						var player_id := str(player.get("user_id", ""))
+						if player_id != "" and seen_monthly_players.has(player_id):
+							continue
+						if player_id != "":
+							seen_monthly_players[player_id] = true
+						var rank := int(player.get("rank", 0))
+						var player_name := _player_name_with_badges(player)
+						var player_experience_level := int(player.get("experience_level", 1))
+						var row_text := "#%d  %s  ·  سطح %d\nواژه: %s  ·  مرحله: %s\nسکه: %s  ·  برد: %s" % [
+							rank, player_name, player_experience_level,
+							_format_coin_price(int(player.get("valid_words", 0))),
+							_format_coin_price(int(player.get("highest_level", 0))),
+							_format_coin_price(int(player.get("coins_earned", 0))),
+							_format_coin_price(int(player.get("duel_wins", 0)))
+						]
+						var row_color := Color("#5A4828") if rank == 1 else (Color("#39434C") if rank == 2 else (Color("#59402F") if rank == 3 else PANEL_ALT))
+						var row := _make_button(row_text, row_color, CREAM)
+						row.custom_minimum_size = Vector2(0, 82)
+						var rank_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if rank == 2 else ("https://img.icons8.com/3d-fluency/96/prize.png" if rank == 3 else "https://img.icons8.com/3d-fluency/96/profile.png"))
+						_set_icons8_leaderboard_button_icon(row, "icons8_leaderboard_monthly_rank_%d" % rank if rank <= 3 and rank > 0 else "icons8_leaderboard_monthly_player", rank_icon)
+						row.add_theme_font_size_override("font_size", 12)
+						row.custom_minimum_size = Vector2(0, 76)
+						row.pressed.connect(func(): _show_public_profile(player_id))
+						content_box.add_child(row)
+	
+				_add_leaderboard_icon_text(content_box, "برندگان ماه گذشته", "icons8_leaderboard_previous_winners", "https://img.icons8.com/3d-fluency/96/medal.png", 18, GOLD)
+				var previous_winners: Array = result.get("previous_month_winners", [])
+				if previous_winners.is_empty():
+					_set_status("هنوز سابقه جایزه ماهانه‌ای ثبت نشده است.", MUTED)
+				else:
+					for winner in previous_winners:
+						var winner_rank := int(winner.get("rank", 0))
+						var winner_name := _player_name_with_badges(winner)
+						var winner_text := "رتبه %d  ·  %s  ·  %s سکه" % [winner_rank, winner_name, _format_coin_price(int(winner.get("reward_coins", 0)))]
+						var winner_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if winner_rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if winner_rank == 2 else "https://img.icons8.com/3d-fluency/96/prize.png")
+						_add_leaderboard_icon_text(content_box, winner_text, "icons8_leaderboard_previous_%d" % winner_rank, winner_icon, 14, CREAM)
+	
+	
+			elif view == "alltime":
+				_add_leaderboard_icon_text(content_box, "رتبه‌بندی کلی بازیکنان", "icons8_leaderboard_alltime_heading", "https://img.icons8.com/3d-fluency/96/statistics-report.png", 19, GOLD)
+				var seen_alltime_players: Dictionary = {}
+				for player in result.get("leaderboard", []):
 					var player_id := str(player.get("user_id", ""))
-					if player_id != "" and seen_monthly_players.has(player_id):
+					if player_id != "" and seen_alltime_players.has(player_id):
 						continue
 					if player_id != "":
-						seen_monthly_players[player_id] = true
+						seen_alltime_players[player_id] = true
 					var rank := int(player.get("rank", 0))
 					var player_name := _player_name_with_badges(player)
 					var player_experience_level := int(player.get("experience_level", 1))
-					var row_text := "#%d  %s  ·  سطح %d\nواژه: %s  ·  مرحله: %s\nسکه: %s  ·  برد: %s" % [
-						rank, player_name, player_experience_level,
-						_format_coin_price(int(player.get("valid_words", 0))),
-						_format_coin_price(int(player.get("highest_level", 0))),
-						_format_coin_price(int(player.get("coins_earned", 0))),
-						_format_coin_price(int(player.get("duel_wins", 0)))
-					]
-					var row_color := Color("#5A4828") if rank == 1 else (Color("#39434C") if rank == 2 else (Color("#59402F") if rank == 3 else PANEL_ALT))
-					var row := _make_button(row_text, row_color, CREAM)
-					row.custom_minimum_size = Vector2(0, 82)
-					var rank_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if rank == 2 else ("https://img.icons8.com/3d-fluency/96/prize.png" if rank == 3 else "https://img.icons8.com/3d-fluency/96/profile.png"))
-					_set_icons8_leaderboard_button_icon(row, "icons8_leaderboard_monthly_rank_%d" % rank if rank <= 3 and rank > 0 else "icons8_leaderboard_monthly_player", rank_icon)
+					var row := _make_button("#%d   %s   ·   سطح %d   ·   مرحله %d   ·   %s سکه" % [
+						rank, player_name, player_experience_level, int(player.get("current_level", 1)),
+						_format_coin_price(int(player.get("coins", 0)))
+					], PANEL_ALT, CREAM)
+					var alltime_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if rank == 2 else ("https://img.icons8.com/3d-fluency/96/prize.png" if rank == 3 else "https://img.icons8.com/3d-fluency/96/profile.png"))
+					_set_icons8_leaderboard_button_icon(row, "icons8_leaderboard_alltime_rank_%d" % rank if rank <= 3 and rank > 0 else "icons8_leaderboard_alltime_player", alltime_icon)
 					row.add_theme_font_size_override("font_size", 12)
-					row.custom_minimum_size = Vector2(0, 76)
+					row.custom_minimum_size = Vector2(0, 58)
 					row.pressed.connect(func(): _show_public_profile(player_id))
 					content_box.add_child(row)
-
-			_add_leaderboard_icon_text(content_box, "برندگان ماه گذشته", "icons8_leaderboard_previous_winners", "https://img.icons8.com/3d-fluency/96/medal.png", 18, GOLD)
-			var previous_winners: Array = result.get("previous_month_winners", [])
-			if previous_winners.is_empty():
-				_set_status("هنوز سابقه جایزه ماهانه‌ای ثبت نشده است.", MUTED)
-			else:
-				for winner in previous_winners:
-					var winner_rank := int(winner.get("rank", 0))
-					var winner_name := _player_name_with_badges(winner)
-					var winner_text := "رتبه %d  ·  %s  ·  %s سکه" % [winner_rank, winner_name, _format_coin_price(int(winner.get("reward_coins", 0)))]
-					var winner_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if winner_rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if winner_rank == 2 else "https://img.icons8.com/3d-fluency/96/prize.png")
-					_add_leaderboard_icon_text(content_box, winner_text, "icons8_leaderboard_previous_%d" % winner_rank, winner_icon, 14, CREAM)
-
-			_add_leaderboard_icon_text(content_box, "رتبه‌بندی کلی بازیکنان", "icons8_leaderboard_alltime_heading", "https://img.icons8.com/3d-fluency/96/statistics-report.png", 19, GOLD)
-			var seen_alltime_players: Dictionary = {}
-			for player in result.get("leaderboard", []):
-				var player_id := str(player.get("user_id", ""))
-				if player_id != "" and seen_alltime_players.has(player_id):
-					continue
-				if player_id != "":
-					seen_alltime_players[player_id] = true
-				var rank := int(player.get("rank", 0))
-				var player_name := _player_name_with_badges(player)
-				var player_experience_level := int(player.get("experience_level", 1))
-				var row := _make_button("#%d   %s   ·   سطح %d   ·   مرحله %d   ·   %s سکه" % [
-					rank, player_name, player_experience_level, int(player.get("current_level", 1)),
-					_format_coin_price(int(player.get("coins", 0)))
-				], PANEL_ALT, CREAM)
-				var alltime_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if rank == 2 else ("https://img.icons8.com/3d-fluency/96/prize.png" if rank == 3 else "https://img.icons8.com/3d-fluency/96/profile.png"))
-				_set_icons8_leaderboard_button_icon(row, "icons8_leaderboard_alltime_rank_%d" % rank if rank <= 3 and rank > 0 else "icons8_leaderboard_alltime_player", alltime_icon)
-				row.add_theme_font_size_override("font_size", 12)
-				row.custom_minimum_size = Vector2(0, 58)
-				row.pressed.connect(func(): _show_public_profile(player_id))
-				content_box.add_child(row)
+	
 	var back := _make_button("بازگشت به پروفایل", PANEL, CREAM)
 	_set_icons8_leaderboard_button_icon(back, "icons8_leaderboard_back_profile", "https://img.icons8.com/3d-fluency/96/profile.png")
 	back.pressed.connect(_show_profile)
