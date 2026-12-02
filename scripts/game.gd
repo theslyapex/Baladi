@@ -2510,7 +2510,8 @@ func _show_settings() -> void:
 	coins_button.pressed.connect(func(): _show_coin_shop("settings"))
 	content_box.add_child(coins_button)
 	var diamond_shop_button := _make_button("خرید الماس از بازار", Color("#176b61"), CREAM)
-	_set_icons8_coin_shop_button_icon(diamond_shop_button, "icons8_settings_diamond_shop", "https://img.icons8.com/3d-fluency/96/diamond.png")
+	_set_icons8_home_button_icon(diamond_shop_button, "icons8_settings_diamond_shop", "https://img.icons8.com/3d-fluency/96/diamond.png")
+	diamond_shop_button.expand_icon = true
 	diamond_shop_button.add_theme_constant_override("icon_max_width", 42)
 	diamond_shop_button.pressed.connect(func(): _show_diamond_shop("settings"))
 	content_box.add_child(diamond_shop_button)
