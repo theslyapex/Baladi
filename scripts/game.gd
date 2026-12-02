@@ -135,6 +135,7 @@ var crop_zoom := 1.0
 var crop_offset := Vector2.ZERO
 var crop_dragging := false
 var auth_signup_mode := false
+var legal_return_to_auth := false
 var auth_login_button: Button
 var auth_mode_toggle_button: Button
 var stage_scroll: ScrollContainer
@@ -1224,8 +1225,9 @@ func _show_auth(message: String = "") -> void:
 	var intro_panel := _panel(Color("#8e7544"))
 	content_box.add_child(intro_panel)
 	var intro := Label.new()
-	intro.text = "برای ذخیره دائمی پیشرفت، با حساب alishams.ir وارد شو یا یک حساب تازه بساز.\nمی‌توانی بدون ثبت‌نام هم به‌صورت مهمان بازی کنی."
-	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.text = "برای ذخیره دائمی پیشرفتت، وارد حساب کاربری شو."
+	intro.autowrap_mode = TextServer.AUTOWRAP_OFF
+	intro.add_theme_font_size_override("font_size", 12)
 	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	intro.add_theme_color_override("font_color", CREAM)
 	intro_panel.add_child(intro)
@@ -1266,11 +1268,13 @@ func _show_auth(message: String = "") -> void:
 	auth_login_button = _make_button("ورود به حساب", Color("#287c68"), CREAM)
 	auth_login_button.disabled = startup_restore_in_progress
 	auth_login_button.pressed.connect(_on_login_pressed)
+	_set_icons8_home_button_icon(auth_login_button, "icons8_auth_login", "https://img.icons8.com/fluency/96/login-rounded-right.png")
 	fields.add_child(auth_login_button)
 
 	auth_mode_toggle_button = _make_button("ساخت حساب جدید", Color("#a77a35"), Color("#172b25"))
 	auth_mode_toggle_button.disabled = startup_restore_in_progress
 	auth_mode_toggle_button.pressed.connect(_toggle_signup_mode)
+	_set_icons8_home_button_icon(auth_mode_toggle_button, "icons8_auth_signup", "https://img.icons8.com/fluency/96/add-user-male.png")
 	fields.add_child(auth_mode_toggle_button)
 
 	if CloudAccount.has_saved_session() and not startup_restore_in_progress:
@@ -1279,7 +1283,31 @@ func _show_auth(message: String = "") -> void:
 		fields.add_child(retry_button)
 	var guest_button := _make_button("ورود مهمان", Color("#294c43"), GOLD)
 	guest_button.pressed.connect(_show_guest_warning)
+	_set_icons8_home_button_icon(guest_button, "icons8_auth_guest", "https://img.icons8.com/fluency/96/user-shield.png")
 	fields.add_child(guest_button)
+
+	var legal_row := HBoxContainer.new()
+	legal_row.add_theme_constant_override("separation", 8)
+	legal_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_box.add_child(legal_row)
+	var privacy_button := _make_button("حریم خصوصی", Color("#23483f"), CREAM)
+	privacy_button.custom_minimum_size.y = 43
+	privacy_button.add_theme_font_size_override("font_size", 12)
+	_set_icons8_home_button_icon(privacy_button, "icons8_auth_privacy", "https://img.icons8.com/fluency/96/privacy.png")
+	privacy_button.pressed.connect(func():
+		legal_return_to_auth = true
+		_show_privacy_info()
+	)
+	legal_row.add_child(privacy_button)
+	var terms_button := _make_button("ضوابط و قوانین", Color("#385b75"), CREAM)
+	terms_button.custom_minimum_size.y = 43
+	terms_button.add_theme_font_size_override("font_size", 12)
+	_set_icons8_home_button_icon(terms_button, "icons8_auth_terms", "https://img.icons8.com/fluency/96/rules.png")
+	terms_button.pressed.connect(func():
+		legal_return_to_auth = true
+		_show_terms_and_rules()
+	)
+	legal_row.add_child(terms_button)
 
 	auth_status_label = Label.new()
 	auth_status_label.text = message
@@ -1374,6 +1402,8 @@ func _toggle_signup_mode() -> void:
 	auth_referral_input.visible = auth_signup_mode
 	auth_login_button.text = "ثبت‌نام و ساخت حساب" if auth_signup_mode else "ورود به حساب"
 	auth_mode_toggle_button.text = "بازگشت به ورود" if auth_signup_mode else "ساخت حساب جدید"
+	_set_icons8_home_button_icon(auth_login_button, "icons8_auth_login" if not auth_signup_mode else "icons8_auth_signup_submit", "https://img.icons8.com/fluency/96/login-rounded-right.png" if not auth_signup_mode else "https://img.icons8.com/fluency/96/add-user-male.png")
+	_set_icons8_home_button_icon(auth_mode_toggle_button, "icons8_auth_back_login" if auth_signup_mode else "icons8_auth_signup", "https://img.icons8.com/fluency/96/undo.png" if auth_signup_mode else "https://img.icons8.com/fluency/96/add-user-male.png")
 	auth_status_label.text = "نام نمایشی را هم وارد کن." if auth_signup_mode else "ایمیل و رمز عبور حساب را وارد کن."
 	auth_status_label.add_theme_color_override("font_color", MUTED)
 
@@ -1920,8 +1950,18 @@ func _show_settings() -> void:
 	sound_row.add_child(sound_toggle)
 	var privacy := _make_button("حریم خصوصی و اطلاعات کاربران", Color("#245448"), CREAM)
 	_set_icons8_home_button_icon(privacy, "icons8_settings_privacy", "https://img.icons8.com/fluency/96/privacy.png")
-	privacy.pressed.connect(_show_privacy_info)
+	privacy.pressed.connect(func():
+		legal_return_to_auth = false
+		_show_privacy_info()
+	)
 	content_box.add_child(privacy)
+	var terms := _make_button("ضوابط و قوانین بازی", Color("#385b75"), CREAM)
+	_set_icons8_home_button_icon(terms, "icons8_settings_terms", "https://img.icons8.com/fluency/96/rules.png")
+	terms.pressed.connect(func():
+		legal_return_to_auth = false
+		_show_terms_and_rules()
+	)
+	content_box.add_child(terms)
 	var faq := _make_button("پرسش‌های متداول", Color("#385b75"), CREAM)
 	_set_icons8_home_button_icon(faq, "icons8_settings_faq", "https://img.icons8.com/fluency/96/faq.png")
 	faq.pressed.connect(_show_game_faq)
@@ -1982,8 +2022,65 @@ func _show_privacy_info() -> void:
 	var panel := _panel()
 	panel.add_child(body)
 	content_box.add_child(panel)
-	var back := _make_button("بازگشت به تنظیمات", PANEL_ALT, CREAM)
-	back.pressed.connect(_show_settings)
+	var back := _make_button("بازگشت", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(back, "icons8_legal_back", "https://img.icons8.com/fluency/96/back.png")
+	back.pressed.connect(func():
+		if legal_return_to_auth:
+			_show_auth()
+		else:
+			_show_settings()
+	)
+	content_box.add_child(back)
+
+
+func _show_terms_and_rules() -> void:
+	current_page = "terms"
+	_clear_content()
+	var heading := Label.new()
+	heading.text = "ضوابط و قوانین بازی"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 24)
+	heading.add_theme_color_override("font_color", GOLD)
+	content_box.add_child(heading)
+	var intro := Label.new()
+	intro.text = "استفاده از بازی بلدی؟ به معنی پذیرش ضوابط زیر است. لطفاً پیش از ساخت حساب، آن‌ها را مطالعه کن."
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.add_theme_color_override("font_color", MUTED)
+	content_box.add_child(intro)
+	var rules := [
+		["۱. حساب کاربری", "اطلاعات ورود خود را محرمانه نگه دار و از حساب شخصی خود استفاده کن. مسئولیت فعالیت‌هایی که از طریق حساب تو انجام می‌شود بر عهده صاحب حساب است."],
+		["۲. رفتار و محتوای کاربران", "توهین، تهدید، آزار، انتشار محتوای غیرقانونی، هرزنامه، جعل هویت و نقض حریم خصوصی دیگران در چت و گروه‌ها ممنوع است. مدیران بازی می‌توانند محتوای متخلفانه را حذف یا دسترسی حساب را محدود کنند."],
+		["۳. بازی منصفانه", "استفاده از ابزارهای تقلب، دست‌کاری داده‌ها، سوءاستفاده از خطاها یا ایجاد اختلال در رقابت و خدمات آنلاین مجاز نیست."],
+		["۴. خریدها و دارایی‌های بازی", "خریدهای درون‌برنامه‌ای از مسیر رسمی بازار انجام می‌شوند. ثبت سکه یا سایر اقلام خریداری‌شده پس از تأیید پرداخت صورت می‌گیرد و پیگیری پرداخت تابع مقررات فروشگاه و قوانین مربوط است. سکه و الماس، دارایی مجازی داخل بازی هستند."],
+		["۵. پیشرفت و ذخیره‌سازی", "برای همگام‌سازی پیشرفت میان دستگاه‌ها باید با حساب کاربری وارد شوی. اطلاعات حالت مهمان فقط روی همان دستگاه نگهداری می‌شود و ممکن است با حذف داده‌ها یا نصب مجدد از بین برود."],
+		["۶. دسترس‌پذیری خدمات", "ممکن است برای نگهداری، به‌روزرسانی یا رفع اختلال، بعضی قابلیت‌های آنلاین موقتاً در دسترس نباشند. تلاش می‌کنیم اطلاعات حساب و پیشرفت آنلاین را حفظ کنیم، اما استفاده از حالت مهمان تضمین ذخیره دائمی ندارد."],
+		["۷. حذف حساب", "درخواست حذف حساب بازی، اطلاعات مرتبط با بازی را طبق فرایند حذف حساب پاک می‌کند. حساب ورود سایت alishams.ir مستقل است و با حذف حساب بازی حذف نمی‌شود. برخی سوابق مالی ممکن است مطابق الزامات قانونی و پیگیری تراکنش‌ها نگهداری شوند."],
+		["۸. تغییر قوانین", "در صورت تغییر قابلیت‌ها یا الزامات خدمات، این ضوابط ممکن است به‌روزرسانی شوند. نسخه جاری قوانین از همین بخش قابل مشاهده خواهد بود."]
+	]
+	for item in rules:
+		var panel := _panel(TEAL)
+		content_box.add_child(panel)
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 6)
+		panel.add_child(box)
+		var title := Label.new()
+		title.text = item[0]
+		title.add_theme_color_override("font_color", GOLD)
+		title.add_theme_font_size_override("font_size", 16)
+		box.add_child(title)
+		var detail := Label.new()
+		detail.text = item[1]
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		detail.add_theme_color_override("font_color", CREAM)
+		box.add_child(detail)
+	var back := _make_button("بازگشت", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(back, "icons8_terms_back", "https://img.icons8.com/fluency/96/back.png")
+	back.pressed.connect(func():
+		if legal_return_to_auth:
+			_show_auth()
+		else:
+			_show_settings()
+	)
 	content_box.add_child(back)
 
 func _show_game_faq() -> void:
