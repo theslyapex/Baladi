@@ -3034,11 +3034,13 @@ func _show_duel_history() -> void:
 				var date_text := _format_duel_history_date(str(item.get("started_at", "")))
 				var duration := int(item.get("duration_seconds", 0))
 				var details := Label.new()
-				details.text = "شناسه حریف: %s\nروش شروع: %s\nتاریخ: %s\nمدت مسابقه: %s\nپیشرفت تو: مرحله %s از ۱۰ · %s واژه\nپیشرفت حریف: مرحله %s از ۱۰ · %s واژه\nراهنماهای مصرف‌شده: تو %s، حریف %s" % [
-					tag if not tag.is_empty() else "ثبت نشده", type_text, date_text,
+				var finish_date_text := _format_duel_history_date(str(item.get("finished_at", "")))
+				details.text = "شناسه مسابقه: %s\nشناسه حریف: %s\nروش شروع: %s\nشروع: %s\nپایان: %s\nمدت مسابقه: %s\nپیشرفت تو: مرحله %s از ۱۰ · %s واژه · %s\nپیشرفت حریف: مرحله %s از ۱۰ · %s واژه · %s\nراهنماهای مصرف‌شده: تو %s، حریف %s" % [
+					str(item.get("match_id", "")), tag if not tag.is_empty() else "ثبت نشده", type_text,
+					date_text, finish_date_text,
 					("%d دقیقه و %02d ثانیه" % [int(duration / 60), duration % 60]) if duration > 0 else "نامشخص",
-					str(item.get("my_round", 1)), str(item.get("my_words_found", 0)),
-					str(item.get("opponent_round", 1)), str(item.get("opponent_words_found", 0)),
+					str(item.get("my_round", 1)), str(item.get("my_words_found", 0)), "تکمیل شد" if bool(item.get("my_completed", false)) else "ناتمام",
+					str(item.get("opponent_round", 1)), str(item.get("opponent_words_found", 0)), "تکمیل شد" if bool(item.get("opponent_completed", false)) else "ناتمام",
 					str(item.get("my_hints_used", 0)), str(item.get("opponent_hints_used", 0))
 				]
 				details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3110,7 +3112,7 @@ func _show_duel_result(winner_id: String, elapsed_ms: int) -> void:
 	heading.add_theme_color_override("font_color", GOLD if won else CREAM)
 	result_stack.add_child(heading)
 	var subtitle := Label.new()
-	subtitle.text = "هر دو بازیکن تقریباً هم‌زمان به پایان رسیدند." if is_draw else ("تبریک! این مسابقه را با موفقیت پشت سر گذاشتی." if won else "این بار حریف سریع‌تر بود؛ برای مسابقه بعدی آماده شو.")
+	subtitle.text = "عملکرد دو بازیکن تا پایان مهلت ۱۰ دقیقه‌ای برابر بود." if is_draw else ("تبریک! این مسابقه را با موفقیت پشت سر گذاشتی." if won else "این بار حریف عملکرد بهتری داشت؛ برای مسابقه بعدی آماده شو.")
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.add_theme_color_override("font_color", MUTED)
@@ -3122,7 +3124,7 @@ func _show_duel_result(winner_id: String, elapsed_ms: int) -> void:
 	xp_label.add_theme_color_override("font_color", GOLD)
 	result_stack.add_child(xp_label)
 	var time_label := Label.new()
-	time_label.text = "اختلاف زمان کمتر از یک ثانیه بود." if is_draw else ("زمان ثبت‌شده برنده: %.1f ثانیه" % (float(elapsed_ms) / 1000.0))
+	time_label.text = "نتیجه بر اساس پیشرفت برابر در پایان ۱۰ دقیقه، مساوی شد." if is_draw and elapsed_ms <= 0 else ("اختلاف زمان کمتر از یک ثانیه بود." if is_draw else ("برنده بر اساس بیشترین پیشرفت در مهلت ۱۰ دقیقه‌ای مشخص شد." if elapsed_ms <= 0 else "زمان ثبت‌شده برنده: %.1f ثانیه" % (float(elapsed_ms) / 1000.0)))
 	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	time_label.add_theme_font_size_override("font_size", 18)
 	time_label.add_theme_color_override("font_color", CREAM)
