@@ -195,8 +195,6 @@ var tutorial_step_label: Label
 var tutorial_back_button: Button
 var tutorial_next_button: Button
 var tutorial_page_index := 0
-var tutorial_action_done: Dictionary = {}
-var tutorial_action_ids: Array[String] = ["open_level", "open_proverb", "open_profile", "open_wheel", "open_groups", "open_leaderboard", "open_community", "open_coin_shop", "open_cosmetic_shop", "open_settings"]
 var proverb_hint_tween: Tween
 var active_proverb_game: Node
 var stage_jump_tween: Tween
@@ -485,7 +483,6 @@ func _set_icons8_coin_shop_button_icon(button: Button, cache_name: String, icon_
 
 
 func _show_coin_shop(return_page: String = "settings") -> void:
-	_tutorial_mark_action("open_coin_shop")
 	coin_shop_return_page = return_page
 	current_page = "coin_shop"
 	coin_shop_buttons.clear()
@@ -1668,7 +1665,6 @@ func _show_first_time_tutorial() -> void:
 	if tutorial_overlay != null and is_instance_valid(tutorial_overlay):
 		return
 	tutorial_page_index = 0
-	tutorial_action_done.clear()
 	var overlay := ColorRect.new()
 	overlay.name = "FirstTimeTutorialOverlay"
 	overlay.color = Color(0.015, 0.045, 0.04, 0.88)
@@ -1776,15 +1772,15 @@ func _update_first_time_tutorial_page() -> void:
 	if tutorial_title_label == null or not is_instance_valid(tutorial_title_label):
 		return
 	var steps := [
-		{"icon_name": "tutorial_word_puzzle", "icon_url": "https://img.icons8.com/3d-fluency/96/puzzle.png", "title": "۱. بازی واژه‌ها", "body": "در هر مرحله چند واژه پنهان شده است. انگشتت را روی حروف بکش و آن‌ها را به ترتیب وصل کن. با پیدا کردن همه واژه‌های اصلی، مرحله را کامل می‌کنی و به مرحله بعد می‌روی."},
-		{"icon_name": "tutorial_proverbs", "icon_url": "https://img.icons8.com/3d-fluency/96/scroll.png", "title": "۲. بازی ضرب‌المثل‌ها", "body": "از حباب شناور ضرب‌المثل‌ها در صفحه اصلی وارد یک بازی جداگانه با ۱۰۰ مرحله شو. مفهوم هر ضرب‌المثل را بخوان و عبارت درست را حدس بزن. اگر گیر کردی، از راهنمای حرف تصادفی با هزینه ۷۰ سکه استفاده کن."},
-		{"icon_name": "tutorial_daily_streak", "icon_url": "https://img.icons8.com/3d-fluency/96/fire-element.png", "title": "۳. زنجیره ورود روزانه", "body": "وارد پروفایل شو و بخش زنجیره حضور روزانه را پیدا کن. پاداش ورود روزانه به‌صورت خودکار ثبت می‌شود؛ برای تکمیل آموزش نیازی به انجام ورود اضافه یا دریافت جایزه نیست."},
-		{"icon_name": "tutorial_wheel", "icon_url": "https://img.icons8.com/3d-fluency/96/roulette.png", "title": "۴. گردونه شانس", "body": "از صفحه گفت‌وگوی عمومی، بخش گردونه شانس را پیدا کن و صفحه آن را ببین. لازم نیست گردونه را بچرخانی یا جایزه‌ای دریافت کنی."},
-		{"icon_name": "tutorial_leaderboard", "icon_url": "https://img.icons8.com/3d-fluency/96/trophy.png", "title": "۵. رتبه‌بندی", "body": "جدول رتبه‌بندی را باز کن و جایگاه بازیکنان و جوایز ماهانه را ببین. برای تکمیل این مرحله لازم نیست در مسابقه‌ای شرکت کنی."},
-		{"icon_name": "tutorial_public_chat", "icon_url": "https://img.icons8.com/3d-fluency/96/chat.png", "title": "۶. گفت‌وگوی عمومی", "body": "صفحه گفت‌وگوی عمومی را باز کن و گزینه ورود به انجمن را پیدا کن. برای تکمیل آموزش لازم نیست پیام ارسال کنی."},
-		{"icon_name": "tutorial_shops", "icon_url": "https://img.icons8.com/3d-fluency/96/shop.png", "title": "۷. فروشگاه سکه", "body": "فروشگاه سکه را باز کن و بسته‌ها و روش پرداخت را ببین. هیچ بسته‌ای را انتخاب یا خریداری نکن؛ صرفاً مشاهده صفحه کافی است."},
-		{"icon_name": "tutorial_cosmetics", "icon_url": "https://img.icons8.com/3d-fluency/96/shop.png", "title": "۸. فروشگاه شخصی‌سازی", "body": "فروشگاه شخصی‌سازی را باز کن و قاب‌ها، آواتارها و آیتم‌های تزئینی را ببین. خرید یا خرج‌کردن سکه برای تکمیل آموزش لازم نیست."},
-		{"icon_name": "tutorial_settings", "icon_url": "https://img.icons8.com/3d-fluency/96/settings.png", "title": "۱۰. تنظیمات", "body": "صفحه تنظیمات را باز کن تا با گزینه‌های صدا، حریم خصوصی، قوانین و پشتیبانی آشنا شوی. با بازکردن این صفحه آموزش کامل می‌شود."}
+		{"icon_name": "tutorial_word_puzzle", "icon_url": "https://img.icons8.com/3d-fluency/96/puzzle.png", "title": "۱. بازی واژه‌ها", "body": "در هر مرحله چند واژه پنهان شده است. حروف را به ترتیب به هم وصل کن تا واژه‌ها را پیدا کنی. با پیدا کردن همه واژه‌های اصلی، مرحله کامل می‌شود و می‌توانی به مرحله بعد بروی."},
+		{"icon_name": "tutorial_proverbs", "icon_url": "https://img.icons8.com/3d-fluency/96/scroll.png", "title": "۲. بازی ضرب‌المثل‌ها", "body": "در بخش ضرب‌المثل‌ها ۱۰۰ مرحله وجود دارد. مفهوم هر ضرب‌المثل را بخوان و حروف را کنار هم قرار بده تا عبارت درست را پیدا کنی. در صورت نیاز می‌توانی از راهنمای حرف تصادفی با هزینه ۷۰ سکه استفاده کنی."},
+		{"icon_name": "tutorial_daily_streak", "icon_url": "https://img.icons8.com/3d-fluency/96/fire-element.png", "title": "۳. زنجیره ورود روزانه", "body": "با ورود روزانه به بازی، زنجیره حضورت حفظ می‌شود و می‌توانی در روزهای مختلف پاداش سکه دریافت کنی. پاداش هر روز در بخش زنجیره حضور روزانه نمایش داده می‌شود."},
+		{"icon_name": "tutorial_wheel", "icon_url": "https://img.icons8.com/3d-fluency/96/roulette.png", "title": "۴. گردونه شانس", "body": "در گردونه شانس می‌توانی با چرخاندن گردونه، شانس خودت را برای دریافت جایزه روزانه امتحان کنی."},
+		{"icon_name": "tutorial_leaderboard", "icon_url": "https://img.icons8.com/3d-fluency/96/trophy.png", "title": "۵. رتبه‌بندی", "body": "در جدول رتبه‌بندی، جایگاه بازیکنان را بر اساس عملکردشان می‌بینی. بازیکنان برتر هر ماه نیز مشمول جوایز رتبه‌بندی می‌شوند."},
+		{"icon_name": "tutorial_public_chat", "icon_url": "https://img.icons8.com/3d-fluency/96/chat.png", "title": "۶. گفت‌وگوی عمومی", "body": "در گفت‌وگوی عمومی می‌توانی با دیگر بازیکنان ارتباط برقرار کنی، پیام بفرستی و در فضای اجتماعی بازی حضور داشته باشی."},
+		{"icon_name": "tutorial_shops", "icon_url": "https://img.icons8.com/3d-fluency/96/shop.png", "title": "۷. فروشگاه سکه", "body": "در فروشگاه سکه، بسته‌های مختلف سکه و روش‌های تهیه آن‌ها نمایش داده می‌شود. خرید بسته کاملاً اختیاری است."},
+		{"icon_name": "tutorial_cosmetics", "icon_url": "https://img.icons8.com/3d-fluency/96/shop.png", "title": "۸. فروشگاه شخصی‌سازی", "body": "در فروشگاه شخصی‌سازی می‌توانی قاب پروفایل، آواتار و آیتم‌های تزئینی را انتخاب کنی و ظاهر حساب خودت را تغییر بدهی."},
+		{"icon_name": "tutorial_settings", "icon_url": "https://img.icons8.com/3d-fluency/96/settings.png", "title": "۹. تنظیمات", "body": "در تنظیمات می‌توانی صدای بازی و صدای تشویق را جداگانه مدیریت کنی و به گزینه‌های حریم خصوصی، قوانین و پشتیبانی دسترسی داشته باشی."}
 	]
 	var step: Dictionary = steps[clampi(tutorial_page_index, 0, steps.size() - 1)]
 	_set_icons8_texture_rect_icon(tutorial_icon_label, str(step.get("icon_name", "tutorial_word_puzzle")), str(step.get("icon_url", "https://img.icons8.com/3d-fluency/96/puzzle.png")))
@@ -1793,22 +1789,8 @@ func _update_first_time_tutorial_page() -> void:
 	tutorial_step_label.text = "آموزش %d از %d" % [tutorial_page_index + 1, steps.size()]
 	tutorial_back_button.disabled = tutorial_page_index == 0
 	var action_id := tutorial_action_ids[clampi(tutorial_page_index, 0, tutorial_action_ids.size() - 1)]
-	tutorial_next_button.text = "شروع بازی" if tutorial_page_index == steps.size() - 1 else "بعدی"
-	tutorial_next_button.disabled = not tutorial_action_done.has(action_id)
-
-
-func _tutorial_mark_action(action_id: String) -> void:
-	if tutorial_overlay == null or not is_instance_valid(tutorial_overlay):
-		return
-	if tutorial_page_index < 0 or tutorial_page_index >= tutorial_action_ids.size():
-		return
-	if tutorial_action_ids[tutorial_page_index] != action_id:
-		return
-	tutorial_action_done[action_id] = true
-	if tutorial_next_button != null and is_instance_valid(tutorial_next_button):
-		tutorial_next_button.disabled = false
-	if tutorial_body_label != null and is_instance_valid(tutorial_body_label):
-		tutorial_body_label.text += "\n\n✓ عالی! این بخش را پیدا کردی. حالا می‌توانی ادامه بدهی."
+	tutorial_next_button.text = "بعدی"
+	tutorial_next_button.disabled = false
 
 
 func _finish_first_time_tutorial() -> void:
@@ -2399,7 +2381,6 @@ func _add_proverb_floating_button() -> void:
 	proverb_floating_tween.tween_property(proverb_floating_button, "scale", Vector2.ONE, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _open_proverb_game() -> void:
-	_tutorial_mark_action("open_proverb")
 	if proverb_floating_tween != null and proverb_floating_tween.is_valid():
 		proverb_floating_tween.kill()
 	if proverb_floating_button != null and is_instance_valid(proverb_floating_button):
@@ -2442,7 +2423,6 @@ func _jump_to_current_stage() -> void:
 	_play_sfx("select")
 
 func _show_settings() -> void:
-	_tutorial_mark_action("open_settings")
 	current_page = "settings"
 	_clear_content()
 	var heading := Label.new()
@@ -2970,7 +2950,6 @@ func _claim_instagram_reward() -> void:
 	_show_free_coins()
 
 func _show_profile() -> void:
-	_tutorial_mark_action("open_profile")
 	current_page = "profile"
 	_clear_content()
 	stage_scroll = get_node_or_null("MainMargin/PageBox/ScreenContentScroll") as ScrollContainer
@@ -4027,7 +4006,6 @@ func _decline_duel_invite(invite_id: String) -> void:
 	_show_duel_invites()
 
 func _show_global_chat() -> void:
-	_tutorial_mark_action("open_wheel")
 	current_page = "global_chat"
 	if chat_poll_timer != null:
 		chat_poll_timer.stop()
@@ -4258,7 +4236,6 @@ func _on_daily_wheel_spin_pressed() -> void:
 
 
 func _launch_community_chat() -> void:
-	_tutorial_mark_action("open_community")
 	if guest_mode or not CloudAccount.is_authenticated():
 		if chat_status_label != null and is_instance_valid(chat_status_label):
 			chat_status_label.text = "برای ورود به انجمن، ابتدا وارد حساب بازی شو."
@@ -5164,7 +5141,6 @@ func _send_global_chat_sticker(sticker_id: String) -> void:
 		_show_group_chat(active_group_chat_id, active_group_chat_name)
 
 func _show_groups() -> void:
-	_tutorial_mark_action("open_groups")
 	current_page = "groups"
 	if chat_poll_timer != null:
 		chat_poll_timer.stop()
@@ -6426,7 +6402,6 @@ func _confirm_avatar_crop() -> void:
 	_show_profile()
 
 func _show_cosmetic_shop() -> void:
-	_tutorial_mark_action("open_cosmetic_shop")
 	current_page = "cosmetic_shop"
 	_clear_content()
 	_add_section_art("assets/backgrounds/chapter-palace.svg", 92)
@@ -6682,7 +6657,6 @@ func _add_leaderboard_icon_text(parent: Control, text_value: String, cache_name:
 
 
 func _show_leaderboard() -> void:
-	_tutorial_mark_action("open_leaderboard")
 	leaderboard_render_id += 1
 	var this_render_id := leaderboard_render_id
 	current_page = "leaderboard"
@@ -6958,7 +6932,6 @@ func _save_profile_name() -> void:
 	profile_status_label.add_theme_color_override("font_color", GREEN)
 
 func _open_level(index: int) -> void:
-	_tutorial_mark_action("open_level")
 	if index < 0 or index >= levels.size():
 		return
 	_reconcile_completed_levels_with_progress()
