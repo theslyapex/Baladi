@@ -495,12 +495,17 @@ func _show_coin_shop(return_page: String = "settings") -> void:
 	if OS.get_name() != "Android" or bazaar_billing_plugin == null:
 		_set_coin_shop_status("پرداخت بازار فقط در نسخه اندرویدی بازی فعال است. این نسخه باید با افزونه پرداخت بازار ساخته شده باشد.")
 	elif not CloudAccount.is_authenticated() or guest_mode:
-		_set_coin_shop_status("برای خرید سکه، ابتدا با حساب کاربری بازی وارد شو.")
+		_set_coin_shop_status("برای خرید، ابتدا با حساب کاربری بازی وارد شو.")
 	elif not bazaar_connected:
 		_set_coin_shop_status("در حال اتصال به سرویس پرداخت بازار…")
 		bazaar_billing_plugin.connectBilling()
 	else:
 		_set_coin_shop_status("قیمت بسته‌ها مستقیماً از بازار دریافت می‌شود.")
+
+	var diamond_store_link := _make_button("فروشگاه الماس  ·  ۱۰ الماس", Color("#176b61"), CREAM)
+	_set_icons8_coin_shop_button_icon(diamond_store_link, "icons8_coin_shop_diamond_link", "https://img.icons8.com/3d-fluency/96/diamond.png")
+	diamond_store_link.pressed.connect(func(): _show_diamond_shop("settings"))
+	content_box.add_child(diamond_store_link)
 
 	for product in _bazaar_products():
 		if int(product.get("coins", 0)) <= 0:
@@ -631,7 +636,7 @@ func _return_from_coin_shop() -> void:
 
 func _start_bazaar_purchase(product_id: String) -> void:
 	if guest_mode or not CloudAccount.is_authenticated():
-		_set_coin_shop_status("برای خرید سکه ابتدا وارد حساب کاربری بازی شو.")
+		_set_coin_shop_status("برای خرید ابتدا وارد حساب کاربری بازی شو.")
 		return
 	if bazaar_billing_plugin == null:
 		_set_coin_shop_status("افزونه پرداخت بازار در این نسخه پیدا نشد.")
@@ -669,7 +674,7 @@ func _on_bazaar_purchase_succeeded(product_id: String, purchase_token: String, o
 		"developer_payload": developer_payload,
 		"user_id": str(CloudAccount.user_id)
 	})
-	_set_coin_shop_status("پرداخت موفق بود؛ در حال اعتبارسنجی خرید و ثبت سکه‌ها…")
+	_set_coin_shop_status("پرداخت موفق بود؛ در حال اعتبارسنجی خرید و ثبت اعتبار حساب…")
 	await _retry_pending_bazaar_purchases()
 
 func _save_pending_bazaar_purchase(item: Dictionary) -> void:
