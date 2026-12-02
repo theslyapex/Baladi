@@ -2948,8 +2948,11 @@ func _poll_duel_status() -> void:
 		duel_remaining_seconds = int(state.get("remaining_wait_seconds", state.get("remaining_match_seconds", 0))) if bool(state.get("waiting_for_opponent", false)) else int(state.get("remaining_match_seconds", 0))
 		if str(state.get("status", "")) == "completed":
 			_show_duel_result(_duel_winner_id(state), int(state.get("winner_elapsed_ms", 0)))
-		elif bool(state.get("waiting_for_opponent", false)) and current_page == "duel_waiting":
-			_update_duel_waiting_countdown(duel_remaining_seconds)
+		elif bool(state.get("waiting_for_opponent", false)):
+			if current_page != "duel_waiting":
+				_show_duel_waiting(duel_remaining_seconds)
+			else:
+				_update_duel_waiting_countdown(duel_remaining_seconds)
 		elif current_page == "duel_game":
 			_update_duel_game_timer_label()
 	duel_poll_busy = false
