@@ -58,6 +58,9 @@ var hint_history: Dictionary = {}
 var guest_mode := false
 var sfx_player: AudioStreamPlayer
 var music_player: AudioStreamPlayer
+var praise_player: AudioStreamPlayer
+var praise_streams: Array[AudioStream] = []
+var last_praise_index := -1
 var selected_indices: Array[int] = []
 var selected_word := ""
 var is_dragging := false
@@ -112,6 +115,7 @@ var is_verified := false
 var diamonds := 0
 var name_change_count := 0
 var sound_enabled := true
+var praise_enabled := true
 var daily_streak := 0
 var last_checkin_date := ""
 var avatar_path := ""
@@ -1044,6 +1048,7 @@ func _load_save() -> void:
 	diamonds = int(cfg.get_value("player", "diamonds", 0))
 	name_change_count = int(cfg.get_value("player", "name_change_count", 0))
 	sound_enabled = bool(cfg.get_value("player", "sound_enabled", true))
+	praise_enabled = bool(cfg.get_value("player", "praise_enabled", true))
 	level_index = clampi(int(cfg.get_value("player", "level_index", 0)), 0, max(0, levels.size() - 1))
 	cloud_current_level = int(cfg.get_value("player", "current_level", level_index + 1))
 	experience_total = int(cfg.get_value("player", "xp_total", 0))
@@ -1095,6 +1100,7 @@ func _save() -> void:
 	cfg.set_value("player", "diamonds", diamonds)
 	cfg.set_value("player", "name_change_count", name_change_count)
 	cfg.set_value("player", "sound_enabled", sound_enabled)
+	cfg.set_value("player", "praise_enabled", praise_enabled)
 	cfg.set_value("player", "level_index", level_index)
 	cfg.set_value("player", "level_solved", level_solved)
 	cfg.set_value("player", "completed_levels", completed_levels)
@@ -2473,6 +2479,35 @@ func _show_settings() -> void:
 			_play_sfx("select")
 	)
 	sound_row.add_child(sound_toggle)
+
+	var praise_panel := _panel(Color("#b98a35"))
+	content_box.add_child(praise_panel)
+	var praise_row := HBoxContainer.new()
+	praise_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	praise_row.add_theme_constant_override("separation", 10)
+	praise_panel.add_child(praise_row)
+	var praise_icon := TextureRect.new()
+	praise_icon.custom_minimum_size = Vector2(26, 26)
+	praise_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	praise_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	praise_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	praise_row.add_child(praise_icon)
+	_set_icons8_texture_rect_icon(praise_icon, "icons8_settings_praise_voice", "https://img.icons8.com/fluency/96/voice-presentation.png")
+	var praise_label := Label.new()
+	praise_label.text = "صدای تشویق پاسخ صحیح"
+	praise_label.add_theme_font_size_override("font_size", 15)
+	praise_label.add_theme_color_override("font_color", CREAM)
+	praise_row.add_child(praise_label)
+	var praise_toggle := CheckButton.new()
+	praise_toggle.button_pressed = praise_enabled
+	praise_toggle.toggled.connect(func(enabled: bool):
+		praise_enabled = enabled
+		_save()
+		if enabled:
+			_play_praise_voice()
+	)
+	praise_row.add_child(praise_toggle)
+
 	var privacy := _make_button("حریم خصوصی و اطلاعات کاربران", Color("#245448"), CREAM)
 	_set_icons8_home_button_icon(privacy, "icons8_settings_privacy", "https://img.icons8.com/fluency/96/privacy.png")
 	privacy.pressed.connect(func():
@@ -7173,6 +7208,16 @@ func _init_audio() -> void:
 	add_child(music_player)
 	if sound_enabled:
 		music_player.play()
+	praise_player = AudioStreamPlayer.new()
+	praise_player.name = "PraiseVoicePlayer"
+	praise_player.volume_db = 0.0
+	add_child(praise_player)
+	for voice_path in ["res://assets/audio/voice/praise_01.ogg", "res://assets/audio/voice/praise_02.ogg", "res://assets/audio/voice/praise_03.ogg"]:
+		var voice_stream := load(voice_path) as AudioStream
+		if voice_stream != null:
+			praise_streams.append(voice_stream)
+	if praise_streams.size() != 3:
+		push_warning("Baladi praise voices: expected 3 audio files, loaded %d." % praise_streams.size())
 
 func _set_background_music_enabled(enabled: bool) -> void:
 	if music_player == null or not is_instance_valid(music_player):
@@ -7239,6 +7284,21 @@ func _play_sfx(kind: String) -> void:
 			notes = [620.0]
 	sfx_player.stream = _make_chime(notes)
 	sfx_player.play()
+
+func _play_praise_voice() -> void:
+	if not praise_enabled or praise_player == null or praise_streams.is_empty():
+		return
+	var candidates: Array[int] = []
+	for i in range(praise_streams.size()):
+		if i != last_praise_index:
+			candidates.append(i)
+	if candidates.is_empty():
+		return
+	var selected_index: int = candidates.pick_random()
+	last_praise_index = selected_index
+	praise_player.stop()
+	praise_player.stream = praise_streams[selected_index]
+	praise_player.play()
 
 func _make_chime(notes: Array[float]) -> AudioStreamWAV:
 	var sample_rate := 22050
@@ -7822,12 +7882,15 @@ func _submit_word() -> void:
 			elif duel_data.get("already_found", false):
 				_set_status("این واژه را قبلاً پیدا کرده‌ای.", GOLD)
 			elif duel_data.get("match_complete", false):
+				_play_praise_voice()
 				_play_sfx("complete")
 				_show_duel_result(_duel_winner_id(duel_data), int(duel_data.get("elapsed_ms", 0)))
 			elif duel_data.get("round_complete", false):
+				_play_praise_voice()
 				_play_sfx("complete")
 				await _refresh_duel_round()
 			else:
+				_play_praise_voice()
 				var server_words: Array = duel_data.get("found_words", [])
 				for found_word in server_words:
 					if not duel_found_words.has(found_word):
@@ -7856,6 +7919,7 @@ func _submit_word() -> void:
 			coins += 3
 			_add_local_experience(5)
 			_spawn_floating_text("+5 XP", GOLD)
+			_play_praise_voice()
 			_play_sfx("found")
 			_animate_coin_reward(3)
 			if _is_level_complete():
@@ -7870,6 +7934,7 @@ func _submit_word() -> void:
 			member_words.append(matched)
 			level_solved[str(stage_id)] = member_words
 			pending_word_syncs += 1
+			_play_praise_voice()
 			_play_sfx("found")
 			_clear_selection()
 			board_word_animation_target = matched
