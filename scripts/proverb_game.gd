@@ -33,6 +33,9 @@ var current_answer_panel: PanelContainer
 var current_proverb: Dictionary = {}
 var current_letter_pool: Array[String] = []
 var hint_visible := false
+var showing_level_map := true
+var cloud_sync_in_progress := false
+var cloud_sync_pending := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -42,6 +45,7 @@ func _ready() -> void:
 	_load_progress()
 	_build_shell()
 	_show_level_map()
+	_sync_progress_from_cloud()
 
 func _load_proverbs() -> void:
 	if not FileAccess.file_exists(DATA_PATH):
@@ -74,6 +78,49 @@ func _save_progress() -> void:
 	cfg.set_value("proverbs", "completed_levels", completed_levels)
 	cfg.set_value("proverbs", "updated_at", Time.get_unix_time_from_system())
 	cfg.save(_save_path())
+
+func _merge_completed_levels(values: Array) -> bool:
+	var changed := false
+	for item in values:
+		var level_id := int(item)
+		if level_id >= 1 and level_id <= 100 and not completed_levels.has(level_id):
+			completed_levels.append(level_id)
+			changed = true
+	if changed:
+		completed_levels.sort()
+	return changed
+
+func _sync_progress_from_cloud() -> void:
+	if not CloudAccount.is_authenticated():
+		return
+	var result: Dictionary = await CloudAccount.get_proverb_progress()
+	if not result.get("ok", false):
+		push_warning("Proverb cloud progress could not be loaded: " + str(result.get("error", "unknown error")))
+		return
+	var changed := _merge_completed_levels(result.get("completed_levels", []))
+	if changed:
+		_save_progress()
+	if showing_level_map:
+		_show_level_map()
+	_sync_progress_to_cloud()
+
+func _sync_progress_to_cloud() -> void:
+	if not CloudAccount.is_authenticated():
+		return
+	cloud_sync_pending = true
+	if cloud_sync_in_progress:
+		return
+	cloud_sync_in_progress = true
+	while cloud_sync_pending:
+		cloud_sync_pending = false
+		var result: Dictionary = await CloudAccount.save_proverb_progress(completed_levels.duplicate())
+		if not result.get("ok", false):
+			push_warning("Proverb cloud progress could not be saved: " + str(result.get("error", "unknown error")))
+			break
+		var server_levels: Array = result.get("completed_levels", [])
+		if _merge_completed_levels(server_levels):
+			_save_progress()
+	cloud_sync_in_progress = false
 
 func _unlocked_level() -> int:
 	var unlocked := 1
@@ -232,6 +279,7 @@ func _clear_body() -> void:
 		child.queue_free()
 
 func _show_level_map() -> void:
+	showing_level_map = true
 	_clear_body()
 	var done_count := completed_levels.size()
 	var unlocked := _unlocked_level()
@@ -327,6 +375,7 @@ func _clean_proverb(text_value: String) -> String:
 	return text_value.replace("‌", "").strip_edges()
 
 func _show_puzzle(level_id: int) -> void:
+	showing_level_map = false
 	if level_id < 1 or level_id > proverbs.size() or level_id > _unlocked_level():
 		return
 	current_level = level_id
@@ -553,6 +602,7 @@ func _check_answer() -> void:
 			completed_levels.append(current_level)
 			completed_levels.sort()
 			_save_progress()
+			_sync_progress_to_cloud()
 		status_label.text = "آفرین! ضرب‌المثل را درست ساختی."
 		status_label.add_theme_color_override("font_color", GOLD)
 		for button in letter_buttons:
