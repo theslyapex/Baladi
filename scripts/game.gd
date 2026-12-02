@@ -191,7 +191,7 @@ var tutorial_back_button: Button
 var tutorial_next_button: Button
 var tutorial_page_index := 0
 var tutorial_action_done: Dictionary = {}
-var tutorial_action_ids: Array[String] = ["open_level", "open_proverb", "open_wheel", "open_groups", "open_leaderboard", "open_community", "open_coin_shop", "open_cosmetic_shop", "open_settings"]
+var tutorial_action_ids: Array[String] = ["open_level", "open_proverb", "open_profile", "open_wheel", "open_groups", "open_leaderboard", "open_community", "open_coin_shop", "open_cosmetic_shop", "open_settings"]
 var proverb_hint_tween: Tween
 var active_proverb_game: Node
 var stage_jump_tween: Tween
@@ -1748,7 +1748,7 @@ func _show_first_time_tutorial() -> void:
 	tutorial_next_button = _make_button("بعدی", Color("#287c68"), CREAM)
 	tutorial_next_button.custom_minimum_size.y = 46
 	tutorial_next_button.pressed.connect(func():
-		if tutorial_page_index >= 8:
+		if tutorial_page_index >= 9:
 			_finish_first_time_tutorial()
 		else:
 			tutorial_page_index += 1
@@ -1771,13 +1771,13 @@ func _update_first_time_tutorial_page() -> void:
 	var steps := [
 		{"icon_name": "tutorial_word_puzzle", "icon_url": "https://img.icons8.com/3d-fluency/96/puzzle.png", "title": "۱. بازی واژه‌ها", "body": "در هر مرحله چند واژه پنهان شده است. انگشتت را روی حروف بکش و آن‌ها را به ترتیب وصل کن. با پیدا کردن همه واژه‌های اصلی، مرحله را کامل می‌کنی و به مرحله بعد می‌روی."},
 		{"icon_name": "tutorial_proverbs", "icon_url": "https://img.icons8.com/3d-fluency/96/scroll.png", "title": "۲. بازی ضرب‌المثل‌ها", "body": "از حباب شناور ضرب‌المثل‌ها در صفحه اصلی وارد یک بازی جداگانه با ۱۰۰ مرحله شو. مفهوم هر ضرب‌المثل را بخوان و عبارت درست را حدس بزن. اگر گیر کردی، از راهنمای حرف تصادفی با هزینه ۷۰ سکه استفاده کن."},
-		{"icon_name": "tutorial_wheel", "icon_url": "https://img.icons8.com/3d-fluency/96/roulette.png", "title": "۳. گردونه و پاداش روزانه", "body": "از مسیر گفت‌وگوی عمومی، بخش گردونه شانس را پیدا کن و صفحه آن را باز کن. لازم نیست گردونه را بچرخانی یا جایزه‌ای دریافت کنی؛ فقط محل گردونه و وضعیت دریافت روزانه را ببین."},
-		{"icon_name": "tutorial_groups", "icon_url": "https://img.icons8.com/3d-fluency/96/conference.png", "title": "۴. گروه‌ها", "body": "وارد باشگاه گروه‌ها شو و فهرست گروه‌ها، جست‌وجو و امکانات عضویت را ببین. برای تکمیل این بخش نیازی به ساخت گروه یا پرداخت هزینه نیست."},
+		{"icon_name": "tutorial_daily_streak", "icon_url": "https://img.icons8.com/3d-fluency/96/fire-element.png", "title": "۳. زنجیره ورود روزانه", "body": "وارد پروفایل شو و بخش زنجیره حضور روزانه را پیدا کن. پاداش ورود روزانه به‌صورت خودکار ثبت می‌شود؛ برای تکمیل آموزش نیازی به انجام ورود اضافه یا دریافت جایزه نیست."},
+		{"icon_name": "tutorial_wheel", "icon_url": "https://img.icons8.com/3d-fluency/96/roulette.png", "title": "۴. گردونه شانس", "body": "از صفحه گفت‌وگوی عمومی، بخش گردونه شانس را پیدا کن و صفحه آن را ببین. لازم نیست گردونه را بچرخانی یا جایزه‌ای دریافت کنی."},
 		{"icon_name": "tutorial_leaderboard", "icon_url": "https://img.icons8.com/3d-fluency/96/trophy.png", "title": "۵. رتبه‌بندی", "body": "جدول رتبه‌بندی را باز کن و جایگاه بازیکنان و جوایز ماهانه را ببین. برای تکمیل این مرحله لازم نیست در مسابقه‌ای شرکت کنی."},
 		{"icon_name": "tutorial_public_chat", "icon_url": "https://img.icons8.com/3d-fluency/96/chat.png", "title": "۶. گفت‌وگوی عمومی", "body": "صفحه گفت‌وگوی عمومی را باز کن و گزینه ورود به انجمن را پیدا کن. برای تکمیل آموزش لازم نیست پیام ارسال کنی."},
 		{"icon_name": "tutorial_shops", "icon_url": "https://img.icons8.com/3d-fluency/96/shop.png", "title": "۷. فروشگاه سکه", "body": "فروشگاه سکه را باز کن و بسته‌ها و روش پرداخت را ببین. هیچ بسته‌ای را انتخاب یا خریداری نکن؛ صرفاً مشاهده صفحه کافی است."},
 		{"icon_name": "tutorial_cosmetics", "icon_url": "https://img.icons8.com/3d-fluency/96/shop.png", "title": "۸. فروشگاه شخصی‌سازی", "body": "فروشگاه شخصی‌سازی را باز کن و قاب‌ها، آواتارها و آیتم‌های تزئینی را ببین. خرید یا خرج‌کردن سکه برای تکمیل آموزش لازم نیست."},
-		{"icon_name": "tutorial_settings", "icon_url": "https://img.icons8.com/3d-fluency/96/settings.png", "title": "۹. تنظیمات", "body": "صفحه تنظیمات را باز کن تا با گزینه‌های صدا، حریم خصوصی، قوانین و پشتیبانی آشنا شوی. با بازکردن این صفحه آموزش کامل می‌شود."}
+		{"icon_name": "tutorial_settings", "icon_url": "https://img.icons8.com/3d-fluency/96/settings.png", "title": "۱۰. تنظیمات", "body": "صفحه تنظیمات را باز کن تا با گزینه‌های صدا، حریم خصوصی، قوانین و پشتیبانی آشنا شوی. با بازکردن این صفحه آموزش کامل می‌شود."}
 	]
 	var step: Dictionary = steps[clampi(tutorial_page_index, 0, steps.size() - 1)]
 	_set_icons8_texture_rect_icon(tutorial_icon_label, str(step.get("icon_name", "tutorial_word_puzzle")), str(step.get("icon_url", "https://img.icons8.com/3d-fluency/96/puzzle.png")))
@@ -2927,6 +2927,7 @@ func _claim_instagram_reward() -> void:
 	_show_free_coins()
 
 func _show_profile() -> void:
+	_tutorial_mark_action("open_profile")
 	current_page = "profile"
 	_clear_content()
 	stage_scroll = get_node_or_null("MainMargin/PageBox/ScreenContentScroll") as ScrollContainer
