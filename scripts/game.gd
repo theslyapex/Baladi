@@ -7221,7 +7221,7 @@ func _init_audio() -> void:
 	praise_player.volume_db = 0.0
 	add_child(praise_player)
 	praise_streams.clear()
-	for voice_path in ["res://assets/audio/voice/praise_01.mp3", "res://assets/audio/voice/praise_02.mp3"]:
+	for voice_path in ["res://assets/audio/voice/praise_03.mp3"]:
 		# Do not use FileAccess.file_exists() here: Android exports contain the
 		# imported Godot resource, not necessarily the original source MP3 file.
 		# ResourceLoader resolves the import remap and loads the packed resource.
@@ -7235,10 +7235,10 @@ func _init_audio() -> void:
 			print("[Baladi][Praise] Imported MP3 ready: %s (%.2f sec)." % [voice_path, voice_stream.get_length()])
 		else:
 			push_error("[Baladi][Praise] Loaded resource is not a valid AudioStreamMP3: %s (type=%s)." % [voice_path, voice_resource.get_class()])
-	if praise_streams.size() != 2:
-		push_warning("[Baladi][Praise] Expected 2 clips, loaded %d." % praise_streams.size())
+	if praise_streams.size() != 1:
+		push_warning("[Baladi][Praise] Expected exactly 1 clip, loaded %d." % praise_streams.size())
 	else:
-		print("[Baladi][Praise] Both voice clips are ready.")
+		print("[Baladi][Praise] The single praise voice clip is ready.")
 
 func _set_background_music_enabled(enabled: bool) -> void:
 	if music_player == null or not is_instance_valid(music_player):
