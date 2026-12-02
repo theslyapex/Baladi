@@ -111,7 +111,7 @@ Deno.serve(async (req: Request) => {
         .upsert({ user_id: user.id }, { onConflict: "user_id", ignoreDuplicates: true });
       if (ensureError) throw ensureError;
       const { data: profile, error } = await db.from("baladi_game_profiles")
-        .select("coins,current_level,completed_levels,levels_completed,total_play_seconds,sessions_count,words_found,bonus_words_found,hints_used,last_played_at,created_at,display_name,daily_streak,last_checkin_date,avatar_path,avatar_unlocked,equipped_frame_id,equipped_avatar_id,wins,losses,chat_unlocked_at,diamonds,name_change_count,is_verified")
+        .select("coins,current_level,completed_levels,levels_completed,total_play_seconds,sessions_count,words_found,bonus_words_found,hints_used,last_played_at,created_at,display_name,daily_streak,last_checkin_date,avatar_path,avatar_unlocked,equipped_frame_id,equipped_avatar_id,wins,losses,chat_unlocked_at,diamonds,name_change_count,is_verified,has_gold_star")
         .eq("user_id", user.id).single();
       if (error) throw error;
 
@@ -503,7 +503,7 @@ Deno.serve(async (req: Request) => {
       for (const member of members || []) memberCounts.set(member.group_id, (memberCounts.get(member.group_id) || 0) + 1);
       const leaderIds = [...new Set(groups.map((group: any) => group.leader_id))];
       const { data: leaders, error: leaderError } = leaderIds.length
-        ? await db.from("baladi_game_profiles").select("user_id,display_name,is_verified").in("user_id", leaderIds)
+        ? await db.from("baladi_game_profiles").select("user_id,display_name,is_verified,has_gold_star").in("user_id", leaderIds)
         : { data: [], error: null };
       if (leaderError) throw leaderError;
       const leaderMap = new Map((leaders || []).map((profile: any) => [profile.user_id, profile]));
@@ -933,9 +933,14 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await db.rpc("baladi_duel_state", { p_user_id: user.id, p_match_id: matchId });
       if (error) return out({ error: error.message || "وضعیت مسابقه دریافت نشد." }, 409, origin);
       const { data: profile, error: profileError } = await db.from("baladi_game_profiles")
-        .select("coins,wins,losses,current_level,display_name,xp_total,experience_level").eq("user_id", user.id).single();
+        .select("coins,wins,losses,current_level,display_name,xp_total,experience_level,has_gold_star").eq("user_id", user.id).single();
       if (profileError) throw profileError;
-      return out({ ok: true, state: data, profile }, 200, origin);
+      const opponentId = String(data?.opponent_id || "");
+      const { data: opponentProfile, error: opponentError } = uuid(opponentId)
+        ? await db.from("baladi_game_profiles").select("user_id,display_name,has_gold_star,is_verified").eq("user_id", opponentId).maybeSingle()
+        : { data: null, error: null };
+      if (opponentError) throw opponentError;
+      return out({ ok: true, state: data, profile, opponent_profile: opponentProfile }, 200, origin);
     }
 
     if (action === "duel_submit_word") {
