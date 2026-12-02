@@ -6030,7 +6030,7 @@ func _show_public_profile(target_user_id: String) -> void:
 		_set_icons8_home_button_icon(group_link, "icons8_public_profile_group_link", _group_flag_icon_url(int(player_group.get("flag_id", 1))))
 		group_link.pressed.connect(func():
 			var my_membership: Dictionary = await CloudAccount.get_my_group()
-			var already_in_group := my_membership.get("ok", false) and my_membership.get("group", null) != null
+			var already_in_group: bool = bool(my_membership.get("ok", false)) and my_membership.get("group", null) != null
 			_show_group_preview(str(player_group.get("id", "")), already_in_group)
 		)
 		group_box.add_child(group_link)
