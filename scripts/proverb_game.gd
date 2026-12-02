@@ -167,6 +167,8 @@ func _build_shell() -> void:
 	add_child(margin)
 
 	var shell := VBoxContainer.new()
+	shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.add_theme_constant_override("separation", 10)
 	margin.add_child(shell)
 
@@ -208,6 +210,7 @@ func _build_shell() -> void:
 	level_map_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	level_map_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	level_map_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	level_map_scroll.follow_focus = false
 	shell.add_child(level_map_scroll)
 	body_box = VBoxContainer.new()
 	body_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -404,31 +407,29 @@ func _find_scroll_container_at(node: Node, point: Vector2) -> ScrollContainer:
 	return best
 
 func _input(event: InputEvent) -> void:
-	# لمس را از روی تمام کنترل‌های داخل فهرست مراحل به اسکرول منتقل کن.
-	if not showing_level_map:
+	# لمس و کشیدن انگشت را مستقیماً به اسکرول نقشه مراحل متصل کن.
+	if not showing_level_map or level_map_scroll == null or not is_instance_valid(level_map_scroll):
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			map_touch_scroll = _find_scroll_container_at(get_tree().root, event.position)
-			map_touch_active = map_touch_scroll != null and map_touch_scroll == level_map_scroll
+			map_touch_active = level_map_scroll.get_global_rect().has_point(event.position)
 			map_touch_scrolling = false
 			map_touch_start = event.position
-			map_touch_scroll_start = map_touch_scroll.scroll_vertical if map_touch_active else 0
+			map_touch_scroll_start = level_map_scroll.scroll_vertical if map_touch_active else 0
 		else:
 			if map_touch_scrolling:
 				get_viewport().set_input_as_handled()
 			map_touch_active = false
 			map_touch_scrolling = false
-			map_touch_scroll = null
-	elif event is InputEventScreenDrag and map_touch_active and map_touch_scroll != null and is_instance_valid(map_touch_scroll):
+	elif event is InputEventScreenDrag and map_touch_active:
 		var drag: Vector2 = event.position - map_touch_start
-		if not map_touch_scrolling and absf(drag.y) >= 6.0 and absf(drag.y) > absf(drag.x) * 1.05:
+		if not map_touch_scrolling and absf(drag.y) >= 4.0 and absf(drag.y) > absf(drag.x) * 1.05:
 			map_touch_scrolling = true
 		if map_touch_scrolling:
-			var scroll_bar := map_touch_scroll.get_v_scroll_bar()
-			var max_scroll := maxi(0, int(scroll_bar.max_value))
-			var scroll_distance := int(round(drag.y * 1.55))
-			map_touch_scroll.scroll_vertical = clampi(map_touch_scroll_start - scroll_distance, 0, max_scroll)
+			var scroll_bar := level_map_scroll.get_v_scroll_bar()
+			var max_scroll := maxi(0, int(round(scroll_bar.max_value - scroll_bar.page)))
+			var scroll_distance := int(round(drag.y * 1.8))
+			level_map_scroll.scroll_vertical = clampi(map_touch_scroll_start - scroll_distance, 0, max_scroll)
 			get_viewport().set_input_as_handled()
 			return
 
