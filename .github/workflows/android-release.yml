@@ -175,6 +175,7 @@ jobs:
         run: godot --headless --path . --script res://scripts/validate_levels.gd
 
       - name: Export signed Bazaar Release APK
+        shell: bash
         run: |
           set -euo pipefail
           VERSION_CODE=329
