@@ -7446,6 +7446,14 @@ func _render_board() -> void:
 		if words.is_empty():
 			duel_note.text = "هنوز واژه‌ای در این رقابت پیدا نکرده‌ای."
 			return
+		for duel_word in words:
+			var duel_word_label := Label.new()
+			duel_word_label.text = "✦  " + str(duel_word)
+			duel_word_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			duel_word_label.add_theme_font_size_override("font_size", 17)
+			duel_word_label.add_theme_color_override("font_color", CREAM)
+			journal.add_child(duel_word_label)
+		return
 
 	var answer_grid := GridContainer.new()
 	answer_grid.columns = 2
