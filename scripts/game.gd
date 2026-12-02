@@ -264,8 +264,8 @@ func _ready() -> void:
 	back_confirm.title = "خروج از بازی"
 	back_confirm.dialog_text = "مطمئنی می‌خواهی از بازی خارج شوی؟"
 	back_confirm.ok_button_text = "بله، می‌خواهم خارج شوم"
-	back_confirm.cancel_button_text = "خیر"
-	back_confirm.min_size = Vector2i(430, 230)
+	back_confirm.cancel_button_text = "خیر، ادامه می‌دهم"
+	back_confirm.min_size = Vector2i(0, 0)
 	back_confirm.confirmed.connect(_confirm_app_exit)
 	add_child(back_confirm)
 	_style_exit_confirmation()
@@ -7812,7 +7812,7 @@ func _find_scroll_container_at(node: Node, point: Vector2) -> ScrollContainer:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_ESCAPE or event.keycode == KEY_BACK):
-		_handle_back_request()
+		call_deferred("_handle_back_request")
 		get_viewport().set_input_as_handled()
 		return
 
@@ -8559,11 +8559,24 @@ func _handle_back_request() -> void:
 	if current_page == "proverb_game":
 		_close_proverb_game()
 		return
+	# Recreate the dialog if a page transition or Android lifecycle event removed it.
 	if back_confirm == null or not is_instance_valid(back_confirm):
-		return
+		back_confirm = ConfirmationDialog.new()
+		back_confirm.title = "خروج از بازی"
+		back_confirm.dialog_text = "مطمئنی می‌خواهی از بازی خارج شوی؟"
+		back_confirm.ok_button_text = "بله، می‌خواهم خارج شوم"
+		back_confirm.cancel_button_text = "خیر، ادامه می‌دهم"
+		back_confirm.confirmed.connect(_confirm_app_exit)
+		add_child(back_confirm)
+		_style_exit_confirmation()
 	if back_confirm.visible:
 		return
-	back_confirm.popup_centered()
+	# Fit the confirmation window to the actual phone viewport, including narrow devices.
+	var viewport_size := get_viewport_rect().size
+	var dialog_width := int(clamp(viewport_size.x - 32.0, 280.0, 430.0))
+	var dialog_height := int(clamp(viewport_size.y * 0.34, 190.0, 230.0))
+	back_confirm.min_size = Vector2i(dialog_width, dialog_height)
+	back_confirm.popup_centered(Vector2i(dialog_width, dialog_height))
 
 
 func _style_exit_confirmation() -> void:
@@ -8643,7 +8656,7 @@ func _confirm_app_exit() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		_handle_back_request()
+		call_deferred("_handle_back_request")
 		get_viewport().set_input_as_handled()
 	elif what == NOTIFICATION_APPLICATION_PAUSED:
 		_save()
