@@ -1670,6 +1670,7 @@ func _reconcile_completed_levels_with_progress() -> void:
 
 
 func _show_map() -> void:
+	_reconcile_completed_levels_with_progress()
 	current_page = "map"
 	if chat_poll_timer != null:
 		chat_poll_timer.stop()
