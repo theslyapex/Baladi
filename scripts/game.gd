@@ -2720,6 +2720,79 @@ func _set_icons8_texture_rect_icon(target: TextureRect, cache_name: String, icon
 		request.queue_free()
 
 
+func _group_flag_icon_url(flag_id: int) -> String:
+	var flag_icons := ["flag.png", "shield.png", "crown.png", "star.png", "trophy.png", "medal.png", "diamond.png", "fire.png", "lightning-bolt.png", "target.png"]
+	var safe_id := clampi(flag_id, 1, flag_icons.size())
+	return "https://img.icons8.com/3d-fluency/96/%s" % flag_icons[safe_id - 1]
+
+
+func _make_group_flag_badge(flag_id: int, badge_size: int = 54) -> PanelContainer:
+	var badge := PanelContainer.new()
+	badge.custom_minimum_size = Vector2(badge_size, badge_size)
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#183c34")
+	style.border_color = GOLD
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(14)
+	style.set_content_margin_all(5)
+	badge.add_theme_stylebox_override("panel", style)
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(badge_size - 14, badge_size - 14)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_child(icon)
+	_set_icons8_texture_rect_icon(icon, "icons8_group_flag_%d" % clampi(flag_id, 1, 10), _group_flag_icon_url(flag_id))
+	return badge
+
+
+func _update_group_flag(group_id: String, flag_id: int) -> void:
+	if flag_id < 1 or flag_id > 10:
+		return
+	var result: Dictionary = await CloudAccount.update_group_flag(group_id, flag_id)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "تغییر پرچم گروه انجام نشد.")), RED)
+		return
+	_set_status("پرچم گروه با موفقیت تغییر کرد.", GREEN)
+	_show_group_chat_info(group_id)
+
+
+func _show_group_flag_picker(group_id: String, selected_flag_id: int) -> void:
+	var picker_panel := _panel(TEAL)
+	content_box.add_child(picker_panel)
+	var picker_box := VBoxContainer.new()
+	picker_box.add_theme_constant_override("separation", 8)
+	picker_panel.add_child(picker_box)
+	var heading := Label.new()
+	heading.text = "انتخاب پرچم گروه"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 17)
+	heading.add_theme_color_override("font_color", GOLD)
+	picker_box.add_child(heading)
+	var hint := Label.new()
+	hint.text = "رهبر و قائم‌مقام‌ها می‌توانند پرچم گروه را تغییر دهند."
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_color_override("font_color", MUTED)
+	picker_box.add_child(hint)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	picker_box.add_child(grid)
+	for flag_id in range(1, 11):
+		var choice := Button.new()
+		choice.custom_minimum_size = Vector2(54, 58)
+		choice.tooltip_text = "پرچم شماره %d" % flag_id
+		choice.add_theme_color_override("font_color", GOLD if flag_id == selected_flag_id else CREAM)
+		choice.text = "✓" if flag_id == selected_flag_id else ""
+		choice.add_theme_font_size_override("font_size", 16)
+		choice.add_theme_stylebox_override("normal", _button_style(Color("#315b4e") if flag_id == selected_flag_id else Color("#183c34"), GOLD if flag_id == selected_flag_id else TEAL))
+		_set_icons8_home_button_icon(choice, "icons8_group_flag_choice_%d" % flag_id, _group_flag_icon_url(flag_id))
+		choice.pressed.connect(_update_group_flag.bind(group_id, flag_id))
+		grid.add_child(choice)
+
+
 func _style_home_action_button(button: Button, accent: Color) -> void:
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.add_theme_color_override("font_color", CREAM)
@@ -4460,12 +4533,18 @@ func _load_group_directory(search_text: String, results_box: VBoxContainer, is_m
 			_set_icons8_home_button_icon(promoted, "icons8_group_promoted_badge", "https://img.icons8.com/fluency/96/advertising.png")
 			promoted.disabled = true
 			body.add_child(promoted)
+		var title_row := HBoxContainer.new()
+		title_row.add_theme_constant_override("separation", 9)
+		body.add_child(title_row)
+		title_row.add_child(_make_group_flag_badge(int(group.get("flag_id", 1)), 52))
 		var title := Label.new()
 		var promotion_title := str(group.get("promotion_title", "")).strip_edges()
 		title.text = promotion_title if is_promoted and not promotion_title.is_empty() else _safe_player_name(group.get("name", null), "گروه")
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		title.add_theme_font_size_override("font_size", 18 if is_promoted else 17)
 		title.add_theme_color_override("font_color", CREAM)
-		body.add_child(title)
+		title_row.add_child(title)
 		if is_promoted:
 			var ad_description := str(group.get("promotion_description", "")).strip_edges()
 			if not ad_description.is_empty():
@@ -4520,12 +4599,18 @@ func _show_group_preview(group_id: String, already_member: bool) -> void:
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 9)
 	panel.add_child(body)
+	var flag_header := HBoxContainer.new()
+	flag_header.alignment = BoxContainer.ALIGNMENT_CENTER
+	flag_header.add_theme_constant_override("separation", 10)
+	body.add_child(flag_header)
+	flag_header.add_child(_make_group_flag_badge(int(group.get("flag_id", 1)), 64))
 	var name := Label.new()
 	name.text = str(group.get("name", "باشگاه"))
+	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.add_theme_font_size_override("font_size", 23)
 	name.add_theme_color_override("font_color", GOLD)
-	body.add_child(name)
+	flag_header.add_child(name)
 	var tag := Label.new()
 	tag.text = "کد اختصاصی  %s" % str(group.get("tag", "#--------"))
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -4795,6 +4880,10 @@ func _purchase_group_ad(group_id: String, hours: int, ad_title: String, ad_descr
 	_show_groups()
 
 func _join_group_now(group_id: String) -> void:
+	var current_membership: Dictionary = await CloudAccount.get_my_group()
+	if current_membership.get("ok", false) and current_membership.get("group", null) != null:
+		_set_status("تو خودت عضو یک گروهی هستی. برای عضویت در گروه جدید، ابتدا باید از گروه فعلی خارج شوی.", RED)
+		return
 	var result: Dictionary = await CloudAccount.join_group(group_id)
 	if not result.get("ok", false):
 		_set_status(str(result.get("error", "عضویت انجام نشد.")), RED)
@@ -4811,10 +4900,15 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 6)
 	card.add_child(body)
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 9)
+	body.add_child(title_row)
+	title_row.add_child(_make_group_flag_badge(int(group.get("flag_id", 1)), 52))
 	var title := _make_button(safe_group_name + " · اطلاعات گروه", Color("#294c43"), GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.custom_minimum_size.y = 48
 	title.pressed.connect(func(): _show_group_chat_info(group_id))
-	body.add_child(title)
+	title_row.add_child(title)
 	var capacity := int(group.get("capacity", 20))
 	var count := members.size()
 	var summary := Label.new()
@@ -5264,12 +5358,21 @@ func _show_group_chat_info(group_id: String) -> void:
 	var detail_box := VBoxContainer.new()
 	detail_box.add_theme_constant_override("separation", 7)
 	details.add_child(detail_box)
+	var group_flag_row := HBoxContainer.new()
+	group_flag_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	group_flag_row.add_theme_constant_override("separation", 10)
+	detail_box.add_child(group_flag_row)
+	group_flag_row.add_child(_make_group_flag_badge(int(group.get("flag_id", 1)), 64))
 	var group_title := Label.new()
 	group_title.text = str(group.get("name", active_group_chat_name))
+	group_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	group_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	group_title.add_theme_font_size_override("font_size", 22)
 	group_title.add_theme_color_override("font_color", GOLD)
-	detail_box.add_child(group_title)
+	group_flag_row.add_child(group_title)
+	var current_role := str(group.get("my_role", "member")).strip_edges().to_lower()
+	if current_role in ["leader", "deputy"]:
+		_show_group_flag_picker(group_id, int(group.get("flag_id", 1)))
 	var description_heading := _make_button("معرفی و توضیحات باشگاه", Color("#294c43"), CREAM)
 	_set_icons8_home_button_icon(description_heading, "icons8_group_info_description", "https://img.icons8.com/fluency/96/info.png")
 	description_heading.disabled = true
@@ -5892,6 +5995,27 @@ func _show_public_profile(target_user_id: String) -> void:
 	public_tag.add_theme_color_override("font_color", GOLD)
 	public_tag.add_theme_font_size_override("font_size", 15)
 	content_box.add_child(public_tag)
+	var player_group: Dictionary = result.get("group", {})
+	if not player_group.is_empty():
+		var group_panel := _panel(TEAL)
+		content_box.add_child(group_panel)
+		var group_box := VBoxContainer.new()
+		group_box.add_theme_constant_override("separation", 7)
+		group_panel.add_child(group_box)
+		var group_heading := Label.new()
+		group_heading.text = "عضویت در گروه"
+		group_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		group_heading.add_theme_color_override("font_color", GOLD)
+		group_heading.add_theme_font_size_override("font_size", 18)
+		group_box.add_child(group_heading)
+		var group_link := _make_button(str(player_group.get("name", "گروه")) + "  ·  مشاهده اطلاعات گروه", Color("#294c43"), CREAM)
+		_set_icons8_home_button_icon(group_link, "icons8_public_profile_group_link", _group_flag_icon_url(int(player_group.get("flag_id", 1))))
+		group_link.pressed.connect(func():
+			var my_membership: Dictionary = await CloudAccount.get_my_group()
+			var already_in_group := my_membership.get("ok", false) and my_membership.get("group", null) != null
+			_show_group_preview(str(player_group.get("id", "")), already_in_group)
+		)
+		group_box.add_child(group_link)
 	var stats := GridContainer.new()
 	stats.columns = 2
 	stats.add_theme_constant_override("h_separation", 8)
