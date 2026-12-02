@@ -7435,63 +7435,65 @@ func _render_board() -> void:
 		var progress_tween := create_tween()
 		progress_tween.tween_property(progress_bar, "value", words.size(), 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
-	if words.is_empty():
-		var empty_state := VBoxContainer.new()
-		empty_state.alignment = BoxContainer.ALIGNMENT_CENTER
-		empty_state.add_theme_constant_override("separation", 4)
-		journal.add_child(empty_state)
-		var mark := Label.new()
-		mark.text = "✦"
-		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		mark.add_theme_font_size_override("font_size", 28)
-		mark.add_theme_color_override("font_color", GOLD)
-		empty_state.add_child(mark)
-		var empty_text := Label.new()
-		empty_text.text = "اولین واژه‌ات را کشف کن"
-		empty_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty_text.add_theme_font_size_override("font_size", 14)
-		empty_text.add_theme_color_override("font_color", MUTED)
-		empty_state.add_child(empty_text)
-		return
+	if duel_mode:
+		var duel_note := Label.new()
+		duel_note.text = "واژه‌های پیدا‌شده در رقابت در این بخش نمایش داده می‌شوند."
+		duel_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		duel_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		duel_note.add_theme_font_size_override("font_size", 13)
+		duel_note.add_theme_color_override("font_color", MUTED)
+		journal.add_child(duel_note)
+		if words.is_empty():
+			duel_note.text = "هنوز واژه‌ای در این رقابت پیدا نکرده‌ای."
+			return
 
-	var found_grid := GridContainer.new()
-	# Three compact word chips fit across the board on the 480px game viewport.
-	# This prevents the third discovered word from wrapping while visible space remains.
-	found_grid.columns = 3
-	found_grid.add_theme_constant_override("h_separation", 7)
-	found_grid.add_theme_constant_override("v_separation", 7)
-	journal.add_child(found_grid)
-	var chip_index := 0
-	for word_value in words:
-		var chip := PanelContainer.new()
-		var chip_style := StyleBoxFlat.new()
-		chip_style.bg_color = Color("#1d5145")
-		chip_style.border_color = Color("#c5a35e")
-		chip_style.set_border_width_all(1)
-		chip_style.set_corner_radius_all(15)
-		chip_style.shadow_color = Color(0, 0, 0, 0.18)
-		chip_style.shadow_size = 3
-		chip_style.shadow_offset = Vector2(0, 2)
-		chip_style.content_margin_left = 8
-		chip_style.content_margin_right = 8
-		chip_style.content_margin_top = 7
-		chip_style.content_margin_bottom = 7
-		chip.add_theme_stylebox_override("panel", chip_style)
-		var word_label := Label.new()
-		word_label.text = "✦  " + str(word_value)
-		word_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		word_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		word_label.add_theme_font_size_override("font_size", 18)
-		word_label.add_theme_color_override("font_color", CREAM)
-		chip.add_child(word_label)
-		found_grid.add_child(chip)
-		chip.scale = Vector2(0.86, 0.86)
-		chip.modulate.a = 0.0
-		var chip_tween := create_tween()
-		chip_tween.set_parallel(true)
-		chip_tween.tween_property(chip, "scale", Vector2.ONE, 0.24).set_delay(float(chip_index) * 0.035).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		chip_tween.tween_property(chip, "modulate:a", 1.0, 0.18).set_delay(float(chip_index) * 0.035)
-		chip_index += 1
+	var answer_grid := GridContainer.new()
+	answer_grid.columns = 2
+	answer_grid.add_theme_constant_override("h_separation", 8)
+	answer_grid.add_theme_constant_override("v_separation", 8)
+	journal.add_child(answer_grid)
+
+	for answer_index in range(answers.size()):
+		var answer := str(answers[answer_index])
+		var is_found := words.has(answer)
+		var slot := PanelContainer.new()
+		var slot_style := StyleBoxFlat.new()
+		slot_style.bg_color = Color("#1d5145") if is_found else Color("#142f2b")
+		slot_style.border_color = Color("#c5a35e") if is_found else Color("#42665b")
+		slot_style.set_border_width_all(1)
+		slot_style.set_corner_radius_all(13)
+		slot_style.content_margin_left = 8
+		slot_style.content_margin_right = 8
+		slot_style.content_margin_top = 8
+		slot_style.content_margin_bottom = 8
+		slot.add_theme_stylebox_override("panel", slot_style)
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+		var slot_box := VBoxContainer.new()
+		slot_box.add_theme_constant_override("separation", 5)
+		slot.add_child(slot_box)
+
+		var slot_title := Label.new()
+		slot_title.text = "واژه %d  ·  %d حرفی" % [answer_index + 1, answer.length()]
+		slot_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		slot_title.add_theme_font_size_override("font_size", 12)
+		slot_title.add_theme_color_override("font_color", GOLD if is_found else MUTED)
+		slot_box.add_child(slot_title)
+
+		var slot_answer := Label.new()
+		if is_found:
+			slot_answer.text = answer
+		else:
+			var blanks := PackedStringArray()
+			for _letter_index in range(answer.length()):
+				blanks.append("□")
+			slot_answer.text = "  ".join(blanks)
+		slot_answer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		slot_answer.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		slot_answer.add_theme_font_size_override("font_size", 19)
+		slot_answer.add_theme_color_override("font_color", CREAM if is_found else Color("#8da69a"))
+		slot_box.add_child(slot_answer)
+		answer_grid.add_child(slot)
 
 func _render_letters() -> void:
 	for child in letters_grid.get_children():
