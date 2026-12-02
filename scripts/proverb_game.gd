@@ -189,9 +189,12 @@ func _build_shell() -> void:
 	subtitle.add_theme_color_override("font_color", MUTED)
 	title_box.add_child(subtitle)
 
-	var close_button := _make_icon_button("بستن بازی ضرب‌المثل", "icons8_proverb_close", "https://img.icons8.com/3d-fluency/96/close-window.png", Color("#5b3935"))
-	close_button.custom_minimum_size = Vector2(46, 46)
+	var close_button := _make_icon_button("", "icons8_proverb_close", "https://img.icons8.com/3d-fluency/96/close-window.png", Color("#5b3935"))
+	close_button.custom_minimum_size = Vector2(54, 50)
+	close_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	close_button.text = ""
+	close_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close_button.pressed.connect(func(): closed.emit())
 	header_row.add_child(close_button)
 
