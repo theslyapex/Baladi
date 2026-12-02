@@ -411,7 +411,17 @@ Deno.serve(async (req: Request) => {
         .eq("user_id", targetId).maybeSingle();
       if (error) throw error;
       if (!profile) return out({ error: "پروفایل بازیکن پیدا نشد." }, 404, origin);
-      return out({ ok: true, profile }, 200, origin);
+      const { data: membership, error: membershipError } = await db.from("baladi_group_members")
+        .select("group_id").eq("user_id", targetId).maybeSingle();
+      if (membershipError) throw membershipError;
+      let playerGroup = null;
+      if (membership?.group_id) {
+        const { data: joinedGroup, error: joinedGroupError } = await db.from("baladi_groups")
+          .select("id,name,tag,flag_id").eq("id", membership.group_id).maybeSingle();
+        if (joinedGroupError) throw joinedGroupError;
+        playerGroup = joinedGroup;
+      }
+      return out({ ok: true, profile, group: playerGroup }, 200, origin);
     }
 
     if (action === "groups_list") {
@@ -433,7 +443,7 @@ Deno.serve(async (req: Request) => {
       let groups: any[] = [];
       if (rawSearch.length > 0) {
         let searchQuery = db.from("baladi_groups")
-          .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,created_at");
+          .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,flag_id,created_at");
         if (isTagSearch && cleanSearch.length > 0) {
           searchQuery = searchQuery.ilike("tag", "#" + cleanSearch + "%");
         } else {
@@ -448,13 +458,13 @@ Deno.serve(async (req: Request) => {
         let promotedGroups: any[] = [];
         if (promotedIds.length) {
           const { data, error } = await db.from("baladi_groups")
-            .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,created_at")
+            .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,flag_id,created_at")
             .in("id", promotedIds);
           if (error) throw error;
           promotedGroups = data || [];
         }
         const { data: recentGroups, error: recentError } = await db.from("baladi_groups")
-          .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,created_at")
+          .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,flag_id,created_at")
           .order("created_at", { ascending: false }).limit(100);
         if (recentError) throw recentError;
         const byId = new Map<string, any>();
@@ -524,7 +534,7 @@ Deno.serve(async (req: Request) => {
       const groupId = String(body?.group_id || "");
       if (!uuid(groupId)) return out({ error: "شناسه گروه معتبر نیست." }, 400, origin);
       const { data: group, error: groupError } = await db.from("baladi_groups")
-        .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,created_at")
+        .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,flag_id,created_at")
         .eq("id", groupId).maybeSingle();
       if (groupError) throw groupError;
       if (!group) return out({ error: "گروه پیدا نشد یا دیگر در دسترس نیست." }, 404, origin);
@@ -555,7 +565,7 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       if (!membership) return out({ ok: true, group: null, members: [] }, 200, origin);
       const { data: group, error: groupError } = await db.from("baladi_groups")
-        .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,created_at").eq("id", membership.group_id).single();
+        .select("id,name,description,tag,leader_id,capacity,group_level,upgrade_progress,flag_id,created_at").eq("id", membership.group_id).single();
       if (groupError) throw groupError;
       const todayTehran = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
       const { data: dailyClaim, error: dailyClaimError } = await db.from("baladi_group_daily_claims")
@@ -582,6 +592,22 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, ...data }, 201, origin);
     }
 
+    if (action === "update_group_flag") {
+      const groupId = String(body?.group_id || "");
+      const flagId = Number(body?.flag_id);
+      if (!uuid(groupId) || !Number.isInteger(flagId) || flagId < 1 || flagId > 10)
+        return out({ error: "پرچم انتخاب‌شده معتبر نیست." }, 400, origin);
+      const { data: membership, error: membershipError } = await db.from("baladi_group_members")
+        .select("role").eq("group_id", groupId).eq("user_id", user.id).maybeSingle();
+      if (membershipError) throw membershipError;
+      if (!membership || !["leader", "deputy"].includes(String(membership.role).toLowerCase()))
+        return out({ error: "تغییر پرچم گروه فقط برای رهبر و قائم‌مقام‌های گروه مجاز است." }, 403, origin);
+      const { error: updateError } = await db.from("baladi_groups")
+        .update({ flag_id: flagId }).eq("id", groupId);
+      if (updateError) throw updateError;
+      return out({ ok: true, flag_id: flagId }, 200, origin);
+    }
+
     if (action === "update_group_description") {
       const groupId = String(body?.group_id || "");
       const description = String(body?.description || "").trim();
@@ -601,6 +627,10 @@ Deno.serve(async (req: Request) => {
     if (action === "join_group") {
       const groupId = String(body?.group_id || "");
       if (!uuid(groupId)) return out({ error: "شناسه گروه معتبر نیست." }, 400, origin);
+      const { data: currentMembership, error: membershipError } = await db.from("baladi_group_members")
+        .select("group_id").eq("user_id", user.id).maybeSingle();
+      if (membershipError) throw membershipError;
+      if (currentMembership) return out({ error: "تو خودت عضو یک گروهی هستی. برای عضویت در گروه جدید، ابتدا باید از گروه فعلی خارج شوی." }, 409, origin);
       const { data, error } = await db.rpc("baladi_join_group", { p_user_id: user.id, p_group_id: groupId });
       if (error) return out({ error: error.message || "عضویت در گروه انجام نشد." }, 409, origin);
       return out({ ok: true, ...data }, 200, origin);
