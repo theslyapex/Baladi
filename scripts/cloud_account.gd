@@ -235,6 +235,12 @@ func api(action: String, extra: Dictionary = {}) -> Dictionary:
 		return {"ok": false, "error": str(data.get("error", "عملیات انجام نشد."))}
 	return data
 
+func get_proverb_progress() -> Dictionary:
+	return await api("proverb_progress_get")
+
+func save_proverb_progress(completed_levels: Array) -> Dictionary:
+	return await api("proverb_progress_save", {"completed_levels": completed_levels})
+
 func start_game_session() -> Dictionary:
 	var result := await api("start_session")
 	if result.ok:
