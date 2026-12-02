@@ -123,6 +123,7 @@ Deno.serve(async (req: Request) => {
         user_id: user.id,
         product_id: productId,
         coins,
+        diamonds,
         purchase_token: purchaseToken,
         order_id: String(body?.order_id || "").slice(0, 160),
         developer_payload: clientPayload,
