@@ -180,6 +180,8 @@ var current_stage_button: Button
 var stage_jump_button: Button
 var proverb_floating_button: Button
 var proverb_floating_tween: Tween
+var proverb_floating_hint: PanelContainer
+var proverb_hint_tween: Tween
 var active_proverb_game: Node
 var stage_jump_tween: Tween
 var stage_touch_active := false
@@ -1325,6 +1327,10 @@ func _clear_content() -> void:
 		stage_jump_button.visible = false
 	if proverb_floating_button != null and is_instance_valid(proverb_floating_button):
 		proverb_floating_button.visible = false
+	if proverb_floating_hint != null and is_instance_valid(proverb_floating_hint):
+		proverb_floating_hint.visible = false
+	if proverb_hint_tween != null and proverb_hint_tween.is_valid():
+		proverb_hint_tween.kill()
 	if proverb_floating_tween != null and proverb_floating_tween.is_valid():
 		proverb_floating_tween.kill()
 	if bottom_nav_panel != null and is_instance_valid(bottom_nav_panel):
@@ -2137,6 +2143,48 @@ func _add_proverb_floating_button() -> void:
 	add_child(proverb_floating_button)
 	_set_icons8_home_button_icon(proverb_floating_button, "icons8_floating_proverb_game", "https://img.icons8.com/3d-fluency/96/quote.png")
 	proverb_floating_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	# A short, clear label explains that this floating shortcut opens the proverb game.
+	if proverb_floating_hint != null and is_instance_valid(proverb_floating_hint):
+		proverb_floating_hint.queue_free()
+	proverb_floating_hint = PanelContainer.new()
+	proverb_floating_hint.name = "FloatingProverbGameHint"
+	proverb_floating_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	proverb_floating_hint.anchor_left = 1.0
+	proverb_floating_hint.anchor_right = 1.0
+	proverb_floating_hint.anchor_top = 1.0
+	proverb_floating_hint.anchor_bottom = 1.0
+	proverb_floating_hint.offset_left = -258
+	proverb_floating_hint.offset_right = -94
+	proverb_floating_hint.offset_top = -208
+	proverb_floating_hint.offset_bottom = -176
+	proverb_floating_hint.z_index = 92
+	var hint_style := StyleBoxFlat.new()
+	hint_style.bg_color = Color("#174f43")
+	hint_style.border_color = Color("#e8c879")
+	hint_style.set_border_width_all(1)
+	hint_style.set_corner_radius_all(16)
+	hint_style.shadow_color = Color(0.0, 0.0, 0.0, 0.32)
+	hint_style.shadow_size = 7
+	hint_style.shadow_offset = Vector2(0, 3)
+	proverb_floating_hint.add_theme_stylebox_override("panel", hint_style)
+	add_child(proverb_floating_hint)
+	var hint_label := Label.new()
+	hint_label.text = "بازی ضرب‌المثل‌ها"
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint_label.add_theme_font_size_override("font_size", 13)
+	hint_label.add_theme_color_override("font_color", Color("#f3d994"))
+	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	proverb_floating_hint.add_child(hint_label)
+	proverb_hint_tween = create_tween()
+	proverb_hint_tween.tween_interval(5.0)
+	proverb_hint_tween.tween_property(proverb_floating_hint, "modulate:a", 0.0, 0.8).set_trans(Tween.TRANS_SINE)
+	proverb_hint_tween.tween_callback(func():
+		if is_instance_valid(proverb_floating_hint):
+			proverb_floating_hint.visible = false
+	)
+
 	proverb_floating_tween = create_tween().set_loops()
 	proverb_floating_tween.tween_property(proverb_floating_button, "scale", Vector2(1.06, 1.06), 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	proverb_floating_tween.tween_property(proverb_floating_button, "scale", Vector2.ONE, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -2146,6 +2194,10 @@ func _open_proverb_game() -> void:
 		proverb_floating_tween.kill()
 	if proverb_floating_button != null and is_instance_valid(proverb_floating_button):
 		proverb_floating_button.visible = false
+	if proverb_floating_hint != null and is_instance_valid(proverb_floating_hint):
+		proverb_floating_hint.visible = false
+	if proverb_hint_tween != null and proverb_hint_tween.is_valid():
+		proverb_hint_tween.kill()
 	if stage_jump_button != null and is_instance_valid(stage_jump_button):
 		stage_jump_button.visible = false
 	var proverb_script = load("res://scripts/proverb_game.gd")
