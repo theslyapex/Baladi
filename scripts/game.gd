@@ -4375,8 +4375,9 @@ func _refresh_global_chat() -> void:
 			# Keep the RTL avatar safely inset from the screen edge on narrow phones.
 			var sender_margin := MarginContainer.new()
 			sender_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			sender_margin.add_theme_constant_override("margin_left", 8)
-			sender_margin.add_theme_constant_override("margin_right", 8)
+			# Keep extra physical padding on the right edge for RTL layouts on narrow devices.
+			sender_margin.add_theme_constant_override("margin_left", 10)
+			sender_margin.add_theme_constant_override("margin_right", 20)
 			body.add_child(sender_margin)
 			var sender_row := HBoxContainer.new()
 			sender_row.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -4385,14 +4386,14 @@ func _refresh_global_chat() -> void:
 			sender_margin.add_child(sender_row)
 			var avatar_button := Button.new()
 			avatar_button.flat = true
-			avatar_button.custom_minimum_size = Vector2(48, 48)
+			avatar_button.custom_minimum_size = Vector2(44, 44)
 			avatar_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			avatar_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			avatar_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 			avatar_button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 			avatar_button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
 			avatar_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-			var message_avatar := _build_avatar_widget(str(player.get("avatar_path", "")), str(player.get("equipped_frame_id", "frame_default")), 42, str(player.get("equipped_avatar_id", "")))
+			var message_avatar := _build_avatar_widget(str(player.get("avatar_path", "")), str(player.get("equipped_frame_id", "frame_default")), 38, str(player.get("equipped_avatar_id", "")))
 			message_avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			avatar_button.add_child(message_avatar)
 			avatar_button.pressed.connect(_open_chat_public_profile.bind(player_id))
