@@ -2882,7 +2882,8 @@ func _show_duel_game(match_id: String) -> void:
 	duel_submission_pending = false
 	await _refresh_duel_round()
 	if duel_mode:
-		_show_game()
+		if current_page != "duel_waiting":
+			_show_game()
 		if duel_poll_timer == null:
 			duel_poll_timer = Timer.new()
 			duel_poll_timer.wait_time = 2.5
@@ -2912,7 +2913,7 @@ func _refresh_duel_round() -> void:
 	if level_label != null and is_instance_valid(level_label):
 		level_label.text = "رقابت %02d از ۱۰" % duel_round_number
 	if subtitle_label != null and is_instance_valid(subtitle_label):
-		subtitle_label.text = "مرحله تصادفی · همه واژه‌ها را پیدا کن"
+		subtitle_label.text = "۱۰ مرحله · مهلت نهایی پس از پایان نفر اول: ۱۰ دقیقه"
 	if board_box != null and is_instance_valid(board_box):
 		_render_board()
 	if letters_grid != null and is_instance_valid(letters_grid):
