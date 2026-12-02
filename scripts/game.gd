@@ -7190,14 +7190,15 @@ func _init_audio() -> void:
 		if not FileAccess.file_exists(voice_path):
 			push_error("[Baladi][Praise] File missing: " + voice_path)
 			continue
-		# Load MP3 bytes directly at runtime instead of relying on the editor import cache.
-		# This keeps the voice clips available in exported Android PCK builds as well.
-		var voice_stream := AudioStreamMP3.load_from_file(voice_path)
+		# Load through Godot's ResourceLoader so Android uses the imported MP3
+		# resource packed into the APK/PCK (the original source file is not exported).
+		var voice_resource: Resource = ResourceLoader.load(voice_path)
+		var voice_stream := voice_resource as AudioStreamMP3
 		if voice_stream != null and voice_stream.get_length() > 0.0:
 			praise_streams.append(voice_stream)
-			print("[Baladi][Praise] Loaded %s (%.2f sec)." % [voice_path, voice_stream.get_length()])
+			print("[Baladi][Praise] Imported MP3 ready: %s (%.2f sec)." % [voice_path, voice_stream.get_length()])
 		else:
-			push_error("[Baladi][Praise] MP3 decode/load failed: " + voice_path)
+			push_error("[Baladi][Praise] Imported MP3 resource unavailable or invalid: " + voice_path)
 	if praise_streams.size() != 3:
 		push_warning("[Baladi][Praise] Expected 3 clips, loaded %d." % praise_streams.size())
 	else:
