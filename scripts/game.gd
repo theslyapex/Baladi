@@ -548,12 +548,22 @@ func _show_diamond_shop(return_page: String = "settings") -> void:
 	coin_shop_buttons.clear()
 	_clear_content()
 	_add_section_art("assets/backgrounds/chapter-bazaar.svg", 92)
+	var heading_row := HBoxContainer.new()
+	heading_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	heading_row.add_theme_constant_override("separation", 9)
+	content_box.add_child(heading_row)
+	var heading_icon := TextureRect.new()
+	heading_icon.custom_minimum_size = Vector2(42, 42)
+	heading_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	heading_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	heading_row.add_child(heading_icon)
+	_set_icons8_texture_rect_icon(heading_icon, "icons8_diamond_shop_heading", "https://img.icons8.com/3d-fluency/96/diamond.png")
 	var heading := Label.new()
 	heading.text = "فروشگاه الماس"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size", 26)
 	heading.add_theme_color_override("font_color", GOLD)
-	content_box.add_child(heading)
+	heading_row.add_child(heading)
 
 	var balance_panel := _panel(TEAL)
 	content_box.add_child(balance_panel)
@@ -604,6 +614,7 @@ func _show_diamond_shop(return_page: String = "settings") -> void:
 		var button := _make_button(_coin_shop_button_text(product), Color("#176b61"), CREAM)
 		button.custom_minimum_size = Vector2(0, 68)
 		_set_icons8_coin_shop_button_icon(button, "icons8_diamond_shop_%s" % product_id, "https://img.icons8.com/3d-fluency/96/diamond.png")
+		button.add_theme_constant_override("icon_max_width", 42)
 		button.pressed.connect(_start_bazaar_purchase.bind(product_id))
 		coin_shop_buttons[product_id] = button
 		content_box.add_child(button)
