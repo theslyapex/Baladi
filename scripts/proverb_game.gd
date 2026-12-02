@@ -19,10 +19,13 @@ var completed_levels: Array[int] = []
 var current_level := 1
 var selected_letters: Array[String] = []
 var selected_tile_indices: Array[int] = []
+var selected_answer_positions: Array[int] = []
+var proverb_revealed_positions: Dictionary = {}
 var letter_buttons: Array[Button] = []
 var body_box: VBoxContainer
 var answer_label: Label
 var clue_label: Label
+var extra_hint_label: Label
 var status_label: Label
 var check_button: Button
 var next_button: Button
@@ -440,8 +443,10 @@ func _show_puzzle(level_id: int) -> void:
 	current_proverb = proverbs[level_id - 1]
 	selected_letters.clear()
 	selected_tile_indices.clear()
+	selected_answer_positions.clear()
 	letter_buttons.clear()
 	proverb_revealed_tiles.clear()
+	proverb_revealed_positions.clear()
 	hint_visible = true
 	_clear_body()
 
@@ -516,6 +521,14 @@ func _show_puzzle(level_id: int) -> void:
 	meaning_note.add_theme_font_size_override("font_size", 11)
 	meaning_note.add_theme_color_override("font_color", MUTED)
 	meaning_box.add_child(meaning_note)
+	extra_hint_label = Label.new()
+	extra_hint_label.text = ""
+	extra_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	extra_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	extra_hint_label.add_theme_font_size_override("font_size", 13)
+	extra_hint_label.add_theme_color_override("font_color", GOLD)
+	extra_hint_label.visible = false
+	meaning_box.add_child(extra_hint_label)
 
 	status_label = Label.new()
 	status_label.text = "حروف را به ترتیب انتخاب کن."
@@ -638,32 +651,43 @@ func _answer_preview() -> String:
 	var text_value := _clean_proverb(str(current_proverb.get("text", "")))
 	var words := text_value.split(" ", false)
 	var parts: Array[String] = []
-	var cursor := 0
+	var answer_position := 0
 	for word in words:
-		var clean_word := _clean_proverb(word)
 		var piece := ""
-		for _i in range(clean_word.length()):
-			if cursor < selected_letters.size():
-				piece += selected_letters[cursor]
+		for _i in range(word.length()):
+			if proverb_revealed_positions.has(answer_position):
+				piece += str(proverb_revealed_positions[answer_position])
 			else:
-				piece += "◦"
-			cursor += 1
+				var selected_index := selected_answer_positions.find(answer_position)
+				piece += selected_letters[selected_index] if selected_index >= 0 else "◦"
+			answer_position += 1
 		parts.append(piece)
-	var result := ""
-	for part_index in range(parts.size()):
-		if part_index > 0:
-			result += "   "
-		result += parts[part_index]
-	return result
+	return "   ".join(parts)
+
+func _filled_answer_count() -> int:
+	return selected_letters.size() + proverb_revealed_positions.size()
+
+func _answer_is_complete() -> bool:
+	return _filled_answer_count() >= current_letter_pool.size()
+
+func _next_empty_answer_position() -> int:
+	for position in range(current_letter_pool.size()):
+		if not proverb_revealed_positions.has(position) and not selected_answer_positions.has(position):
+			return position
+	return -1
 
 func _on_letter_pressed(tile_index: int, letter: String) -> void:
-	if selected_letters.size() >= current_letter_pool.size():
+	if _answer_is_complete() or tile_index < 0 or tile_index >= letter_buttons.size():
+		return
+	var answer_position := _next_empty_answer_position()
+	if answer_position < 0:
 		return
 	selected_letters.append(letter)
 	selected_tile_indices.append(tile_index)
+	selected_answer_positions.append(answer_position)
 	letter_buttons[tile_index].disabled = true
 	answer_label.text = _answer_preview()
-	check_button.disabled = selected_letters.size() != current_letter_pool.size()
+	check_button.disabled = not _answer_is_complete()
 	status_label.text = "ادامه بده، حروف را به ترتیب بچین."
 	status_label.add_theme_color_override("font_color", MUTED)
 
@@ -672,9 +696,10 @@ func _undo_letter() -> void:
 		return
 	var last_index: int = selected_tile_indices.pop_back()
 	selected_letters.pop_back()
+	selected_answer_positions.pop_back()
 	letter_buttons[last_index].disabled = false
 	answer_label.text = _answer_preview()
-	check_button.disabled = true
+	check_button.disabled = not _answer_is_complete()
 	status_label.text = "آخرین حرف برداشته شد."
 	status_label.add_theme_color_override("font_color", MUTED)
 
@@ -684,18 +709,43 @@ func _clear_answer() -> void:
 			letter_buttons[tile_index].disabled = false
 	selected_tile_indices.clear()
 	selected_letters.clear()
+	selected_answer_positions.clear()
 	answer_label.text = _answer_preview()
-	check_button.disabled = true
+	check_button.disabled = not _answer_is_complete()
 	status_label.text = "پاسخ پاک شد. دوباره تلاش کن."
 	status_label.add_theme_color_override("font_color", MUTED)
 
 func _toggle_hint() -> void:
 	hint_visible = not hint_visible
-	clue_label.visible = hint_visible
+	extra_hint_label.visible = hint_visible
 	if hint_visible:
-		status_label.text = "معنی و کاربرد ضرب‌المثل را بخوان و حدس بزن."
+		extra_hint_label.text = _build_extra_hint()
+		status_label.text = "راهنمای تکمیلی باز شد؛ به مثال و مفهوم آن دقت کن."
 	else:
-		status_label.text = "توضیح معنایی پنهان شد."
+		status_label.text = "راهنمای تکمیلی بسته شد."
+
+func _build_extra_hint() -> String:
+	var meaning := str(current_proverb.get("hint", "")).strip_edges()
+	var proverb := str(current_proverb.get("text", "")).strip_edges()
+	var example := "مثال: موقعیتی را در نظر بگیر که این مفهوم در آن اتفاق می‌افتد؛ ببین کدام عبارت، همین پیام را کوتاه و کنایه‌آمیز بیان می‌کند."
+	if meaning.contains("ظاهر") or meaning.contains("قضاوت"):
+		example = "مثال: ممکن است چیزی در نگاه اول ارزشمند یا درست به نظر برسد، اما وقتی آن را دقیق بررسی می‌کنی واقعیت متفاوتی ببینی."
+	elif meaning.contains("فرصت") or meaning.contains("زمان") or meaning.contains("دیر"):
+		example = "مثال: وقتی شرایط برای انجام کاری مناسب است، عقب انداختن آن ممکن است باعث از دست رفتن فرصت شود."
+	elif meaning.contains("حرف") or meaning.contains("گفتار") or meaning.contains("سکوت"):
+		example = "مثال: در یک گفت‌وگو، گاهی یک جمله نسنجیده دردسر درست می‌کند و گاهی سکوت یا انتخاب واژه درست بهترین واکنش است."
+	elif meaning.contains("تلاش") or meaning.contains("تمرین") or meaning.contains("کار"):
+		example = "مثال: کسی که بدون تمرین و اقدام فقط درباره موفقیت حرف می‌زند، به نتیجه نمی‌رسد؛ پیشرفت به عمل پیوسته نیاز دارد."
+	elif meaning.contains("مشکل") or meaning.contains("گرفتار") or meaning.contains("ضرر"):
+		example = "مثال: وقتی با یک تصمیم عجولانه می‌خواهی از دردسر بیرون بیایی اما مسئله بزرگ‌تری می‌سازی، مفهوم این ضرب‌المثل به کار می‌آید."
+	elif meaning.contains("دیگران") or meaning.contains("آدم‌ها") or meaning.contains("مردم"):
+		example = "مثال: در رابطه با دیگران، رفتار و انتخاب هر فرد می‌تواند پیامدهایی داشته باشد که دوباره به خودش یا اطرافیانش برمی‌گردد."
+	return "توضیح بیشتر درباره «%s»:
+%s
+
+%s
+
+به جای حدس زدن از روی یک حرف، مفهوم مثال را با پیام اصلی ضرب‌المثل تطبیق بده." % [proverb, meaning, example]
 
 
 func _refresh_proverb_coin_balance() -> void:
@@ -728,18 +778,27 @@ func _buy_proverb_letter_hint() -> void:
 		status_label.text = "برای خرید راهنما ابتدا وارد حساب کاربری شو."
 		status_label.add_theme_color_override("font_color", Color("#f08c80"))
 		return
-	var available_tiles: Array[int] = []
-	for i in range(letter_buttons.size()):
-		if not proverb_revealed_tiles.has(i):
-			available_tiles.append(i)
-	if available_tiles.is_empty():
+	var available_positions: Array[int] = []
+	for position in range(current_letter_pool.size()):
+		if not proverb_revealed_positions.has(position) and not selected_answer_positions.has(position):
+			available_positions.append(position)
+	if available_positions.is_empty():
 		status_label.text = "همه حروف این مرحله قبلاً با راهنما مشخص شده‌اند."
 		status_label.add_theme_color_override("font_color", GOLD)
 		proverb_hint_button.disabled = true
 		return
 	var requested_level := current_level
-	var chosen_index: int = available_tiles.pick_random()
-	var chosen_letter := letter_buttons[chosen_index].text
+	var chosen_position: int = available_positions.pick_random()
+	var chosen_letter := current_letter_pool[chosen_position]
+	var chosen_index := -1
+	for i in range(letter_buttons.size()):
+		if not letter_buttons[i].disabled and letter_buttons[i].text == chosen_letter:
+			chosen_index = i
+			break
+	if chosen_index < 0:
+		status_label.text = "حرف مناسب برای این جایگاه پیدا نشد؛ دوباره تلاش کن."
+		status_label.add_theme_color_override("font_color", Color("#f08c80"))
+		return
 	var requested_button: Button = letter_buttons[chosen_index]
 	var requested_status: Label = status_label
 	var requested_coin_label: Label = coin_balance_label
@@ -762,22 +821,32 @@ func _buy_proverb_letter_hint() -> void:
 	if is_instance_valid(requested_coin_label):
 		requested_coin_label.text = "موجودی فعلی: %d سکه" % proverb_coin_balance
 	proverb_revealed_tiles.append(chosen_index)
+	proverb_revealed_positions[chosen_position] = chosen_letter
+	requested_button.disabled = true
 	requested_button.modulate = Color("#ffe08a")
+	answer_label.text = _answer_preview()
+	check_button.disabled = not _answer_is_complete()
 	var reveal_tween := create_tween()
 	reveal_tween.tween_property(requested_button, "scale", Vector2(1.25, 1.25), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	reveal_tween.tween_property(requested_button, "scale", Vector2.ONE, 0.22)
-	requested_status.text = "یک حرف از پاسخ پیدا شد: «%s» · ۷۰ سکه کسر شد." % chosen_letter
+	requested_status.text = "حرف «%s» در جایگاه %d پاسخ قرار دارد · ۷۰ سکه کسر شد." % [chosen_letter, chosen_position + 1]
 	requested_status.add_theme_color_override("font_color", GOLD)
 	if is_instance_valid(requested_hint_button):
 		requested_hint_button.text = "کشف یک حرف تصادفی · ۷۰ سکه"
-		requested_hint_button.disabled = proverb_coin_balance < 70 or proverb_revealed_tiles.size() >= letter_buttons.size()
+		requested_hint_button.disabled = proverb_coin_balance < 70 or _answer_is_complete()
 
 func _check_answer() -> void:
-	if selected_letters.size() != current_letter_pool.size():
+	if not _answer_is_complete():
 		return
 	var answer := ""
-	for letter in selected_letters:
-		answer += letter
+	for position in range(current_letter_pool.size()):
+		if proverb_revealed_positions.has(position):
+			answer += str(proverb_revealed_positions[position])
+		else:
+			var selected_index := selected_answer_positions.find(position)
+			if selected_index < 0:
+				return
+			answer += selected_letters[selected_index]
 	var target := _clean_proverb(str(current_proverb.get("text", ""))).replace(" ", "")
 	if answer == target:
 		if not completed_levels.has(current_level):
