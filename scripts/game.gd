@@ -2787,7 +2787,12 @@ func _show_group_flag_picker(group_id: String, selected_flag_id: int) -> void:
 		choice.add_theme_color_override("font_color", GOLD if flag_id == selected_flag_id else CREAM)
 		choice.text = "✓" if flag_id == selected_flag_id else ""
 		choice.add_theme_font_size_override("font_size", 16)
-		choice.add_theme_stylebox_override("normal", _button_style(Color("#315b4e") if flag_id == selected_flag_id else Color("#183c34"), GOLD if flag_id == selected_flag_id else TEAL))
+		var choice_style := StyleBoxFlat.new()
+		choice_style.bg_color = Color("#315b4e") if flag_id == selected_flag_id else Color("#183c34")
+		choice_style.border_color = GOLD if flag_id == selected_flag_id else TEAL
+		choice_style.set_border_width_all(2)
+		choice_style.set_corner_radius_all(12)
+		choice.add_theme_stylebox_override("normal", choice_style)
 		_set_icons8_home_button_icon(choice, "icons8_group_flag_choice_%d" % flag_id, _group_flag_icon_url(flag_id))
 		choice.pressed.connect(_update_group_flag.bind(group_id, flag_id))
 		grid.add_child(choice)
@@ -4665,10 +4670,14 @@ func _show_group_preview(group_id: String, already_member: bool) -> void:
 		avatar_button.pressed.connect(open_profile)
 		member_name.pressed.connect(open_profile)
 	if already_member:
+		var blocked_join := _make_button("عضویت غیرفعال · عضو یک گروه هستی", Color("#4b4030"), MUTED)
+		_set_icons8_home_button_icon(blocked_join, "icons8_group_join_blocked", "https://img.icons8.com/fluency/96/lock.png")
+		blocked_join.disabled = true
+		content_box.add_child(blocked_join)
 		var member_note := Label.new()
-		member_note.text = "تو هم‌اکنون عضو یک باشگاه هستی. برای پیوستن به این گروه، ابتدا باید از گروه فعلی خارج شوی."
+		member_note.text = "تو خودت عضو یک گروهی هستی. برای عضویت در این گروه، ابتدا باید از گروه فعلی خارج شوی."
 		member_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		member_note.add_theme_color_override("font_color", MUTED)
+		member_note.add_theme_color_override("font_color", RED)
 		content_box.add_child(member_note)
 	elif members.size() < int(group.get("capacity", 20)):
 		var join := _make_button("عضویت در این باشگاه", Color("#287c68"), CREAM)
@@ -5995,7 +6004,10 @@ func _show_public_profile(target_user_id: String) -> void:
 	public_tag.add_theme_color_override("font_color", GOLD)
 	public_tag.add_theme_font_size_override("font_size", 15)
 	content_box.add_child(public_tag)
-	var player_group: Dictionary = result.get("group", {})
+	var player_group: Dictionary = {}
+	var player_group_value: Variant = result.get("group", null)
+	if player_group_value is Dictionary:
+		player_group = player_group_value
 	if not player_group.is_empty():
 		var group_panel := _panel(TEAL)
 		content_box.add_child(group_panel)
