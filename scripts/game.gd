@@ -95,6 +95,7 @@ var bazaar_prices: Dictionary = {}
 var coin_shop_buttons: Dictionary = {}
 var home_special_offer_button: Button
 var coin_shop_status_label: Label
+var diamond_shop_balance_label: Label
 var coin_shop_return_page := "settings"
 var pending_bazaar_processing := false
 var pending_bazaar_consuming_tokens: Dictionary = {}
@@ -567,6 +568,7 @@ func _show_diamond_shop(return_page: String = "settings") -> void:
 	_set_icons8_texture_rect_icon(diamond_art, "icons8_diamond_shop_balance", "https://img.icons8.com/3d-fluency/96/diamond.png")
 	var balance_text := Label.new()
 	balance_text.text = "موجودی فعلی: %d الماس" % diamonds
+	diamond_shop_balance_label = balance_text
 	balance_text.add_theme_font_size_override("font_size", 18)
 	balance_text.add_theme_color_override("font_color", CREAM)
 	balance_row.add_child(balance_text)
@@ -626,6 +628,7 @@ func _show_diamond_shop(return_page: String = "settings") -> void:
 
 func _return_from_coin_shop() -> void:
 	coin_shop_status_label = null
+	diamond_shop_balance_label = null
 	coin_shop_buttons.clear()
 	if coin_shop_return_page == "sticker_picker":
 		_show_global_sticker_picker()
@@ -753,6 +756,8 @@ func _retry_pending_bazaar_purchases() -> void:
 	if added_coins > 0 or added_diamonds > 0 or recovered_purchase:
 		coins = latest_balance
 		diamonds = latest_diamond_balance
+		if is_instance_valid(diamond_shop_balance_label):
+			diamond_shop_balance_label.text = "موجودی فعلی: %d الماس" % diamonds
 		_save()
 		_update_controls()
 		if coin_label != null and is_instance_valid(coin_label):
