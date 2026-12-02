@@ -125,6 +125,7 @@ var duel_submission_pending := false
 var duel_poll_timer: Timer
 var duel_poll_busy := false
 var duel_waiting_message_label: Label
+var duel_remaining_seconds := 600
 var crop_source_image: Image
 var crop_viewport: Control
 var crop_texture_rect: TextureRect
@@ -2858,8 +2859,15 @@ func _show_duel_hub() -> void:
 	active_button.pressed.connect(_resume_active_duel)
 	active_stack.add_child(active_button)
 	var invites_button := _make_button("درخواست‌های دریافتی", Color("#385b75"), CREAM)
+	_set_icons8_home_button_icon(invites_button, "icons8_duel_history_invites", "https://img.icons8.com/3d-fluency/96/mail.png")
 	invites_button.pressed.connect(_show_duel_invites)
 	content_box.add_child(invites_button)
+	var history_button := _make_button("تاریخچه مسابقات دونفره\nمشاهده نتایج و جزئیات کامل", Color("#254c45"), CREAM)
+	history_button.custom_minimum_size.y = 68
+	history_button.add_theme_font_size_override("font_size", 14)
+	_set_icons8_home_button_icon(history_button, "icons8_duel_match_history", "https://img.icons8.com/3d-fluency/96/time-machine.png")
+	history_button.pressed.connect(_show_duel_history)
+	content_box.add_child(history_button)
 	var leaderboard_button := _make_button("پیدا کردن حریف از جدول بازیکنان", Color("#765a31"), CREAM)
 	leaderboard_button.pressed.connect(_show_leaderboard)
 	content_box.add_child(leaderboard_button)
@@ -2884,6 +2892,7 @@ func _show_duel_game(match_id: String) -> void:
 	if duel_mode:
 		if current_page != "duel_waiting":
 			_show_game()
+			_update_duel_game_timer_label()
 		if duel_poll_timer == null:
 			duel_poll_timer = Timer.new()
 			duel_poll_timer.wait_time = 2.5
@@ -2899,6 +2908,7 @@ func _refresh_duel_round() -> void:
 		_show_map()
 		return
 	var state: Dictionary = result.get("state", {})
+	duel_remaining_seconds = int(state.get("remaining_match_seconds", 600))
 	_apply_cloud_profile(result.get("profile", {}))
 	if str(state.get("status", "")) == "completed":
 		_show_duel_result(_duel_winner_id(state), int(state.get("winner_elapsed_ms", 0)))
@@ -2912,8 +2922,7 @@ func _refresh_duel_round() -> void:
 	duel_found_words = state.get("found_words", [])
 	if level_label != null and is_instance_valid(level_label):
 		level_label.text = "رقابت %02d از ۱۰" % duel_round_number
-	if subtitle_label != null and is_instance_valid(subtitle_label):
-		subtitle_label.text = "۱۰ مرحله · مهلت نهایی پس از پایان نفر اول: ۱۰ دقیقه"
+	_update_duel_game_timer_label()
 	if board_box != null and is_instance_valid(board_box):
 		_render_board()
 	if letters_grid != null and is_instance_valid(letters_grid):
@@ -2927,10 +2936,13 @@ func _poll_duel_status() -> void:
 	if result.get("ok", false):
 		_apply_cloud_profile(result.get("profile", {}))
 		var state: Dictionary = result.get("state", {})
+		duel_remaining_seconds = int(state.get("remaining_match_seconds", 0))
 		if str(state.get("status", "")) == "completed":
 			_show_duel_result(_duel_winner_id(state), int(state.get("winner_elapsed_ms", 0)))
 		elif bool(state.get("waiting_for_opponent", false)) and current_page == "duel_waiting":
-			_update_duel_waiting_countdown(int(state.get("remaining_wait_seconds", 0)))
+			_update_duel_waiting_countdown(duel_remaining_seconds)
+		elif current_page == "duel_game":
+			_update_duel_game_timer_label()
 	duel_poll_busy = false
 
 func _show_duel_waiting(remaining_seconds: int = 600) -> void:
@@ -2963,7 +2975,105 @@ func _update_duel_waiting_countdown(remaining_seconds: int) -> void:
 	var safe_seconds := maxi(0, remaining_seconds)
 	var minutes := int(safe_seconds / 60)
 	var seconds := safe_seconds % 60
-	duel_waiting_message_label.text = "هر ۱۰ مرحله را کامل کردی. حریف برای تمام کردن مسابقه ۱۰ دقیقه فرصت دارد.\nزمان باقی‌مانده: %02d:%02d\nاگر تا پایان مهلت مسابقه را تمام نکند، پیروزی به نام تو ثبت می‌شود." % [minutes, seconds]
+	duel_waiting_message_label.text = "زمان کل مسابقه فقط ۱۰ دقیقه است.\nزمان باقی‌مانده: %02d:%02d\nپس از پایان زمان، نتیجه بر اساس پیشرفت ثبت‌شده هر دو بازیکن مشخص می‌شود." % [minutes, seconds]
+
+func _update_duel_game_timer_label() -> void:
+	if subtitle_label == null or not is_instance_valid(subtitle_label):
+		return
+	var safe_seconds := maxi(0, duel_remaining_seconds)
+	var minutes := int(safe_seconds / 60)
+	var seconds := safe_seconds % 60
+	subtitle_label.text = "مهلت کل مسابقه: ۱۰ دقیقه  ·  زمان باقی‌مانده: %02d:%02d" % [minutes, seconds]
+
+func _show_duel_history() -> void:
+	current_page = "duel_history"
+	_clear_content()
+	_add_page_heading("تاریخچه مسابقات دونفره", "نتایج، زمان‌ها و عملکردت در تمام رقابت‌ها")
+	var loading := Label.new()
+	loading.text = "در حال دریافت تاریخچه مسابقات..."
+	loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loading.add_theme_color_override("font_color", MUTED)
+	content_box.add_child(loading)
+	var result: Dictionary = await CloudAccount.get_duel_history()
+	if not is_inside_tree() or current_page != "duel_history":
+		return
+	_clear_content()
+	_add_page_heading("تاریخچه مسابقات دونفره", "جزئیات کامل رقابت‌های ثبت‌شده")
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "دریافت تاریخچه ناموفق بود.")), RED)
+	else:
+		var history: Array = result.get("history", [])
+		if history.is_empty():
+			var empty := Label.new()
+			empty.text = "هنوز مسابقه دونفره‌ای در تاریخچه‌ات ثبت نشده است."
+			empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			empty.add_theme_color_override("font_color", MUTED)
+			content_box.add_child(empty)
+		else:
+			for item_value in history:
+				if not item_value is Dictionary:
+					continue
+				var item: Dictionary = item_value
+				var result_key := str(item.get("result", "unknown"))
+				var result_text := "پیروزی" if result_key == "win" else ("شکست" if result_key == "loss" else ("مساوی" if result_key == "draw" else "در انتظار نتیجه"))
+				var result_color := GREEN if result_key == "win" else (RED if result_key == "loss" else GOLD)
+				var card := _panel(result_color)
+				content_box.add_child(card)
+				var stack := VBoxContainer.new()
+				stack.add_theme_constant_override("separation", 6)
+				card.add_child(stack)
+				var heading := Label.new()
+				heading.text = "%s  ·  %s" % [result_text, str(item.get("opponent_name", "بازیکن"))]
+				heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				heading.add_theme_font_size_override("font_size", 17)
+				heading.add_theme_color_override("font_color", result_color)
+				stack.add_child(heading)
+				var tag := str(item.get("opponent_tag", ""))
+				var match_type := str(item.get("match_type", ""))
+				var type_text := "چت گروهی" if match_type == "group_chat" else ("دعوت مستقیم" if match_type == "direct_invite" else "حریف‌یابی تصادفی")
+				var date_text := _format_duel_history_date(str(item.get("started_at", "")))
+				var duration := int(item.get("duration_seconds", 0))
+				var details := Label.new()
+				details.text = "شناسه حریف: %s\nروش شروع: %s\nتاریخ: %s\nمدت مسابقه: %s\nپیشرفت تو: مرحله %s از ۱۰ · %s واژه\nپیشرفت حریف: مرحله %s از ۱۰ · %s واژه\nراهنماهای مصرف‌شده: تو %s، حریف %s" % [
+					tag if not tag.is_empty() else "ثبت نشده", type_text, date_text,
+					("%d دقیقه و %02d ثانیه" % [int(duration / 60), duration % 60]) if duration > 0 else "نامشخص",
+					str(item.get("my_round", 1)), str(item.get("my_words_found", 0)),
+					str(item.get("opponent_round", 1)), str(item.get("opponent_words_found", 0)),
+					str(item.get("my_hints_used", 0)), str(item.get("opponent_hints_used", 0))
+				]
+				details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				details.add_theme_color_override("font_color", CREAM)
+				stack.add_child(details)
+				var times := Label.new()
+				times.text = "زمان تو: %s  ·  زمان حریف: %s" % [
+					_format_duel_elapsed(int(item.get("my_elapsed_ms", 0))),
+					_format_duel_elapsed(int(item.get("opponent_elapsed_ms", 0)))
+				]
+				times.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				times.add_theme_color_override("font_color", GOLD)
+				stack.add_child(times)
+	var back := _make_button("بازگشت به میدان رقابت", Color("#203e38"), CREAM)
+	_set_icons8_home_button_icon(back, "icons8_duel_history_back", "https://img.icons8.com/3d-fluency/96/left.png")
+	back.pressed.connect(_show_duel_hub)
+	content_box.add_child(back)
+
+func _format_duel_history_date(value: String) -> String:
+	if value.is_empty():
+		return "نامشخص"
+	var date_parts := Time.get_datetime_dict_from_datetime_string(value, true)
+	if date_parts.is_empty():
+		return value
+	return "%04d/%02d/%02d  %02d:%02d" % [
+		int(date_parts.get("year", 0)), int(date_parts.get("month", 0)),
+		int(date_parts.get("day", 0)), int(date_parts.get("hour", 0)),
+		int(date_parts.get("minute", 0))
+	]
+
+func _format_duel_elapsed(milliseconds: int) -> String:
+	if milliseconds <= 0:
+		return "ثبت نشده"
+	var total_seconds := int(milliseconds / 1000)
+	return "%d:%02d" % [int(total_seconds / 60), total_seconds % 60]
 
 func _duel_winner_id(result: Dictionary) -> String:
 	if bool(result.get("is_draw", false)):
