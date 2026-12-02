@@ -109,7 +109,9 @@ Deno.serve(async (req: Request) => {
     const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const reward = PRODUCT_REWARDS[productId];\n    const coins = reward.coins;\n    const diamonds = reward.diamonds;
+    const reward = PRODUCT_REWARDS[productId];
+    const coins = reward.coins;
+    const diamonds = reward.diamonds;
 
     let { data: purchase, error: findError } = await db
       .from("baladi_bazaar_purchases")
@@ -185,7 +187,9 @@ Deno.serve(async (req: Request) => {
         ok: true,
         already_credited: true,
         coins_added: 0,
+        diamonds_added: 0,
         coins: Number(profile?.coins || 0),
+        diamonds: Number(profile?.diamonds || 0),
         consume_required: consumptionState === 0,
       }, 200, origin);
     }
@@ -211,7 +215,7 @@ Deno.serve(async (req: Request) => {
       { p_purchase_id: purchase.id },
     );
     if (creditError) {
-      return out({ ok: false, error: "خرید تأیید شد، اما ثبت سکه‌ها کامل نشد. بازیابی خودکار را دوباره اجرا کن." }, 503, origin);
+      return out({ ok: false, error: "خرید تأیید شد، اما ثبت اعتبار کامل نشد. بازیابی خودکار را دوباره اجرا کن." }, 503, origin);
     }
 
     return out({
