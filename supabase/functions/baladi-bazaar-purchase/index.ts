@@ -8,13 +8,14 @@ const BAZAAR_PISHKHAN_API_SECRET = Deno.env.get("CAFEBAZAAR_PISHKHAN_API_SECRET"
 const PACKAGE_NAME = "ir.alishams.baladi";
 const BAZAAR_BASE = "https://pardakht.cafebazaar.ir/devapi/v2/api";
 const BAZAAR_TOKEN_URL = "https://pardakht.cafebazaar.ir/devapi/v2/auth/token/";
-const PRODUCT_COINS: Record<string, number> = {
-  coins_1000: 1000,
-  coins_2500: 2500,
-  coins_6000: 6000,
-  coins_12000: 12000,
-  coins_25000: 25000,
-  coins_100000: 100000,
+const PRODUCT_REWARDS: Record<string, { coins: number; diamonds: number }> = {
+  coins_1000: { coins: 1000, diamonds: 0 },
+  coins_2500: { coins: 2500, diamonds: 0 },
+  coins_6000: { coins: 6000, diamonds: 0 },
+  coins_12000: { coins: 12000, diamonds: 0 },
+  coins_25000: { coins: 25000, diamonds: 0 },
+  coins_100000: { coins: 100000, diamonds: 0 },
+  diamonds_10: { coins: 0, diamonds: 10 },
 };
 const ALLOWED_ORIGINS = new Set(["https://alishams.ir", "https://www.alishams.ir"]);
 
@@ -108,7 +109,7 @@ Deno.serve(async (req: Request) => {
     const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const coins = PRODUCT_COINS[productId];
+    const reward = PRODUCT_REWARDS[productId];\n    const coins = reward.coins;\n    const diamonds = reward.diamonds;
 
     let { data: purchase, error: findError } = await db
       .from("baladi_bazaar_purchases")
@@ -139,7 +140,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    if (purchase.user_id !== user.id || purchase.product_id !== productId || Number(purchase.coins) !== coins) {
+    if (purchase.user_id !== user.id || purchase.product_id !== productId || Number(purchase.coins) !== coins || Number(purchase.diamonds || 0) !== diamonds) {
       return out({ ok: false, error: "این توکن قبلاً به خرید دیگری اختصاص یافته است." }, 409, origin);
     }
 
@@ -177,7 +178,7 @@ Deno.serve(async (req: Request) => {
 
     if (purchase.status === "credited") {
       const { data: profile, error: profileError } = await db.from("baladi_game_profiles")
-        .select("coins").eq("user_id", user.id).maybeSingle();
+        .select("coins,diamonds").eq("user_id", user.id).maybeSingle();
       if (profileError) throw profileError;
       return out({
         ok: true,
