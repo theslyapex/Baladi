@@ -3467,7 +3467,7 @@ func _show_duel_invites() -> void:
 			identity_text.alignment = BoxContainer.ALIGNMENT_CENTER
 			identity.add_child(identity_text)
 			var name := Label.new()
-			name.text = _safe_player_name(sender.get("display_name", null)) + ("  ✓" if bool(sender.get("is_verified", false)) else "")
+			name.text = _player_name_with_badges(sender)
 			name.add_theme_font_size_override("font_size", 17)
 			name.add_theme_color_override("font_color", CREAM)
 			identity_text.add_child(name)
@@ -3895,7 +3895,7 @@ func _refresh_global_chat() -> void:
 			sender_info.mouse_filter = Control.MOUSE_FILTER_PASS
 			sender_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			sender_row.add_child(sender_info)
-			var name_label := _make_button(_safe_player_name(player.get("display_name", null)) + ("  ✓" if bool(player.get("is_verified", false)) else ""), Color("#294c43"), GOLD)
+			var name_label := _make_button(_player_name_with_badges(player), Color("#294c43"), GOLD)
 			name_label.custom_minimum_size = Vector2(0, 30)
 			name_label.add_theme_font_size_override("font_size", 13)
 			if player_id == CloudAccount.user_id:
@@ -4909,7 +4909,7 @@ func _show_group_preview(group_id: String, already_member: bool) -> void:
 		avatar_button.add_child(avatar)
 		avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		row.add_child(avatar_button)
-		var member_name := _make_button("%s  ·  %s" % [_safe_player_name(player.get("display_name", null)), _group_role_label(member_role)], Color("#294c43"), CREAM)
+		var member_name := _make_button("%s  ·  %s" % [_player_name_with_badges(player), _group_role_label(member_role)], Color("#294c43"), CREAM)
 		member_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		member_name.custom_minimum_size.y = 48
 		row.add_child(member_name)
@@ -5306,7 +5306,7 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 			_show_public_profile(member_id)
 		)
 		member_top.add_child(member_avatar_button)
-		var name := _make_button("%s%s  ·  %s" % [_safe_player_name(player.get("display_name", null)), ("  ✓" if bool(player.get("is_verified", false)) else ""), _group_role_label(member_role)], Color("#294c43"), CREAM)
+		var name := _make_button("%s  ·  %s" % [_player_name_with_badges(player), _group_role_label(member_role)], Color("#294c43"), CREAM)
 		_set_icons8_home_button_icon(name, "icons8_group_member_profile", "https://img.icons8.com/3d-fluency/96/user.png")
 		name.custom_minimum_size = Vector2(0, 42)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5673,7 +5673,7 @@ func _show_group_chat_info(group_id: String) -> void:
 		var player: Dictionary = member.get("player", {})
 		if str(member.get("user_id", "")) == leader_id:
 			var leader_label := Label.new()
-			leader_label.text = "رهبر گروه: " + _safe_player_name(player.get("display_name", null))
+			leader_label.text = "رهبر گروه: " + _player_name_with_badges(player)
 			leader_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			leader_label.add_theme_color_override("font_color", GOLD)
 			detail_box.add_child(leader_label)
@@ -5699,7 +5699,7 @@ func _show_group_chat_info(group_id: String) -> void:
 		avatar_button.add_child(avatar)
 		avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		row.add_child(avatar_button)
-		var profile_button := _make_button("%s · %s" % [_safe_player_name(player.get("display_name", null)), _group_role_label(member_role)], Color("#294c43"), CREAM)
+		var profile_button := _make_button("%s · %s" % [_player_name_with_badges(player), _group_role_label(member_role)], Color("#294c43"), CREAM)
 		profile_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		profile_button.custom_minimum_size.y = 48
 		row.add_child(profile_button)
@@ -6215,7 +6215,7 @@ func _show_leaderboard() -> void:
 					if player_id != "":
 						seen_monthly_players[player_id] = true
 					var rank := int(player.get("rank", 0))
-					var player_name := _safe_player_name(player.get("display_name", null)) + ("  ✓" if bool(player.get("is_verified", false)) else "")
+					var player_name := _player_name_with_badges(player)
 					var player_experience_level := int(player.get("experience_level", 1))
 					var row_text := "#%d  %s  ·  سطح %d\nواژه: %s  ·  مرحله: %s\nسکه: %s  ·  برد: %s" % [
 						rank, player_name, player_experience_level,
@@ -6255,7 +6255,7 @@ func _show_leaderboard() -> void:
 				if player_id != "":
 					seen_alltime_players[player_id] = true
 				var rank := int(player.get("rank", 0))
-				var player_name := _safe_player_name(player.get("display_name", null)) + ("  ✓" if bool(player.get("is_verified", false)) else "")
+				var player_name := _player_name_with_badges(player)
 				var player_experience_level := int(player.get("experience_level", 1))
 				var row := _make_button("#%d   %s   ·   سطح %d   ·   مرحله %d   ·   %s سکه" % [
 					rank, player_name, player_experience_level, int(player.get("current_level", 1)),
@@ -6292,7 +6292,7 @@ func _show_public_profile(target_user_id: String) -> void:
 	var public_avatar := _build_avatar_widget(str(player.get("avatar_path", "")), str(player.get("equipped_frame_id", "frame_default")), 92, str(player.get("equipped_avatar_id", "")))
 	content_box.add_child(public_avatar)
 	var heading := Label.new()
-	heading.text = _safe_player_name(player.get("display_name", null)) + ("  ✓" if bool(player.get("is_verified", false)) else "")
+	heading.text = _player_name_with_badges(player)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size", 25)
 	heading.add_theme_color_override("font_color", GOLD)
