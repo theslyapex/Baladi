@@ -96,7 +96,7 @@ Deno.serve(async (req: Request) => {
     const expectedPayload = "baladi:" + user.id;
     const clientPayload = String(body?.developer_payload || "");
 
-    if (!Object.hasOwn(PRODUCT_COINS, productId)) {
+    if (!Object.hasOwn(PRODUCT_REWARDS, productId)) {
       return out({ ok: false, error: "شناسه بسته سکه معتبر نیست." }, 400, origin);
     }
     if (purchaseToken.length < 8 || purchaseToken.length > 4096) {
