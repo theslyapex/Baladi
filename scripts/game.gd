@@ -151,6 +151,7 @@ var group_name_input: LineEdit
 var group_description_input: TextEdit
 var duel_mode := false
 var duel_match_id := ""
+var duel_opponent_profile: Dictionary = {}
 var duel_round_number := 1
 var duel_answer_count := 0
 var duel_current_letters: Array = []
@@ -3155,6 +3156,7 @@ func _refresh_duel_round() -> void:
 		_show_map()
 		return
 	var state: Dictionary = result.get("state", {})
+	duel_opponent_profile = result.get("opponent_profile", {})
 	duel_personal_timeout = bool(state.get("player_time_expired", false))
 	duel_remaining_seconds = int(state.get("remaining_wait_seconds", state.get("remaining_match_seconds", 600))) if bool(state.get("waiting_for_opponent", false)) else int(state.get("remaining_match_seconds", 600))
 	_apply_cloud_profile(result.get("profile", {}))
@@ -3184,6 +3186,7 @@ func _poll_duel_status() -> void:
 	if result.get("ok", false):
 		_apply_cloud_profile(result.get("profile", {}))
 		var state: Dictionary = result.get("state", {})
+		duel_opponent_profile = result.get("opponent_profile", {})
 		duel_personal_timeout = bool(state.get("player_time_expired", false))
 		duel_remaining_seconds = int(state.get("remaining_wait_seconds", state.get("remaining_match_seconds", 0))) if bool(state.get("waiting_for_opponent", false)) else int(state.get("remaining_match_seconds", 0))
 		if str(state.get("status", "")) == "completed":
@@ -5965,7 +5968,7 @@ func _show_cosmetic_shop() -> void:
 			star_preview.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 			star_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			body.add_child(star_preview)
-			_set_icons8_texture_rect_icon(star_preview, "icons8_gold_name_star", "https://img.icons8.com/3d-fluency/96/star.png")
+			_set_icons8_texture_rect_icon(star_preview, "icons8_gold_name_star", "https://img.icons8.com/3d-fluency/96/coins.png")
 		elif item_kind == "frame":
 			var frame_preview := _build_avatar_widget("", item_id, 108)
 			body.add_child(frame_preview)
@@ -6601,7 +6604,7 @@ func _show_game() -> void:
 	if duel_mode:
 		data = {"id": duel_round_number, "title": "رقابت دونفره"}
 	level_label = Label.new()
-	level_label.text = "رقابت %02d از ۱۰" % duel_round_number if duel_mode else "مرحله %02d" % int(data.get("id", level_index + 1))
+	level_label.text = ("رقابت %02d از ۱۰  ·  حریف: %s" % [duel_round_number, _player_name_with_badges(duel_opponent_profile)]) if duel_mode and not duel_opponent_profile.is_empty() else ("رقابت %02d از ۱۰" % duel_round_number if duel_mode else "مرحله %02d" % int(data.get("id", level_index + 1)))
 	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	level_label.add_theme_font_size_override("font_size", 25)
 	level_label.add_theme_color_override("font_color", GOLD)
