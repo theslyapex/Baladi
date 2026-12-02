@@ -422,7 +422,7 @@ func _show_puzzle(level_id: int) -> void:
 	selected_tile_indices.clear()
 	letter_buttons.clear()
 	proverb_revealed_tiles.clear()
-	hint_visible = false
+	hint_visible = true
 	_clear_body()
 
 	var progress_panel := _panel(GOLD)
