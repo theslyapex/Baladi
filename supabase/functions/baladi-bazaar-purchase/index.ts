@@ -221,8 +221,10 @@ Deno.serve(async (req: Request) => {
     return out({
       ok: true,
       already_credited: Boolean(creditResult?.already_credited),
-      coins_added: Number(creditResult?.coins_added || coins),
+      coins_added: Number(creditResult?.coins_added || 0),
+      diamonds_added: Number(creditResult?.diamonds_added || 0),
       coins: Number(creditResult?.coins || 0),
+      diamonds: Number(creditResult?.diamonds || 0),
       consume_required: consumptionState === 0,
     }, 200, origin);
   } catch (error) {
