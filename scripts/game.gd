@@ -7489,7 +7489,11 @@ func _render_board() -> void:
 	progress_bar.max_value = max(1, answers.size())
 	progress_bar.value = 0
 	progress_bar.show_percentage = false
-	progress_bar.custom_minimum_size.y = 10
+	progress_bar.custom_minimum_size = Vector2(298, 10)
+	progress_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var progress_center := CenterContainer.new()
+	progress_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	progress_center.add_child(progress_bar)
 	var progress_track := StyleBoxFlat.new()
 	progress_track.bg_color = Color("#0b211f")
 	progress_track.set_corner_radius_all(6)
@@ -7498,7 +7502,7 @@ func _render_board() -> void:
 	progress_fill.bg_color = Color("#d2ad62") if progress_percent >= 100 else Color("#55b99b")
 	progress_fill.set_corner_radius_all(6)
 	progress_bar.add_theme_stylebox_override("fill", progress_fill)
-	journal.add_child(progress_bar)
+	journal.add_child(progress_center)
 	if words.size() > 0:
 		var progress_tween := create_tween()
 		progress_tween.tween_property(progress_bar, "value", words.size(), 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -7523,11 +7527,15 @@ func _render_board() -> void:
 			journal.add_child(duel_word_label)
 		return
 
+	var answer_center := CenterContainer.new()
+	answer_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	journal.add_child(answer_center)
 	var answer_grid := GridContainer.new()
 	answer_grid.columns = 2
+	answer_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	answer_grid.add_theme_constant_override("h_separation", 8)
 	answer_grid.add_theme_constant_override("v_separation", 8)
-	journal.add_child(answer_grid)
+	answer_center.add_child(answer_grid)
 
 	for answer_index in range(answers.size()):
 		var answer := str(answers[answer_index])
@@ -7543,7 +7551,7 @@ func _render_board() -> void:
 		slot_style.content_margin_top = 8
 		slot_style.content_margin_bottom = 8
 		slot.add_theme_stylebox_override("panel", slot_style)
-		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot.custom_minimum_size.x = 145
 
 		var slot_box := VBoxContainer.new()
 		slot_box.add_theme_constant_override("separation", 5)
