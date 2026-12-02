@@ -851,6 +851,9 @@ func _check_answer() -> void:
 			_sync_progress_to_cloud()
 		status_label.text = "آفرین! ضرب‌المثل را درست ساختی."
 		status_label.add_theme_color_override("font_color", GOLD)
+		var game_root := get_parent()
+		if game_root != null and game_root.has_method("_play_praise_voice"):
+			game_root.call("_play_praise_voice")
 		for button in letter_buttons:
 			button.disabled = true
 		check_button.disabled = true
