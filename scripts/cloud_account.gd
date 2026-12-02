@@ -437,6 +437,9 @@ func admin_award_free_coin_task(player_tag: String, task_key: String, reason: St
 func purchase_cosmetic(cosmetic_id: String) -> Dictionary:
 	return await api("purchase_cosmetic", {"cosmetic_id": cosmetic_id})
 
+func purchase_gold_star() -> Dictionary:
+	return await api("purchase_gold_star")
+
 func submit_bazaar_purchase(product_id: String, purchase_token: String, order_id: String, developer_payload: String) -> Dictionary:
 	if not is_authenticated():
 		return {"ok": false, "error": "برای ثبت خرید بازار باید وارد حساب بازی شوی."}
