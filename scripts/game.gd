@@ -1797,9 +1797,9 @@ func _show_map() -> void:
 			var stage_id := int(stage_data.get("id", stage_index + 1))
 			var is_done := completed_levels.has(stage_id)
 			var previous_stage_id := int(levels[stage_index - 1].get("id", stage_index)) if stage_index > 0 else 0
-			# Progress may arrive with the completed list or current_level updated first.
-			# Either authoritative signal must unlock the immediate next stage.
-			var is_open := stage_id <= cloud_current_level or completed_levels.has(stage_id) or (stage_index > 0 and completed_levels.has(previous_stage_id))
+			# Completed stages are permanently closed for replay. Only unfinished stages
+			# can be opened through the current-level or previous-stage progression rules.
+			var is_open := not is_done and (stage_id <= cloud_current_level or (stage_index > 0 and completed_levels.has(previous_stage_id)))
 			var is_current := stage_id == cloud_current_level
 			var stage_button := Button.new()
 			stage_button.custom_minimum_size = Vector2(0, 68)
@@ -1834,7 +1834,8 @@ func _show_map() -> void:
 			node_pressed.shadow_size = 1
 			stage_button.add_theme_stylebox_override("pressed", node_pressed)
 			stage_button.add_theme_stylebox_override("disabled", node_style)
-			stage_button.pressed.connect(_open_level.bind(stage_index))
+			if not is_done and is_open:
+				stage_button.pressed.connect(_open_level.bind(stage_index))
 			stage_grid.add_child(stage_button)
 			if is_current:
 				current_stage_button = stage_button
@@ -5999,8 +6000,13 @@ func _open_level(index: int) -> void:
 	if index < 0 or index >= levels.size():
 		return
 	var stage_id := int(levels[index].get("id", index + 1))
+	# Enforce completion at the entry point as well as in the stage-grid UI.
+	# This prevents replay even if _open_level is triggered by another code path.
+	if completed_levels.has(stage_id):
+		_set_status("این مرحله را قبلاً با موفقیت تکمیل کرده‌ای.", GOLD)
+		return
 	var previous_stage_id := int(levels[index - 1].get("id", index)) if index > 0 else 0
-	var is_unlocked := stage_id <= cloud_current_level or completed_levels.has(stage_id) or (index > 0 and completed_levels.has(previous_stage_id))
+	var is_unlocked := stage_id <= cloud_current_level or (index > 0 and completed_levels.has(previous_stage_id))
 	if not is_unlocked:
 		return
 	level_index = index
