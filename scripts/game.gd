@@ -132,6 +132,7 @@ var pending_chat_message_text := ""
 var chat_input: LineEdit
 var chat_status_label: Label
 var daily_wheel_graphic: LuckyWheelGraphic
+var daily_wheel_pointer: Polygon2D
 var daily_wheel_spin_button: Button
 var daily_wheel_status_label: Label
 var daily_wheel_reward_label: Label
@@ -3699,11 +3700,12 @@ func _show_global_chat() -> void:
 	daily_wheel_graphic.custom_minimum_size = Vector2(270, 270)
 	daily_wheel_graphic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	wheel_stage.add_child(daily_wheel_graphic)
-	var pointer := Polygon2D.new()
-	pointer.color = Color("#ffe39a")
-	pointer.polygon = PackedVector2Array([Vector2(135, 2), Vector2(119, 27), Vector2(151, 27)])
-	pointer.z_index = 3
-	wheel_stage.add_child(pointer)
+	daily_wheel_pointer = Polygon2D.new()
+	daily_wheel_pointer.color = Color("#ffe39a")
+	daily_wheel_pointer.position = Vector2(135, 135)
+	daily_wheel_pointer.polygon = PackedVector2Array([Vector2(0, -133), Vector2(-16, -108), Vector2(16, -108)])
+	daily_wheel_pointer.z_index = 3
+	wheel_stage.add_child(daily_wheel_pointer)
 	daily_wheel_spin_button = _make_button("بچرخون", Color("#f0cf79"), Color("#17352b"))
 	daily_wheel_spin_button.custom_minimum_size = Vector2(112, 58)
 	daily_wheel_spin_button.size = Vector2(112, 58)
@@ -3792,7 +3794,7 @@ func _set_daily_wheel_resting_angle(reward: int) -> void:
 	if index < 0:
 		return
 	var middle_angle := -PI / 2.0 + TAU * (float(index) + 0.5) / float(prizes.size())
-	daily_wheel_graphic.rotation = fposmod(-PI / 2.0 - middle_angle, TAU)
+	daily_wheel_pointer.rotation = fposmod(-PI / 2.0 - middle_angle, TAU)
 
 func _on_daily_wheel_spin_pressed() -> void:
 	if daily_wheel_busy or daily_wheel_claimed_today:
@@ -3839,10 +3841,10 @@ func _on_daily_wheel_spin_pressed() -> void:
 		return
 	var segment_middle := -PI / 2.0 + TAU * (float(prize_index) + 0.5) / float(prizes.size())
 	var desired_rotation := fposmod(-PI / 2.0 - segment_middle, TAU)
-	var current_rotation := daily_wheel_graphic.rotation
+	var current_rotation := daily_wheel_pointer.rotation
 	var rotation_delta := fposmod(desired_rotation - fposmod(current_rotation, TAU), TAU)
 	var tween := create_tween()
-	tween.tween_property(daily_wheel_graphic, "rotation", current_rotation + TAU * 6.0 + rotation_delta, 4.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(daily_wheel_pointer, "rotation", current_rotation + TAU * 6.0 + rotation_delta, 4.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await tween.finished
 	if current_page != "global_chat":
 		daily_wheel_busy = false
