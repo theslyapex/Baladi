@@ -217,6 +217,22 @@ Deno.serve(async (req: Request) => {
       }, 200, origin);
     }
 
+    if (action === "daily_wheel") {
+      const { data, error } = await db.rpc("baladi_daily_wheel", {
+        p_user_id: user.id,
+        p_spin: Boolean(body?.spin)
+      });
+      if (error) return out({ error: error.message || "گردونه شانس در دسترس نیست." }, 409, origin);
+      return out({
+        ok: true,
+        profile: data?.profile || null,
+        already_claimed: Boolean(data?.already_claimed),
+        can_spin: Boolean(data?.can_spin),
+        reward: Number(data?.reward || 0),
+        claim_date: data?.claim_date || null
+      }, 200, origin);
+    }
+
     if (action === "hint_clue") {
       const sessionId = body?.session_id;
       const level = Number(body?.level);
