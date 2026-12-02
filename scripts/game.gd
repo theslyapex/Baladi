@@ -4819,7 +4819,7 @@ func _load_group_directory(search_text: String, results_box: VBoxContainer, is_m
 		)
 		body.add_child(tag)
 		var info := Label.new()
-		info.text = "رهبر: %s%s  ·  اعضا: %d / %d  ·  سطح %d" % [_safe_player_name(group.get("leader_name", null)), ("  ✓" if bool(group.get("leader_is_verified", false)) else ""), int(group.get("member_count", 0)), int(group.get("capacity", 20)), int(group.get("group_level", 1))]
+		info.text = "رهبر: %s%s%s  ·  اعضا: %d / %d  ·  سطح %d" % [_safe_player_name(group.get("leader_name", null)), ("  ⭐" if bool(group.get("leader_has_gold_star", false)) else ""), ("  ✓" if bool(group.get("leader_is_verified", false)) else ""), int(group.get("member_count", 0)), int(group.get("capacity", 20)), int(group.get("group_level", 1))]
 		if is_promoted:
 			info.text += "\nپیشنهاد ویژه تا: " + _format_group_ad_expiry(str(group.get("promotion_ends_at", "")))
 		info.add_theme_color_override("font_color", MUTED)
