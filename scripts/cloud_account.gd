@@ -238,6 +238,9 @@ func api(action: String, extra: Dictionary = {}) -> Dictionary:
 func buy_proverb_letter_hint(level: int, letter: String) -> Dictionary:
 	return await api("proverb_letter_hint", {"level": level, "letter": letter})
 
+func complete_proverb(level: int) -> Dictionary:
+	return await api("proverb_complete", {"level": level})
+
 func get_proverb_progress() -> Dictionary:
 	return await api("proverb_progress_get")
 
