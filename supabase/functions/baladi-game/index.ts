@@ -298,7 +298,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "cosmetics_catalog") {
       const { data: catalog, error: catalogError } = await db.from("baladi_cosmetic_catalog")
-        .select("id,kind,display_name,price_coins,asset_path,sort_order")
+        .select("id,kind,display_name,price_coins,price_diamonds,asset_path,sort_order")
         .eq("is_active", true).order("sort_order", { ascending: true });
       if (catalogError) throw catalogError;
       const { data: owned, error: ownedError } = await db.from("baladi_user_cosmetics")
