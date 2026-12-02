@@ -679,20 +679,27 @@ func _toggle_hint() -> void:
 
 
 func _refresh_proverb_coin_balance() -> void:
+	var target_label := coin_balance_label
+	var target_button := proverb_hint_button
 	if not CloudAccount.is_authenticated():
 		proverb_coin_balance = -1
-		coin_balance_label.text = "برای خرید راهنما وارد حساب کاربری شو."
-		proverb_hint_button.disabled = true
+		if is_instance_valid(target_label):
+			target_label.text = "برای خرید راهنما وارد حساب کاربری شو."
+		if is_instance_valid(target_button):
+			target_button.disabled = true
 		return
-	coin_balance_label.text = "در حال دریافت موجودی سکه..."
+	if is_instance_valid(target_label):
+		target_label.text = "در حال دریافت موجودی سکه..."
 	var result: Dictionary = await CloudAccount.api("summary")
+	if not is_instance_valid(target_label) or not is_instance_valid(target_button):
+		return
 	if not result.get("ok", false):
-		coin_balance_label.text = "موجودی سکه دریافت نشد؛ اتصال را بررسی کن."
-		proverb_hint_button.disabled = true
+		target_label.text = "موجودی سکه دریافت نشد؛ اتصال را بررسی کن."
+		target_button.disabled = true
 		return
 	proverb_coin_balance = int(result.get("profile", {}).get("coins", 0))
-	coin_balance_label.text = "موجودی فعلی: %d سکه" % proverb_coin_balance
-	proverb_hint_button.disabled = proverb_coin_balance < 70 or proverb_hint_in_progress
+	target_label.text = "موجودی فعلی: %d سکه" % proverb_coin_balance
+	target_button.disabled = proverb_coin_balance < 70 or proverb_hint_in_progress
 
 func _buy_proverb_letter_hint() -> void:
 	if proverb_hint_in_progress:
@@ -710,30 +717,40 @@ func _buy_proverb_letter_hint() -> void:
 		status_label.add_theme_color_override("font_color", GOLD)
 		proverb_hint_button.disabled = true
 		return
+	var requested_level := current_level
 	var chosen_index: int = available_tiles.pick_random()
 	var chosen_letter := letter_buttons[chosen_index].text
+	var requested_button: Button = letter_buttons[chosen_index]
+	var requested_status: Label = status_label
+	var requested_coin_label: Label = coin_balance_label
+	var requested_hint_button: Button = proverb_hint_button
 	proverb_hint_in_progress = true
-	proverb_hint_button.disabled = true
-	proverb_hint_button.text = "در حال خرید راهنما..."
-	var result: Dictionary = await CloudAccount.buy_proverb_letter_hint(current_level, chosen_letter)
+	requested_hint_button.disabled = true
+	requested_hint_button.text = "در حال خرید راهنما..."
+	var result: Dictionary = await CloudAccount.buy_proverb_letter_hint(requested_level, chosen_letter)
 	proverb_hint_in_progress = false
+	if current_level != requested_level or not is_instance_valid(requested_button) or not is_instance_valid(requested_status):
+		return
 	if not result.get("ok", false):
-		status_label.text = str(result.get("error", "خرید راهنما انجام نشد."))
-		status_label.add_theme_color_override("font_color", Color("#f08c80"))
+		requested_status.text = str(result.get("error", "خرید راهنما انجام نشد."))
+		requested_status.add_theme_color_override("font_color", Color("#f08c80"))
+		if is_instance_valid(requested_hint_button):
+			requested_hint_button.text = "کشف یک حرف تصادفی · ۷۰ سکه"
 		await _refresh_proverb_coin_balance()
 		return
 	proverb_coin_balance = int(result.get("coins", proverb_coin_balance - 70))
-	coin_balance_label.text = "موجودی فعلی: %d سکه" % proverb_coin_balance
+	if is_instance_valid(requested_coin_label):
+		requested_coin_label.text = "موجودی فعلی: %d سکه" % proverb_coin_balance
 	proverb_revealed_tiles.append(chosen_index)
-	var revealed_button: Button = letter_buttons[chosen_index]
-	revealed_button.modulate = Color("#ffe08a")
+	requested_button.modulate = Color("#ffe08a")
 	var reveal_tween := create_tween()
-	reveal_tween.tween_property(revealed_button, "scale", Vector2(1.25, 1.25), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	reveal_tween.tween_property(revealed_button, "scale", Vector2.ONE, 0.22)
-	status_label.text = "یک حرف از پاسخ پیدا شد: «%s» · ۷۰ سکه کسر شد." % chosen_letter
-	status_label.add_theme_color_override("font_color", GOLD)
-	proverb_hint_button.text = "کشف یک حرف تصادفی · ۷۰ سکه"
-	proverb_hint_button.disabled = proverb_coin_balance < 70 or proverb_revealed_tiles.size() >= letter_buttons.size()
+	reveal_tween.tween_property(requested_button, "scale", Vector2(1.25, 1.25), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	reveal_tween.tween_property(requested_button, "scale", Vector2.ONE, 0.22)
+	requested_status.text = "یک حرف از پاسخ پیدا شد: «%s» · ۷۰ سکه کسر شد." % chosen_letter
+	requested_status.add_theme_color_override("font_color", GOLD)
+	if is_instance_valid(requested_hint_button):
+		requested_hint_button.text = "کشف یک حرف تصادفی · ۷۰ سکه"
+		requested_hint_button.disabled = proverb_coin_balance < 70 or proverb_revealed_tiles.size() >= letter_buttons.size()
 
 func _check_answer() -> void:
 	if selected_letters.size() != current_letter_pool.size():
