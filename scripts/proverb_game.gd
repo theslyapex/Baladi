@@ -36,6 +36,11 @@ var hint_visible := false
 var showing_level_map := true
 var cloud_sync_in_progress := false
 var cloud_sync_pending := false
+var coin_balance_label: Label
+var proverb_hint_button: Button
+var proverb_hint_in_progress := false
+var proverb_coin_balance := -1
+var proverb_revealed_tiles: Array[int] = []
 var level_map_scroll: ScrollContainer
 var map_touch_active := false
 var map_touch_scrolling := false
@@ -416,6 +421,7 @@ func _show_puzzle(level_id: int) -> void:
 	selected_letters.clear()
 	selected_tile_indices.clear()
 	letter_buttons.clear()
+	proverb_revealed_tiles.clear()
 	hint_visible = false
 	_clear_body()
 
@@ -464,14 +470,32 @@ func _show_puzzle(level_id: int) -> void:
 	answer_label.custom_minimum_size.y = 64
 	answer_box.add_child(answer_label)
 
+	var meaning_panel := _panel(Color("#68a98c"))
+	body_box.add_child(meaning_panel)
+	var meaning_box := VBoxContainer.new()
+	meaning_box.add_theme_constant_override("separation", 6)
+	meaning_panel.add_child(meaning_box)
+	var meaning_title := Label.new()
+	meaning_title.text = "معنی و کاربرد ضرب‌المثل"
+	meaning_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meaning_title.add_theme_font_size_override("font_size", 15)
+	meaning_title.add_theme_color_override("font_color", GOLD)
+	meaning_box.add_child(meaning_title)
 	clue_label = Label.new()
-	clue_label.text = "راهنما: " + str(current_proverb.get("hint", ""))
+	clue_label.text = str(current_proverb.get("hint", ""))
 	clue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	clue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	clue_label.add_theme_font_size_override("font_size", 13)
-	clue_label.add_theme_color_override("font_color", TEAL)
-	clue_label.visible = false
-	body_box.add_child(clue_label)
+	clue_label.add_theme_font_size_override("font_size", 14)
+	clue_label.add_theme_color_override("font_color", CREAM)
+	clue_label.visible = true
+	meaning_box.add_child(clue_label)
+	var meaning_note := Label.new()
+	meaning_note.text = "به موقعیت‌های واقعی زندگی فکر کن که این مفهوم در آن‌ها دیده می‌شود؛ پاسخ را از روی معنی حدس بزن."
+	meaning_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	meaning_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meaning_note.add_theme_font_size_override("font_size", 11)
+	meaning_note.add_theme_color_override("font_color", MUTED)
+	meaning_box.add_child(meaning_note)
 
 	status_label = Label.new()
 	status_label.text = "حروف را به ترتیب انتخاب کن."
@@ -527,6 +551,34 @@ func _show_puzzle(level_id: int) -> void:
 		letter_button.pressed.connect(_on_letter_pressed.bind(i, shuffled[i]))
 		letter_buttons.append(letter_button)
 		letters_grid.add_child(letter_button)
+
+	var purchase_panel := _panel(GOLD)
+	body_box.add_child(purchase_panel)
+	var purchase_box := VBoxContainer.new()
+	purchase_box.add_theme_constant_override("separation", 7)
+	purchase_panel.add_child(purchase_box)
+	var purchase_title := Label.new()
+	purchase_title.text = "راهنمای ویژه"
+	purchase_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	purchase_title.add_theme_font_size_override("font_size", 15)
+	purchase_title.add_theme_color_override("font_color", GOLD)
+	purchase_box.add_child(purchase_title)
+	var purchase_note := Label.new()
+	purchase_note.text = "با پرداخت ۷۰ سکه، یک حرف تصادفی از حروف پاسخ برایت مشخص می‌شود."
+	purchase_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	purchase_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	purchase_note.add_theme_font_size_override("font_size", 12)
+	purchase_note.add_theme_color_override("font_color", MUTED)
+	purchase_box.add_child(purchase_note)
+	proverb_hint_button = _make_icon_button("کشف یک حرف تصادفی · ۷۰ سکه", "icons8_proverb_coin_hint", "https://img.icons8.com/3d-fluency/96/coins.png", Color("#725a2d"))
+	proverb_hint_button.pressed.connect(_buy_proverb_letter_hint)
+	purchase_box.add_child(proverb_hint_button)
+	coin_balance_label = Label.new()
+	coin_balance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coin_balance_label.add_theme_font_size_override("font_size", 12)
+	coin_balance_label.add_theme_color_override("font_color", GOLD)
+	purchase_box.add_child(coin_balance_label)
+	_refresh_proverb_coin_balance()
 
 	var actions := GridContainer.new()
 	actions.columns = 2
@@ -621,7 +673,67 @@ func _toggle_hint() -> void:
 	hint_visible = not hint_visible
 	clue_label.visible = hint_visible
 	if hint_visible:
-		status_label.text = "از راهنما کمک بگیر و ضرب‌المثل را کامل کن."
+		status_label.text = "معنی و کاربرد ضرب‌المثل را بخوان و حدس بزن."
+	else:
+		status_label.text = "توضیح معنایی پنهان شد."
+
+
+func _refresh_proverb_coin_balance() -> void:
+	if not CloudAccount.is_authenticated():
+		proverb_coin_balance = -1
+		coin_balance_label.text = "برای خرید راهنما وارد حساب کاربری شو."
+		proverb_hint_button.disabled = true
+		return
+	coin_balance_label.text = "در حال دریافت موجودی سکه..."
+	var result: Dictionary = await CloudAccount.api("summary")
+	if not result.get("ok", false):
+		coin_balance_label.text = "موجودی سکه دریافت نشد؛ اتصال را بررسی کن."
+		proverb_hint_button.disabled = true
+		return
+	proverb_coin_balance = int(result.get("profile", {}).get("coins", 0))
+	coin_balance_label.text = "موجودی فعلی: %d سکه" % proverb_coin_balance
+	proverb_hint_button.disabled = proverb_coin_balance < 70 or proverb_hint_in_progress
+
+func _buy_proverb_letter_hint() -> void:
+	if proverb_hint_in_progress:
+		return
+	if not CloudAccount.is_authenticated():
+		status_label.text = "برای خرید راهنما ابتدا وارد حساب کاربری شو."
+		status_label.add_theme_color_override("font_color", Color("#f08c80"))
+		return
+	var available_tiles: Array[int] = []
+	for i in range(letter_buttons.size()):
+		if not proverb_revealed_tiles.has(i):
+			available_tiles.append(i)
+	if available_tiles.is_empty():
+		status_label.text = "همه حروف این مرحله قبلاً با راهنما مشخص شده‌اند."
+		status_label.add_theme_color_override("font_color", GOLD)
+		proverb_hint_button.disabled = true
+		return
+	var chosen_index: int = available_tiles.pick_random()
+	var chosen_letter := letter_buttons[chosen_index].text
+	proverb_hint_in_progress = true
+	proverb_hint_button.disabled = true
+	proverb_hint_button.text = "در حال خرید راهنما..."
+	var result: Dictionary = await CloudAccount.buy_proverb_letter_hint(current_level, chosen_letter)
+	proverb_hint_in_progress = false
+	if not result.get("ok", false):
+		status_label.text = str(result.get("error", "خرید راهنما انجام نشد."))
+		status_label.add_theme_color_override("font_color", Color("#f08c80"))
+		await _refresh_proverb_coin_balance()
+		return
+	proverb_coin_balance = int(result.get("coins", proverb_coin_balance - 70))
+	coin_balance_label.text = "موجودی فعلی: %d سکه" % proverb_coin_balance
+	proverb_revealed_tiles.append(chosen_index)
+	var revealed_button: Button = letter_buttons[chosen_index]
+	revealed_button.modulate = Color("#ffe08a")
+	var reveal_tween := create_tween()
+	reveal_tween.tween_property(revealed_button, "scale", Vector2(1.25, 1.25), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	reveal_tween.tween_property(revealed_button, "scale", Vector2.ONE, 0.22)
+	status_label.text = "یک حرف از پاسخ پیدا شد: «%s» · ۷۰ سکه کسر شد." % chosen_letter
+	status_label.add_theme_color_override("font_color", GOLD)
+	proverb_hint_button.text = "کشف یک حرف تصادفی · ۷۰ سکه"
+	proverb_hint_button.disabled = proverb_coin_balance < 70 or proverb_revealed_tiles.size() >= letter_buttons.size()
 
 func _check_answer() -> void:
 	if selected_letters.size() != current_letter_pool.size():
