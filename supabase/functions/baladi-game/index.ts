@@ -513,6 +513,7 @@ Deno.serve(async (req: Request) => {
           ...group, member_count: memberCounts.get(group.id) || 0,
           leader_name: leaderMap.get(group.leader_id)?.display_name || "بازیکن",
           leader_is_verified: Boolean(leaderMap.get(group.leader_id)?.is_verified),
+          leader_has_gold_star: Boolean(leaderMap.get(group.leader_id)?.has_gold_star),
           is_promoted: Boolean(ad),
           promotion_ends_at: ad?.ends_at || null,
           promotion_starts_at: ad?.starts_at || null,
