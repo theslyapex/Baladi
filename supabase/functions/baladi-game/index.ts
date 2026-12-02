@@ -233,6 +233,27 @@ Deno.serve(async (req: Request) => {
       }, 200, origin);
     }
 
+    if (action === "proverb_letter_hint") {
+      const level = Number(body?.level);
+      const letter = String(body?.letter || "").normalize("NFC").trim();
+      if (!Number.isInteger(level) || level < 1 || level > 100 ||
+          Array.from(letter).length < 1 || Array.from(letter).length > 2) {
+        return out({ error: "اطلاعات راهنمای ضرب‌المثل معتبر نیست." }, 400, origin);
+      }
+      const { data, error } = await db.rpc("baladi_spend_proverb_letter_hint", {
+        p_user_id: user.id,
+        p_level: level,
+        p_letter: letter
+      });
+      if (error) return out({ error: error.message || "خرید راهنمای ضرب‌المثل انجام نشد." }, 409, origin);
+      return out({
+        ok: true,
+        coins: Number(data?.coins || 0),
+        cost: Number(data?.cost || 70),
+        level
+      }, 200, origin);
+    }
+
     if (action === "hint_clue") {
       const sessionId = body?.session_id;
       const level = Number(body?.level);
