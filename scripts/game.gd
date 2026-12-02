@@ -283,7 +283,8 @@ func _bazaar_products() -> Array:
 		{"id": "coins_6000", "coins": 6000, "label": "۶٬۰۰۰ سکه"},
 		{"id": "coins_12000", "coins": 12000, "label": "۱۲٬۰۰۰ سکه"},
 		{"id": "coins_25000", "coins": 25000, "label": "۲۵٬۰۰۰ سکه"},
-		{"id": "coins_100000", "coins": 100000, "label": "۱۰۰٬۰۰۰ سکه"}
+		{"id": "coins_100000", "coins": 100000, "label": "۱۰۰٬۰۰۰ سکه"},
+		{"id": "diamonds_10", "diamonds": 10, "label": "۱۰ الماس"}
 	]
 
 func _on_bazaar_billing_ready(ready: bool) -> void:
@@ -308,7 +309,7 @@ func _query_bazaar_products() -> void:
 	if bazaar_billing_plugin == null or not bazaar_connected:
 		return
 	bazaar_billing_plugin.queryProducts(JSON.stringify([
-		"coins_1000", "coins_2500", "coins_6000", "coins_12000", "coins_25000", "coins_100000"
+		"coins_1000", "coins_2500", "coins_6000", "coins_12000", "coins_25000", "coins_100000", "diamonds_10"
 	]))
 
 func _on_bazaar_sku_details_received(raw_json: String) -> void:
@@ -502,6 +503,8 @@ func _show_coin_shop(return_page: String = "settings") -> void:
 		_set_coin_shop_status("قیمت بسته‌ها مستقیماً از بازار دریافت می‌شود.")
 
 	for product in _bazaar_products():
+		if int(product.get("coins", 0)) <= 0:
+			continue
 		var product_id := str(product.get("id", ""))
 		var button := _make_button(_coin_shop_button_text(product), Color("#765a31"), CREAM)
 		button.custom_minimum_size = Vector2(0, 58)
@@ -531,6 +534,90 @@ func _show_coin_shop(return_page: String = "settings") -> void:
 	_refresh_coin_shop_buttons()
 	if bazaar_connected:
 		_query_bazaar_products()
+
+func _show_diamond_shop(return_page: String = "settings") -> void:
+	coin_shop_return_page = return_page
+	current_page = "diamond_shop"
+	coin_shop_buttons.clear()
+	_clear_content()
+	_add_section_art("assets/backgrounds/chapter-bazaar.svg", 92)
+	var heading := Label.new()
+	heading.text = "فروشگاه الماس"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 26)
+	heading.add_theme_color_override("font_color", GOLD)
+	content_box.add_child(heading)
+
+	var balance_panel := _panel(TEAL)
+	content_box.add_child(balance_panel)
+	var balance_row := HBoxContainer.new()
+	balance_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	balance_row.add_theme_constant_override("separation", 10)
+	balance_panel.add_child(balance_row)
+	var diamond_art := TextureRect.new()
+	diamond_art.custom_minimum_size = Vector2(48, 48)
+	diamond_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	diamond_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	balance_row.add_child(diamond_art)
+	_set_icons8_texture_rect_icon(diamond_art, "icons8_diamond_shop_balance", "https://img.icons8.com/3d-fluency/96/diamond.png")
+	var balance_text := Label.new()
+	balance_text.text = "موجودی فعلی: %d الماس" % diamonds
+	balance_text.add_theme_font_size_override("font_size", 18)
+	balance_text.add_theme_color_override("font_color", CREAM)
+	balance_row.add_child(balance_text)
+
+	var description := Label.new()
+	description.text = "الماس‌های بازی را از طریق پرداخت امن کافه‌بازار تهیه کن. الماس پس از تأیید تراکنش به حساب متصل به بازی اضافه می‌شود."
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	description.add_theme_color_override("font_color", MUTED)
+	content_box.add_child(description)
+
+	coin_shop_status_label = Label.new()
+	coin_shop_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	coin_shop_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coin_shop_status_label.add_theme_color_override("font_color", TEAL)
+	content_box.add_child(coin_shop_status_label)
+
+	if OS.get_name() != "Android" or bazaar_billing_plugin == null:
+		_set_coin_shop_status("پرداخت بازار فقط در نسخه اندرویدی بازی فعال است.")
+	elif not CloudAccount.is_authenticated() or guest_mode:
+		_set_coin_shop_status("برای خرید الماس، ابتدا با حساب کاربری بازی وارد شو.")
+	elif not bazaar_connected:
+		_set_coin_shop_status("در حال اتصال به سرویس پرداخت بازار…")
+		bazaar_billing_plugin.connectBilling()
+	else:
+		_set_coin_shop_status("قیمت بسته مستقیماً از بازار دریافت می‌شود.")
+
+	for product in _bazaar_products():
+		if int(product.get("diamonds", 0)) <= 0:
+			continue
+		var product_id := str(product.get("id", ""))
+		var button := _make_button(_coin_shop_button_text(product), Color("#176b61"), CREAM)
+		button.custom_minimum_size = Vector2(0, 68)
+		_set_icons8_coin_shop_button_icon(button, "icons8_diamond_shop_%s" % product_id, "https://img.icons8.com/3d-fluency/96/diamond.png")
+		button.pressed.connect(_start_bazaar_purchase.bind(product_id))
+		coin_shop_buttons[product_id] = button
+		content_box.add_child(button)
+
+	var restore := _make_button("بازیابی خریدهای قبلی", Color("#28564a"), CREAM)
+	_set_icons8_coin_shop_button_icon(restore, "icons8_diamond_shop_restore", "https://img.icons8.com/3d-fluency/96/restore.png")
+	restore.pressed.connect(_recover_bazaar_purchases)
+	content_box.add_child(restore)
+	var note := Label.new()
+	note.text = "۱۰ الماس، ۹۹٬۰۰۰ تومان. مبلغ نهایی پیش از پرداخت در پنجره رسمی بازار نمایش داده می‌شود."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_size_override("font_size", 12)
+	note.add_theme_color_override("font_color", MUTED)
+	content_box.add_child(note)
+	var back := _make_button("بازگشت", PANEL_ALT, CREAM)
+	back.pressed.connect(_return_from_coin_shop)
+	content_box.add_child(back)
+	_refresh_coin_shop_buttons()
+	if bazaar_connected:
+		_query_bazaar_products()
+
 
 func _return_from_coin_shop() -> void:
 	coin_shop_status_label = null
@@ -618,8 +705,10 @@ func _retry_pending_bazaar_purchases() -> void:
 	var remaining: Array = []
 	var to_consume: Array[String] = []
 	var added_coins := 0
+	var added_diamonds := 0
 	var recovered_purchase := false
 	var latest_balance := coins
+	var latest_diamond_balance := diamonds
 
 	for item in items:
 		if not item is Dictionary:
@@ -635,10 +724,12 @@ func _retry_pending_bazaar_purchases() -> void:
 		)
 		if result.get("ok", false):
 			latest_balance = int(result.get("coins", latest_balance))
+			latest_diamond_balance = int(result.get("diamonds", latest_diamond_balance))
 			if bool(result.get("already_credited", false)):
 				recovered_purchase = true
 			else:
 				added_coins += int(result.get("coins_added", 0))
+				added_diamonds += int(result.get("diamonds_added", 0))
 			var token := str(item.get("purchase_token", ""))
 			if bool(result.get("consume_required", false)):
 				remaining.append(item)
@@ -646,7 +737,7 @@ func _retry_pending_bazaar_purchases() -> void:
 					to_consume.append(token)
 		else:
 			remaining.append(item)
-			if current_page == "coin_shop":
+			if current_page == "coin_shop" or current_page == "diamond_shop":
 				_set_coin_shop_status(str(result.get("error", "بازیابی خرید هنوز انجام نشده است. در صورت نیاز دوباره تلاش کن.")))
 
 	var save_cfg := ConfigFile.new()
@@ -654,17 +745,20 @@ func _retry_pending_bazaar_purchases() -> void:
 	save_cfg.save(PENDING_BAZAAR_PATH)
 	pending_bazaar_processing = false
 
-	if added_coins > 0 or recovered_purchase:
+	if added_coins > 0 or added_diamonds > 0 or recovered_purchase:
 		coins = latest_balance
+		diamonds = latest_diamond_balance
 		_save()
 		_update_controls()
 		if coin_label != null and is_instance_valid(coin_label):
 			coin_label.text = "%d" % coins
-		if current_page == "coin_shop":
-			if added_coins > 0:
-				_set_coin_shop_status("%d سکه پس از اعتبارسنجی بازار به حسابت اضافه شد." % added_coins)
+		if current_page == "coin_shop" or current_page == "diamond_shop":
+			if added_diamonds > 0:
+				_set_coin_shop_status("%d الماس پس از تأیید بازار به حسابت اضافه شد." % added_diamonds)
+			elif added_coins > 0:
+				_set_coin_shop_status("%d سکه پس از تأیید بازار به حسابت اضافه شد." % added_coins)
 			else:
-				_set_coin_shop_status("خرید قبلی بازیابی شد و موجودی سکه به‌روز شد.")
+				_set_coin_shop_status("خرید قبلی بازیابی شد و موجودی حساب به‌روز شد.")
 
 	for token in to_consume:
 		if pending_bazaar_consuming_tokens.has(token):
@@ -672,21 +766,21 @@ func _retry_pending_bazaar_purchases() -> void:
 		if bazaar_billing_plugin != null and bazaar_connected:
 			pending_bazaar_consuming_tokens[token] = true
 			bazaar_billing_plugin.consumeProduct(token)
-		elif current_page == "coin_shop":
-			_set_coin_shop_status("سکه‌ها ثبت شدند؛ برای تکمیل خرید باید دوباره به بازار متصل شوی.")
+		elif current_page == "coin_shop" or current_page == "diamond_shop":
+			_set_coin_shop_status("اعتبار خرید ثبت شد؛ برای تکمیل تراکنش باید دوباره به بازار متصل شوی.")
 	_refresh_coin_shop_buttons()
 
 func _on_bazaar_consume_succeeded(purchase_token: String) -> void:
 	pending_bazaar_consuming_tokens.erase(purchase_token)
 	_remove_pending_bazaar_purchase(purchase_token)
-	if current_page == "coin_shop":
-		_set_coin_shop_status("خرید تأیید و در بازار تکمیل شد. سکه‌ها به حسابت اضافه شدند.")
+	if current_page == "coin_shop" or current_page == "diamond_shop":
+		_set_coin_shop_status("خرید تأیید و در بازار تکمیل شد. موجودی حساب به‌روز شد.")
 
 func _on_bazaar_consume_failed(purchase_token: String, message: String) -> void:
 	pending_bazaar_consuming_tokens.erase(purchase_token)
 	push_warning("Baladi Bazaar consume failed: " + message)
-	if current_page == "coin_shop":
-		_set_coin_shop_status("سکه‌ها ثبت شدند، اما تکمیل خرید در بازار انجام نشد. از «بازیابی خریدهای قبلی» دوباره تلاش کن.")
+	if current_page == "coin_shop" or current_page == "diamond_shop":
+		_set_coin_shop_status("خرید ثبت شد، اما تکمیل آن در بازار انجام نشد. از «بازیابی خریدهای قبلی» دوباره تلاش کن.")
 
 func _remove_pending_bazaar_purchase(purchase_token: String) -> void:
 	var cfg := ConfigFile.new()
@@ -2034,6 +2128,10 @@ func _show_settings() -> void:
 	_set_icons8_home_button_icon(coins_button, "icons8_settings_coins", "https://img.icons8.com/fluency/96/coins.png")
 	coins_button.pressed.connect(func(): _show_coin_shop("settings"))
 	content_box.add_child(coins_button)
+	var diamond_shop_button := _make_button("خرید الماس از بازار", Color("#176b61"), CREAM)
+	_set_icons8_home_button_icon(diamond_shop_button, "icons8_settings_diamond_shop", "https://img.icons8.com/3d-fluency/96/diamond.png")
+	diamond_shop_button.pressed.connect(func(): _show_diamond_shop("settings"))
+	content_box.add_child(diamond_shop_button)
 	var diamond_panel := _panel(Color("#55c6b5"))
 	content_box.add_child(diamond_panel)
 	var diamond_row := HBoxContainer.new()
