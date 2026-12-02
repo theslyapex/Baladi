@@ -5242,6 +5242,12 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	active_group_chat_id = group_id
 	active_group_chat_name = group_name
 	chat_scroll_to_bottom = true
+	var group_flag_id := 1
+	var my_group_state: Dictionary = await CloudAccount.get_my_group()
+	if my_group_state.get("ok", false):
+		var current_group_value: Variant = my_group_state.get("group", null)
+		if current_group_value is Dictionary and str(current_group_value.get("id", "")) == group_id:
+			group_flag_id = int(current_group_value.get("flag_id", 1))
 	_clear_content()
 	var header := _panel(GOLD)
 	content_box.add_child(header)
@@ -5252,7 +5258,7 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	group_icon.custom_minimum_size = Vector2(48, 48)
 	group_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	group_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_set_icons8_texture_rect_icon(group_icon, "icons8_group_chat_header", "https://img.icons8.com/3d-fluency/96/group.png")
+	_set_icons8_texture_rect_icon(group_icon, "icons8_group_flag_%d" % clampi(group_flag_id, 1, 10), _group_flag_icon_url(group_flag_id))
 	header_row.add_child(group_icon)
 	var header_text := VBoxContainer.new()
 	header_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
