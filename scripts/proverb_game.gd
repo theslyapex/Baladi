@@ -125,7 +125,7 @@ func _build_shell() -> void:
 	title.add_theme_color_override("font_color", GOLD)
 	title_box.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "۱۰۰ چیستان از دل زبان فارسی"
+	subtitle.text = "۱۰۰ مرحله برای ساخت ضرب‌المثل‌های فارسی"
 	subtitle.add_theme_font_size_override("font_size", 11)
 	subtitle.add_theme_color_override("font_color", MUTED)
 	title_box.add_child(subtitle)
@@ -321,7 +321,7 @@ func _show_level_map() -> void:
 	body_box.add_child(back)
 
 func _clean_proverb(text_value: String) -> String:
-	return text_value.replace("‌", "").replace("\u200c", "").strip_edges()
+	return text_value.replace("‌", "").strip_edges()
 
 func _show_puzzle(level_id: int) -> void:
 	if level_id < 1 or level_id > proverbs.size() or level_id > _unlocked_level():
