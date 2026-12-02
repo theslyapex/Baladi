@@ -2538,7 +2538,7 @@ func _show_profile() -> void:
 	identity_info.add_theme_constant_override("separation", 4)
 	identity_row.add_child(identity_info)
 	var player_name := Label.new()
-	player_name.text = display_name + ("  ✓" if is_verified else "")
+	player_name.text = display_name + ("  ⭐" if has_gold_star else "") + ("  ✓" if is_verified else "")
 	player_name.add_theme_font_size_override("font_size", 22)
 	player_name.add_theme_color_override("font_color", CREAM)
 	identity_info.add_child(player_name)
@@ -5331,7 +5331,7 @@ func _render_my_group(group: Dictionary, members: Array) -> void:
 			if role == "leader":
 				var transfer := _make_button("واگذاری رهبری", Color("#765a31"), CREAM)
 				_set_icons8_home_button_icon(transfer, "icons8_group_transfer_leadership", "https://img.icons8.com/3d-fluency/96/crown.png")
-				transfer.pressed.connect(func(): _confirm_group_leadership_transfer(group_id, member_id, _safe_player_name(player.get("display_name", null), "این عضو")))
+				transfer.pressed.connect(func(): _confirm_group_leadership_transfer(group_id, member_id, _player_name_with_badges(player)))
 				row_box.add_child(transfer)
 			if role == "leader" or member_role in ["member", "veteran"]:
 				var remove := _make_button("حذف از گروه", Color("#713e3b"), CREAM)
@@ -6241,7 +6241,7 @@ func _show_leaderboard() -> void:
 			else:
 				for winner in previous_winners:
 					var winner_rank := int(winner.get("rank", 0))
-					var winner_name := _safe_player_name(winner.get("display_name", null))
+					var winner_name := _player_name_with_badges(winner)
 					var winner_text := "رتبه %d  ·  %s  ·  %s سکه" % [winner_rank, winner_name, _format_coin_price(int(winner.get("reward_coins", 0)))]
 					var winner_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if winner_rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if winner_rank == 2 else "https://img.icons8.com/3d-fluency/96/prize.png")
 					_add_leaderboard_icon_text(content_box, winner_text, "icons8_leaderboard_previous_%d" % winner_rank, winner_icon, 14, CREAM)
