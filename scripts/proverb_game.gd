@@ -36,6 +36,11 @@ var hint_visible := false
 var showing_level_map := true
 var cloud_sync_in_progress := false
 var cloud_sync_pending := false
+var level_map_scroll: ScrollContainer
+var map_touch_active := false
+var map_touch_scrolling := false
+var map_touch_start := Vector2.ZERO
+var map_touch_scroll_start := 0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -185,15 +190,17 @@ func _build_shell() -> void:
 	close_button.pressed.connect(func(): closed.emit())
 	header_row.add_child(close_button)
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	shell.add_child(scroll)
+	level_map_scroll = ScrollContainer.new()
+	level_map_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	level_map_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	level_map_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	level_map_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	level_map_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	shell.add_child(level_map_scroll)
 	body_box = VBoxContainer.new()
 	body_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body_box.add_theme_constant_override("separation", 12)
-	scroll.add_child(body_box)
+	level_map_scroll.add_child(body_box)
 
 func _panel(border_color: Color = TEAL) -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -370,6 +377,32 @@ func _show_level_map() -> void:
 	var back := _make_icon_button("بازگشت به نقشه مراحل", "icons8_proverb_back_map", "https://img.icons8.com/3d-fluency/96/home.png", Color("#28564a"))
 	back.pressed.connect(func(): closed.emit())
 	body_box.add_child(back)
+
+func _input(event: InputEvent) -> void:
+	# پشتیبانی از کشیدن صفحه با انگشت حتی وقتی لمس روی کارت فصل یا دکمه مرحله است.
+	if not showing_level_map or level_map_scroll == null or not is_instance_valid(level_map_scroll):
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			map_touch_active = level_map_scroll.get_global_rect().has_point(event.position)
+			map_touch_scrolling = false
+			map_touch_start = event.position
+			map_touch_scroll_start = level_map_scroll.scroll_vertical if map_touch_active else 0
+		else:
+			if map_touch_scrolling:
+				get_viewport().set_input_as_handled()
+			map_touch_active = false
+			map_touch_scrolling = false
+	elif event is InputEventScreenDrag and map_touch_active:
+		var drag: Vector2 = event.position - map_touch_start
+		if not map_touch_scrolling and absf(drag.y) >= 6.0 and absf(drag.y) > absf(drag.x) * 1.05:
+			map_touch_scrolling = true
+		if map_touch_scrolling:
+			var scroll_bar := level_map_scroll.get_v_scroll_bar()
+			var max_scroll := maxi(0, int(scroll_bar.max_value))
+			var scroll_distance := int(round(drag.y * 1.55))
+			level_map_scroll.scroll_vertical = clampi(map_touch_scroll_start - scroll_distance, 0, max_scroll)
+			get_viewport().set_input_as_handled()
 
 func _clean_proverb(text_value: String) -> String:
 	return text_value.replace("‌", "").strip_edges()
