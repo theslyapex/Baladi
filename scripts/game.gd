@@ -2888,6 +2888,12 @@ func _show_duel_game(match_id: String) -> void:
 	duel_mode = true
 	duel_match_id = match_id
 	duel_submission_pending = false
+	var entry_result: Dictionary = await CloudAccount.enter_duel(match_id)
+	if not entry_result.get("ok", false):
+		duel_mode = false
+		_set_status(str(entry_result.get("error", "ورود به مسابقه ثبت نشد.")), RED)
+		_show_duel_hub()
+		return
 	await _refresh_duel_round()
 	if duel_mode:
 		if current_page != "duel_waiting":
@@ -2908,7 +2914,7 @@ func _refresh_duel_round() -> void:
 		_show_map()
 		return
 	var state: Dictionary = result.get("state", {})
-	duel_remaining_seconds = int(state.get("remaining_match_seconds", 600))
+	duel_remaining_seconds = int(state.get("remaining_wait_seconds", state.get("remaining_match_seconds", 600))) if bool(state.get("waiting_for_opponent", false)) else int(state.get("remaining_match_seconds", 600))
 	_apply_cloud_profile(result.get("profile", {}))
 	if str(state.get("status", "")) == "completed":
 		_show_duel_result(_duel_winner_id(state), int(state.get("winner_elapsed_ms", 0)))
@@ -2936,7 +2942,7 @@ func _poll_duel_status() -> void:
 	if result.get("ok", false):
 		_apply_cloud_profile(result.get("profile", {}))
 		var state: Dictionary = result.get("state", {})
-		duel_remaining_seconds = int(state.get("remaining_match_seconds", 0))
+		duel_remaining_seconds = int(state.get("remaining_wait_seconds", state.get("remaining_match_seconds", 0))) if bool(state.get("waiting_for_opponent", false)) else int(state.get("remaining_match_seconds", 0))
 		if str(state.get("status", "")) == "completed":
 			_show_duel_result(_duel_winner_id(state), int(state.get("winner_elapsed_ms", 0)))
 		elif bool(state.get("waiting_for_opponent", false)) and current_page == "duel_waiting":
@@ -2975,7 +2981,7 @@ func _update_duel_waiting_countdown(remaining_seconds: int) -> void:
 	var safe_seconds := maxi(0, remaining_seconds)
 	var minutes := int(safe_seconds / 60)
 	var seconds := safe_seconds % 60
-	duel_waiting_message_label.text = "زمان کل مسابقه فقط ۱۰ دقیقه است.\nزمان باقی‌مانده: %02d:%02d\nپس از پایان زمان، نتیجه بر اساس پیشرفت ثبت‌شده هر دو بازیکن مشخص می‌شود." % [minutes, seconds]
+	duel_waiting_message_label.text = "زمان هر بازیکن از لحظه ورود خودش محاسبه می‌شود.\nتا تعیین نتیجه: %02d:%02d\nاگر حریف بیش از یک ثانیه از زمان ثبت‌شده تو عبور کند، نتیجه به سود تو ثبت می‌شود." % [minutes, seconds]
 
 func _update_duel_game_timer_label() -> void:
 	if subtitle_label == null or not is_instance_valid(subtitle_label):
@@ -2983,7 +2989,7 @@ func _update_duel_game_timer_label() -> void:
 	var safe_seconds := maxi(0, duel_remaining_seconds)
 	var minutes := int(safe_seconds / 60)
 	var seconds := safe_seconds % 60
-	subtitle_label.text = "مهلت کل مسابقه: ۱۰ دقیقه  ·  زمان باقی‌مانده: %02d:%02d" % [minutes, seconds]
+	subtitle_label.text = "زمان اختصاصی تو: ۱۰ دقیقه  ·  باقی‌مانده: %02d:%02d" % [minutes, seconds]
 
 func _show_duel_history() -> void:
 	current_page = "duel_history"
