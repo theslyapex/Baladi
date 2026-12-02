@@ -7182,19 +7182,26 @@ func _init_audio() -> void:
 		music_player.play()
 	praise_player = AudioStreamPlayer.new()
 	praise_player.name = "PraiseVoicePlayer"
+	praise_player.bus = "Master"
 	praise_player.volume_db = 0.0
 	add_child(praise_player)
+	praise_streams.clear()
 	for voice_path in ["res://assets/audio/voice/praise_01.mp3", "res://assets/audio/voice/praise_02.mp3", "res://assets/audio/voice/praise_03.mp3"]:
 		if not FileAccess.file_exists(voice_path):
-			push_error("Baladi praise voice file is missing: " + voice_path)
+			push_error("[Baladi][Praise] File missing: " + voice_path)
 			continue
-		var voice_stream := load(voice_path) as AudioStream
-		if voice_stream != null:
+		# Load MP3 bytes directly at runtime instead of relying on the editor import cache.
+		# This keeps the voice clips available in exported Android PCK builds as well.
+		var voice_stream := AudioStreamMP3.load_from_file(voice_path)
+		if voice_stream != null and voice_stream.get_length() > 0.0:
 			praise_streams.append(voice_stream)
+			print("[Baladi][Praise] Loaded %s (%.2f sec)." % [voice_path, voice_stream.get_length()])
 		else:
-			push_error("Baladi could not load praise voice: " + voice_path)
+			push_error("[Baladi][Praise] MP3 decode/load failed: " + voice_path)
 	if praise_streams.size() != 3:
-		push_warning("Baladi praise voices: expected 3 MP3 files, loaded %d." % praise_streams.size())
+		push_warning("[Baladi][Praise] Expected 3 clips, loaded %d." % praise_streams.size())
+	else:
+		print("[Baladi][Praise] All 3 voice clips are ready.")
 
 func _set_background_music_enabled(enabled: bool) -> void:
 	if music_player == null or not is_instance_valid(music_player):
@@ -7263,9 +7270,14 @@ func _play_sfx(kind: String) -> void:
 	sfx_player.play()
 
 func _play_praise_voice() -> void:
-	if not praise_enabled or praise_player == null or not is_instance_valid(praise_player) or praise_streams.is_empty():
+	if not praise_enabled:
+		print("[Baladi][Praise] Playback skipped: disabled in settings.")
 		return
-	if not praise_player.is_inside_tree():
+	if praise_player == null or not is_instance_valid(praise_player) or not praise_player.is_inside_tree():
+		push_warning("[Baladi][Praise] Playback skipped: AudioStreamPlayer is not ready.")
+		return
+	if praise_streams.is_empty():
+		push_error("[Baladi][Praise] Playback skipped: no voice clips were loaded.")
 		return
 	var candidates: Array[int] = []
 	for i in range(praise_streams.size()):
@@ -7278,6 +7290,7 @@ func _play_praise_voice() -> void:
 	praise_player.stop()
 	praise_player.stream = praise_streams[selected_index]
 	praise_player.play()
+	print("[Baladi][Praise] Playing clip %d, stream length %.2f sec, bus=%s, volume_db=%.1f." % [selected_index + 1, praise_player.stream.get_length(), praise_player.bus, praise_player.volume_db])
 
 func _make_chime(notes: Array[float]) -> AudioStreamWAV:
 	var sample_rate := 22050
