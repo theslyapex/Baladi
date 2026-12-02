@@ -765,6 +765,7 @@ func _enter_game() -> void:
 	var remote_completed = profile.get("completed_levels", [])
 	if remote_completed is Array:
 		completed_levels = remote_completed.duplicate()
+	_reconcile_completed_levels_with_progress()
 	levels_completed_count = maxi(levels_completed_count, int(profile.get("levels_completed", completed_levels.size())))
 	var found_words = response.get("found_words", [])
 	if found_words is Array:
@@ -1509,9 +1510,19 @@ func _apply_cloud_profile(profile: Dictionary) -> void:
 	var remote_completed = profile.get("completed_levels", completed_levels)
 	if remote_completed is Array:
 		completed_levels = remote_completed.duplicate()
+	_reconcile_completed_levels_with_progress()
 	levels_completed_count = maxi(levels_completed_count, int(profile.get("levels_completed", completed_levels.size())))
 	_save()
 	_update_controls()
+
+func _reconcile_completed_levels_with_progress() -> void:
+	# Older accounts may have a valid current_level but an empty legacy
+	# completed_levels array. Every stage before current_level is already passed.
+	if completed_levels.is_empty() and cloud_current_level > 1:
+		for stage_id in range(1, cloud_current_level):
+			completed_levels.append(stage_id)
+	levels_completed_count = maxi(levels_completed_count, completed_levels.size())
+
 
 func _show_map() -> void:
 	current_page = "map"
