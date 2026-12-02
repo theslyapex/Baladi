@@ -2739,6 +2739,7 @@ func _show_free_coins() -> void:
 	referral_box.add_child(referral_code)
 	if not referral_tag.is_empty():
 		var copy_referral := _make_button("کپی کد دعوت", Color("#287c68"), CREAM)
+		_set_icons8_home_button_icon(copy_referral, "icons8_free_coins_copy_referral", "https://img.icons8.com/3d-fluency/96/copy.png")
 		copy_referral.pressed.connect(func():
 			DisplayServer.clipboard_set(referral_tag)
 			_set_status("کد دعوت کپی شد. برای دوستانت بفرست.", GREEN)
@@ -2770,6 +2771,7 @@ func _show_free_coins() -> void:
 	insta_box.add_child(insta_desc)
 	var insta_done := bool(result.get("instagram_claimed", false))
 	var insta_button := _make_button("پاداش دریافت شده" if insta_done else "رفتن به اینستاگرام و دریافت ۵۵۰ سکه", Color("#765a31"), CREAM)
+	_set_icons8_home_button_icon(insta_button, "icons8_free_coins_instagram", "https://img.icons8.com/3d-fluency/96/instagram-new.png")
 	insta_button.disabled = insta_done
 	insta_button.pressed.connect(_claim_instagram_reward)
 	insta_box.add_child(insta_button)
@@ -2792,6 +2794,7 @@ func _show_free_coins() -> void:
 	order_desc.add_theme_color_override("font_color", CREAM)
 	order_box.add_child(order_desc)
 	var order_button := _make_button("رفتن به سایت و ثبت سفارش", Color("#287c68"), CREAM)
+	_set_icons8_home_button_icon(order_button, "icons8_free_coins_order", "https://img.icons8.com/3d-fluency/96/shopping-bag.png")
 	order_button.pressed.connect(func(): OS.shell_open("https://alishams.ir"))
 	order_box.add_child(order_button)
 
@@ -2813,16 +2816,20 @@ func _show_free_coins() -> void:
 	review_desc.add_theme_color_override("font_color", CREAM)
 	review_box.add_child(review_desc)
 	var bazaar_app_one := _make_button("ثبت نظر برای استودیو سفارش", Color("#28664e"), CREAM)
+	_set_icons8_home_button_icon(bazaar_app_one, "icons8_free_coins_review_studio", "https://img.icons8.com/3d-fluency/96/star.png")
 	bazaar_app_one.pressed.connect(func(): OS.shell_open("http://cafebazaar.ir/app/?id=com.fluttergo.alishams_mobile&ref=share"))
 	review_box.add_child(bazaar_app_one)
 	var bazaar_app_two := _make_button("ثبت نظر برای سخت‌افزارشناس", Color("#28664e"), CREAM)
+	_set_icons8_home_button_icon(bazaar_app_two, "icons8_free_coins_review_hardware", "https://img.icons8.com/3d-fluency/96/rating.png")
 	bazaar_app_two.pressed.connect(func(): OS.shell_open("http://cafebazaar.ir/app/?id=ir.alishams.hardwareshenas&ref=share"))
 	review_box.add_child(bazaar_app_two)
 	var support_button := _make_button("ارسال مستندات به پشتیبانی سایت", Color("#765a31"), CREAM)
+	_set_icons8_home_button_icon(support_button, "icons8_free_coins_support", "https://img.icons8.com/3d-fluency/96/customer-support.png")
 	support_button.pressed.connect(func(): OS.shell_open("https://alishams.ir/contact-center.html"))
 	review_box.add_child(support_button)
 
 	var back := _make_button("بازگشت به مراحل", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(back, "icons8_free_coins_back", "https://img.icons8.com/3d-fluency/96/home.png")
 	back.pressed.connect(_show_map)
 	content_box.add_child(back)
 
