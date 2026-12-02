@@ -2141,7 +2141,7 @@ func _add_proverb_floating_button() -> void:
 	proverb_floating_button.add_theme_stylebox_override("pressed", bubble_pressed)
 	proverb_floating_button.pressed.connect(_open_proverb_game)
 	add_child(proverb_floating_button)
-	_set_icons8_home_button_icon(proverb_floating_button, "icons8_floating_proverb_game", "https://img.icons8.com/3d-fluency/96/quote.png")
+	_set_icons8_home_button_icon(proverb_floating_button, "icons8_floating_proverb_game_question", "https://img.icons8.com/3d-fluency/96/speech-bubble-with-question-mark.png")
 	proverb_floating_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	# A short, clear label explains that this floating shortcut opens the proverb game.
