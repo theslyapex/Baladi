@@ -66,17 +66,41 @@ jobs:
               exit 1
             fi
           done
-          printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Fq '"project_id": "baladi-game"'
-          printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Fq '"package_name": "ir.alishams.baladi"'
-          printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Fq '"project_number": "473411798857"'
-          if [ "$ANDROID_KEY_PASSWORD" != "$ANDROID_KEYSTORE_PASSWORD" ]; then
-            echo "Godot release export requires matching keystore and key passwords."
+          echo "Checking Firebase project ID..."
+          if ! printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Fq '"project_id": "baladi-game"'; then
+            echo "Firebase validation failed: project_id is not baladi-game or JSON formatting differs."
             exit 1
           fi
+          echo "Checking Firebase Android package..."
+          if ! printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Fq '"package_name": "ir.alishams.baladi"'; then
+            echo "Firebase validation failed: Android package is not ir.alishams.baladi or JSON formatting differs."
+            exit 1
+          fi
+          echo "Checking Firebase project number..."
+          if ! printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Fq '"project_number": "473411798857"'; then
+            echo "Firebase validation failed: project_number does not match the Baladi Firebase project."
+            exit 1
+          fi
+          echo "Checking release keystore/key password compatibility..."
+          if [ "$ANDROID_KEY_PASSWORD" != "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "Signing validation failed: keystore password and key password do not match."
+            exit 1
+          fi
+          echo "Decoding release keystore..."
           mkdir -p "$RUNNER_TEMP/signing"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/baladi-release.keystore"
-          test -s "$RUNNER_TEMP/signing/baladi-release.keystore"
-          keytool -list -keystore "$RUNNER_TEMP/signing/baladi-release.keystore" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/baladi-release.keystore"; then
+            echo "Signing validation failed: ANDROID_KEYSTORE_BASE64 is not valid Base64."
+            exit 1
+          fi
+          if [ ! -s "$RUNNER_TEMP/signing/baladi-release.keystore" ]; then
+            echo "Signing validation failed: decoded keystore file is empty."
+            exit 1
+          fi
+          echo "Checking keystore password and alias..."
+          if ! keytool -list -keystore "$RUNNER_TEMP/signing/baladi-release.keystore" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "Signing validation failed: keystore password or key alias is incorrect, or the keystore file is invalid."
+            exit 1
+          fi
           echo "Release signing material and Firebase configuration validated."
 
       - name: Configure Godot release signing
