@@ -180,6 +180,7 @@ var current_stage_button: Button
 var stage_jump_button: Button
 var proverb_floating_button: Button
 var proverb_floating_tween: Tween
+var active_proverb_game: Node
 var stage_jump_tween: Tween
 var stage_touch_active := false
 var stage_touch_start_y := 0.0
@@ -2141,13 +2142,18 @@ func _open_proverb_game() -> void:
 	if proverb_script == null:
 		_set_status("بخش بازی ضرب‌المثل بارگذاری نشد.", RED)
 		return
-	var proverb_game: Control = proverb_script.new()
+	current_page = "proverb_game"
+	var proverb_game = proverb_script.new()
+	active_proverb_game = proverb_game
 	proverb_game.z_index = 180
-	proverb_game.closed.connect(func():
-		proverb_game.queue_free()
-		_show_map()
-	)
+	proverb_game.connect("closed", _close_proverb_game)
 	add_child(proverb_game)
+
+func _close_proverb_game() -> void:
+	if active_proverb_game != null and is_instance_valid(active_proverb_game):
+		active_proverb_game.queue_free()
+	active_proverb_game = null
+	_show_map()
 
 func _jump_to_current_stage() -> void:
 	if current_page != "map" or stage_scroll == null or not is_instance_valid(stage_scroll):
@@ -8116,6 +8122,9 @@ func _update_controls() -> void:
 		submit_button.disabled = _is_level_complete() or selected_word.is_empty()
 
 func _handle_back_request() -> void:
+	if current_page == "proverb_game":
+		_close_proverb_game()
+		return
 	if back_confirm == null or not is_instance_valid(back_confirm):
 		return
 	if back_confirm.visible:
