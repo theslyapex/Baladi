@@ -69,6 +69,10 @@ jobs:
           printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Fq '"project_id": "baladi-game"'
           printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Fq '"package_name": "ir.alishams.baladi"'
           printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Fq '"project_number": "473411798857"'
+          if [ "$ANDROID_KEY_PASSWORD" != "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "Godot release export requires matching keystore and key passwords."
+            exit 1
+          fi
           mkdir -p "$RUNNER_TEMP/signing"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/baladi-release.keystore"
           test -s "$RUNNER_TEMP/signing/baladi-release.keystore"
