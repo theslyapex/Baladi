@@ -124,6 +124,7 @@ var duel_found_words: Array = []
 var duel_submission_pending := false
 var duel_poll_timer: Timer
 var duel_poll_busy := false
+var duel_waiting_message_label: Label
 var crop_source_image: Image
 var crop_viewport: Control
 var crop_texture_rect: TextureRect
@@ -2902,7 +2903,7 @@ func _refresh_duel_round() -> void:
 		_show_duel_result(_duel_winner_id(state), int(state.get("winner_elapsed_ms", 0)))
 		return
 	if bool(state.get("waiting_for_opponent", false)):
-		_show_duel_waiting()
+		_show_duel_waiting(int(state.get("remaining_wait_seconds", 600)))
 		return
 	duel_round_number = int(state.get("current_round", 1))
 	duel_current_letters = state.get("letters", [])
@@ -2927,9 +2928,11 @@ func _poll_duel_status() -> void:
 		var state: Dictionary = result.get("state", {})
 		if str(state.get("status", "")) == "completed":
 			_show_duel_result(_duel_winner_id(state), int(state.get("winner_elapsed_ms", 0)))
+		elif bool(state.get("waiting_for_opponent", false)) and current_page == "duel_waiting":
+			_update_duel_waiting_countdown(int(state.get("remaining_wait_seconds", 0)))
 	duel_poll_busy = false
 
-func _show_duel_waiting() -> void:
+func _show_duel_waiting(remaining_seconds: int = 600) -> void:
 	current_page = "duel_waiting"
 	_clear_content()
 	var waiting_card := _panel(GOLD)
@@ -2943,15 +2946,23 @@ func _show_duel_waiting() -> void:
 	title.add_theme_font_size_override("font_size", 25)
 	title.add_theme_color_override("font_color", GOLD)
 	waiting_stack.add_child(title)
-	var message := Label.new()
-	message.text = "تو هر ۱۰ مرحله را کامل کردی. تا یک ثانیه فرصت داریم نتیجه نهایی و احتمال مساوی را مشخص کنیم."
-	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	message.add_theme_color_override("font_color", CREAM)
-	waiting_stack.add_child(message)
+	duel_waiting_message_label = Label.new()
+	duel_waiting_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	duel_waiting_message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	duel_waiting_message_label.add_theme_color_override("font_color", CREAM)
+	waiting_stack.add_child(duel_waiting_message_label)
+	_update_duel_waiting_countdown(remaining_seconds)
 	var back := _make_button("بازگشت به نقشه", Color("#203e38"), CREAM)
 	back.pressed.connect(_leave_duel_to_map)
 	content_box.add_child(back)
+
+func _update_duel_waiting_countdown(remaining_seconds: int) -> void:
+	if duel_waiting_message_label == null or not is_instance_valid(duel_waiting_message_label):
+		return
+	var safe_seconds := maxi(0, remaining_seconds)
+	var minutes := int(safe_seconds / 60)
+	var seconds := safe_seconds % 60
+	duel_waiting_message_label.text = "هر ۱۰ مرحله را کامل کردی. حریف برای تمام کردن مسابقه ۱۰ دقیقه فرصت دارد.\nزمان باقی‌مانده: %02d:%02d\nاگر تا پایان مهلت مسابقه را تمام نکند، پیروزی به نام تو ثبت می‌شود." % [minutes, seconds]
 
 func _duel_winner_id(result: Dictionary) -> String:
 	if bool(result.get("is_draw", false)):
