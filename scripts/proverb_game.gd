@@ -447,7 +447,7 @@ func _show_puzzle(level_id: int) -> void:
 	letter_buttons.clear()
 	proverb_revealed_tiles.clear()
 	proverb_revealed_positions.clear()
-	hint_visible = true
+	hint_visible = false
 	_clear_body()
 
 	var progress_panel := _panel(GOLD)
@@ -740,12 +740,7 @@ func _build_extra_hint() -> String:
 		example = "مثال: وقتی با یک تصمیم عجولانه می‌خواهی از دردسر بیرون بیایی اما مسئله بزرگ‌تری می‌سازی، مفهوم این ضرب‌المثل به کار می‌آید."
 	elif meaning.contains("دیگران") or meaning.contains("آدم‌ها") or meaning.contains("مردم"):
 		example = "مثال: در رابطه با دیگران، رفتار و انتخاب هر فرد می‌تواند پیامدهایی داشته باشد که دوباره به خودش یا اطرافیانش برمی‌گردد."
-	return "توضیح بیشتر درباره «%s»:
-%s
-
-%s
-
-به جای حدس زدن از روی یک حرف، مفهوم مثال را با پیام اصلی ضرب‌المثل تطبیق بده." % [proverb, meaning, example]
+	return "توضیح بیشتر درباره «%s»:\\n%s\\n\\n%s\\n\\nبه جای حدس زدن از روی یک حرف، مفهوم مثال را با پیام اصلی ضرب‌المثل تطبیق بده." % [proverb, meaning, example]
 
 
 func _refresh_proverb_coin_balance() -> void:
