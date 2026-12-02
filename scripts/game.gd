@@ -31,6 +31,7 @@ const LEVELS_PATH := "res://data/levels/levels.json"
 const BONUS_DICTIONARY_PATH := "res://data/dictionary/bonus_words.json"
 const SAVE_PATH_PREFIX := "user://baladi_save_"
 const PENDING_BAZAAR_PATH := "user://baladi_pending_bazaar.cfg"
+const TUTORIAL_STATE_PATH := "user://baladi_tutorial_state.cfg"
 const BG := Color("#0b211f")
 const PANEL := Color("#153a34")
 const PANEL_ALT := Color("#1d4b41")
@@ -181,6 +182,14 @@ var stage_jump_button: Button
 var proverb_floating_button: Button
 var proverb_floating_tween: Tween
 var proverb_floating_hint: PanelContainer
+var tutorial_overlay: Control
+var tutorial_icon_label: Label
+var tutorial_title_label: Label
+var tutorial_body_label: Label
+var tutorial_step_label: Label
+var tutorial_back_button: Button
+var tutorial_next_button: Button
+var tutorial_page_index := 0
 var proverb_hint_tween: Tween
 var active_proverb_game: Node
 var stage_jump_tween: Tween
@@ -269,6 +278,7 @@ func _ready() -> void:
 	if restored:
 		print("[Baladi] Saved account restored; starting game session.")
 		await _enter_game()
+		_maybe_show_first_time_tutorial()
 	else:
 		print("[Baladi] No saved account; showing sign-in screen.")
 		_show_auth()
@@ -1598,6 +1608,7 @@ func _on_login_pressed() -> void:
 		auth_status_label.add_theme_color_override("font_color", RED)
 		return
 	await _enter_game()
+	_maybe_show_first_time_tutorial()
 
 func _on_signup_pressed() -> void:
 	startup_action_taken = true
@@ -1611,14 +1622,177 @@ func _on_signup_pressed() -> void:
 		auth_status_label.text = str(result.get("error", "ساخت حساب انجام نشد."))
 		auth_status_label.add_theme_color_override("font_color", RED)
 		return
+	_set_tutorial_pending_email(auth_email_input.text.strip_edges())
 	if result.get("confirmed", false):
 		await _enter_game()
 		var name_result: Dictionary = await CloudAccount.update_profile_name(auth_name_input.text.strip_edges())
 		if name_result.get("ok", false):
 			_apply_cloud_profile(name_result.get("profile", {}))
+		_maybe_show_first_time_tutorial()
 	else:
 		auth_status_label.text = "اگر با این ایمیل قبلاً حساب ساخته‌ای، از «ورود به حساب» استفاده کن. اگر حساب جدید می‌سازی، صندوق ورودی و هرزنامه را برای پیام تأیید بررسی کن."
 		auth_status_label.add_theme_color_override("font_color", MUTED)
+
+func _set_tutorial_pending_email(email: String) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(TUTORIAL_STATE_PATH)
+	cfg.set_value("tutorial", "pending_email", email.strip_edges().to_lower())
+	cfg.save(TUTORIAL_STATE_PATH)
+
+
+func _maybe_show_first_time_tutorial() -> void:
+	if guest_mode or not CloudAccount.is_authenticated() or CloudAccount.user_id.is_empty():
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(TUTORIAL_STATE_PATH)
+	var completed_key := "completed_" + CloudAccount.user_id
+	if bool(cfg.get_value("tutorial", completed_key, false)):
+		return
+	var pending_email := str(cfg.get_value("tutorial", "pending_email", "")).to_lower()
+	if pending_email.is_empty() or pending_email != CloudAccount.user_email.to_lower():
+		return
+	_show_first_time_tutorial()
+
+
+func _show_first_time_tutorial() -> void:
+	if tutorial_overlay != null and is_instance_valid(tutorial_overlay):
+		return
+	tutorial_page_index = 0
+	var overlay := ColorRect.new()
+	overlay.name = "FirstTimeTutorialOverlay"
+	overlay.color = Color(0.015, 0.045, 0.04, 0.88)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.z_index = 240
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	tutorial_overlay = overlay
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.offset_left = 16
+	center.offset_right = -16
+	center.offset_top = 18
+	center.offset_bottom = -18
+	overlay.add_child(center)
+
+	var card := _panel(GOLD)
+	card.custom_minimum_size = Vector2(320, 0)
+	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	center.add_child(card)
+
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	card.add_child(body)
+
+	var welcome := Label.new()
+	welcome.text = "راهنمای شروع بلدی؟"
+	welcome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	welcome.add_theme_font_size_override("font_size", 13)
+	welcome.add_theme_color_override("font_color", MUTED)
+	body.add_child(welcome)
+
+	tutorial_icon_label = Label.new()
+	tutorial_icon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tutorial_icon_label.add_theme_font_size_override("font_size", 42)
+	tutorial_icon_label.add_theme_color_override("font_color", GOLD)
+	body.add_child(tutorial_icon_label)
+
+	tutorial_title_label = Label.new()
+	tutorial_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tutorial_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tutorial_title_label.add_theme_font_size_override("font_size", 22)
+	tutorial_title_label.add_theme_color_override("font_color", GOLD)
+	body.add_child(tutorial_title_label)
+
+	tutorial_body_label = Label.new()
+	tutorial_body_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tutorial_body_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tutorial_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tutorial_body_label.custom_minimum_size = Vector2(0, 112)
+	tutorial_body_label.add_theme_font_size_override("font_size", 15)
+	tutorial_body_label.add_theme_color_override("font_color", CREAM)
+	body.add_child(tutorial_body_label)
+
+	tutorial_step_label = Label.new()
+	tutorial_step_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tutorial_step_label.add_theme_font_size_override("font_size", 12)
+	tutorial_step_label.add_theme_color_override("font_color", MUTED)
+	body.add_child(tutorial_step_label)
+
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	body.add_child(actions)
+
+	var skip_button := _make_button("رد کردن آموزش", Color("#344a43"), CREAM)
+	skip_button.custom_minimum_size.y = 46
+	skip_button.add_theme_font_size_override("font_size", 12)
+	skip_button.pressed.connect(_finish_first_time_tutorial)
+	actions.add_child(skip_button)
+
+	tutorial_back_button = _make_button("قبلی", Color("#385b75"), CREAM)
+	tutorial_back_button.custom_minimum_size.y = 46
+	tutorial_back_button.pressed.connect(func():
+		tutorial_page_index = maxi(0, tutorial_page_index - 1)
+		_update_first_time_tutorial_page()
+	)
+	actions.add_child(tutorial_back_button)
+
+	tutorial_next_button = _make_button("بعدی", Color("#287c68"), CREAM)
+	tutorial_next_button.custom_minimum_size.y = 46
+	tutorial_next_button.pressed.connect(func():
+		if tutorial_page_index >= 4:
+			_finish_first_time_tutorial()
+		else:
+			tutorial_page_index += 1
+			_update_first_time_tutorial_page()
+	)
+	actions.add_child(tutorial_next_button)
+
+	card.modulate.a = 0.0
+	card.scale = Vector2(0.94, 0.94)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(card, "modulate:a", 1.0, 0.24)
+	tween.tween_property(card, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_update_first_time_tutorial_page()
+
+
+func _update_first_time_tutorial_page() -> void:
+	if tutorial_title_label == null or not is_instance_valid(tutorial_title_label):
+		return
+	var steps := [
+		{"icon": "🧩", "title": "هدف بازی: کشف واژه‌ها", "body": "در هر مرحله چند واژه پنهان شده است. حروف درهم‌ریخته را با کشیدن انگشت و وصل‌کردن آن‌ها به ترتیب کنار هم قرار بده تا واژه‌ها را پیدا کنی."},
+		{"icon": "🔤", "title": "چطور واژه بسازی؟", "body": "انگشتت را روی حروف بکش و مسیر واژه را کامل کن. واژه‌های درست در صفحه پاسخ‌ها ثبت می‌شوند. با پیدا کردن همه واژه‌های اصلی، مرحله را به پایان می‌رسانی."},
+		{"icon": "💡", "title": "راهنما و سکه‌ها", "body": "اگر گیر کردی، دکمه «راهنماها» را بزن. راهنماهای مختلف به پیدا کردن واژه یا حروف کمک می‌کنند و بعضی از آن‌ها سکه مصرف می‌کنند. هزینه هر راهنما پیش از استفاده نمایش داده می‌شود."},
+		{"icon": "🗺️", "title": "نقشه مراحل و پیشرفت", "body": "از نقشه، مرحله فعلی را انتخاب کن. هر ۲۰ مرحله یک سرزمین تازه است. مرحله‌های تکمیل‌شده با نشان مخصوص مشخص می‌شوند و با تکمیل هر فصل، یک الماس جایزه می‌گیری."},
+		{"icon": "🏆", "title": "جایزه‌ها و رقابت", "body": "با ورود روزانه، چرخ شانس و مأموریت‌ها سکه بگیر. از بخش گروه‌ها، گفت‌وگو، رتبه‌بندی و حریف‌یابی هم برای ارتباط و رقابت با بازیکنان دیگر استفاده کن. موفق باشی!"}
+	]
+	var step: Dictionary = steps[clampi(tutorial_page_index, 0, steps.size() - 1)]
+	tutorial_icon_label.text = str(step.get("icon", "🧩"))
+	tutorial_title_label.text = str(step.get("title", ""))
+	tutorial_body_label.text = str(step.get("body", ""))
+	tutorial_step_label.text = "آموزش %d از %d" % [tutorial_page_index + 1, steps.size()]
+	tutorial_back_button.disabled = tutorial_page_index == 0
+	tutorial_next_button.text = "شروع بازی" if tutorial_page_index == steps.size() - 1 else "بعدی"
+
+
+func _finish_first_time_tutorial() -> void:
+	if CloudAccount.is_authenticated() and not CloudAccount.user_id.is_empty():
+		var cfg := ConfigFile.new()
+		cfg.load(TUTORIAL_STATE_PATH)
+		cfg.set_value("tutorial", "completed_" + CloudAccount.user_id, true)
+		cfg.set_value("tutorial", "pending_email", "")
+		cfg.save(TUTORIAL_STATE_PATH)
+	if tutorial_overlay != null and is_instance_valid(tutorial_overlay):
+		tutorial_overlay.queue_free()
+	tutorial_overlay = null
+	tutorial_icon_label = null
+	tutorial_title_label = null
+	tutorial_body_label = null
+	tutorial_step_label = null
+	tutorial_back_button = null
+	tutorial_next_button = null
+
 
 func _apply_cloud_profile(profile: Dictionary) -> void:
 	coins = int(profile.get("coins", coins))
