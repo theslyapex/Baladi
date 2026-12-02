@@ -6073,7 +6073,6 @@ func _purchase_gold_name_star() -> void:
 		return
 	_apply_cloud_profile(result.get("profile", {}))
 	has_gold_star = true
-	_animate_coin_reward(0)
 	_set_status("ستاره طلایی خریداری شد و کنار نامت در بازی نمایش داده می‌شود.", GREEN)
 	_show_cosmetic_shop()
 
