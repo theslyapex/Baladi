@@ -396,14 +396,14 @@ Deno.serve(async (req: Request) => {
       const monthlyRows = monthly.data?.leaderboard || [];
       const monthlyIds = monthlyRows.map((item: any) => item.user_id).filter((id: string) => uuid(id));
       const { data: monthlyProfiles, error: monthlyProfilesError } = monthlyIds.length
-        ? await db.from("baladi_game_profiles").select("user_id,xp_total").in("user_id", monthlyIds)
+        ? await db.from("baladi_game_profiles").select("user_id,xp_total,has_gold_star").in("user_id", monthlyIds)
         : { data: [], error: null };
       if (monthlyProfilesError) throw monthlyProfilesError;
       const monthlyExperience = new Map((monthlyProfiles || []).map((profile: any) => [
-        profile.user_id, Math.min(500, Math.floor(Number(profile.xp_total || 0) / 1000) + 1)
+        profile.user_id, { experience_level: Math.min(500, Math.floor(Number(profile.xp_total || 0) / 1000) + 1), has_gold_star: Boolean(profile.has_gold_star) }
       ]));
       const monthlyWithLevels = monthlyRows.map((item: any) => ({
-        ...item, experience_level: monthlyExperience.get(item.user_id) || 1
+        ...item, ...(monthlyExperience.get(item.user_id) || { experience_level: 1, has_gold_star: false })
       }));
 
       const { data, error } = await db.from("baladi_game_profiles")
