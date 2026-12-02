@@ -7187,18 +7187,19 @@ func _init_audio() -> void:
 	add_child(praise_player)
 	praise_streams.clear()
 	for voice_path in ["res://assets/audio/voice/praise_01.mp3", "res://assets/audio/voice/praise_02.mp3", "res://assets/audio/voice/praise_03.mp3"]:
-		if not FileAccess.file_exists(voice_path):
-			push_error("[Baladi][Praise] File missing: " + voice_path)
-			continue
-		# Load through Godot's ResourceLoader so Android uses the imported MP3
-		# resource packed into the APK/PCK (the original source file is not exported).
+		# Do not use FileAccess.file_exists() here: Android exports contain the
+		# imported Godot resource, not necessarily the original source MP3 file.
+		# ResourceLoader resolves the import remap and loads the packed resource.
 		var voice_resource: Resource = ResourceLoader.load(voice_path)
+		if voice_resource == null:
+			push_error("[Baladi][Praise] ResourceLoader could not load: " + voice_path)
+			continue
 		var voice_stream := voice_resource as AudioStreamMP3
 		if voice_stream != null and voice_stream.get_length() > 0.0:
 			praise_streams.append(voice_stream)
 			print("[Baladi][Praise] Imported MP3 ready: %s (%.2f sec)." % [voice_path, voice_stream.get_length()])
 		else:
-			push_error("[Baladi][Praise] Imported MP3 resource unavailable or invalid: " + voice_path)
+			push_error("[Baladi][Praise] Loaded resource is not a valid AudioStreamMP3: %s (type=%s)." % [voice_path, voice_resource.get_class()])
 	if praise_streams.size() != 3:
 		push_warning("[Baladi][Praise] Expected 3 clips, loaded %d." % praise_streams.size())
 	else:
