@@ -5968,7 +5968,7 @@ func _show_cosmetic_shop() -> void:
 			star_preview.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 			star_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			body.add_child(star_preview)
-			_set_icons8_texture_rect_icon(star_preview, "icons8_gold_name_star", "https://img.icons8.com/3d-fluency/96/coins.png")
+			_set_icons8_texture_rect_icon(star_preview, "icons8_gold_name_star", "https://img.icons8.com/3d-fluency/96/star.png")
 		elif item_kind == "frame":
 			var frame_preview := _build_avatar_widget("", item_id, 108)
 			body.add_child(frame_preview)
