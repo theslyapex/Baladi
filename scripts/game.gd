@@ -178,6 +178,8 @@ var auth_mode_toggle_button: Button
 var stage_scroll: ScrollContainer
 var current_stage_button: Button
 var stage_jump_button: Button
+var proverb_floating_button: Button
+var proverb_floating_tween: Tween
 var stage_jump_tween: Tween
 var stage_touch_active := false
 var stage_touch_start_y := 0.0
@@ -1320,6 +1322,10 @@ func _clear_content() -> void:
 		stage_jump_tween.kill()
 	if stage_jump_button != null and is_instance_valid(stage_jump_button):
 		stage_jump_button.visible = false
+	if proverb_floating_button != null and is_instance_valid(proverb_floating_button):
+		proverb_floating_button.visible = false
+	if proverb_floating_tween != null and proverb_floating_tween.is_valid():
+		proverb_floating_tween.kill()
 	if bottom_nav_panel != null and is_instance_valid(bottom_nav_panel):
 		bottom_nav_panel.visible = current_page != "auth"
 		_refresh_bottom_nav()
@@ -2022,6 +2028,7 @@ func _show_map() -> void:
 	_add_stage_jump_button()
 
 func _add_stage_jump_button() -> void:
+	_add_proverb_floating_button()
 	if current_stage_button == null or not is_instance_valid(current_stage_button):
 		return
 	if stage_jump_button != null and is_instance_valid(stage_jump_button):
@@ -2076,6 +2083,69 @@ func _add_stage_jump_button() -> void:
 	stage_jump_tween.set_loops()
 	stage_jump_tween.tween_property(stage_jump_button, "scale", Vector2(1.035, 1.035), 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	stage_jump_tween.tween_property(stage_jump_button, "scale", Vector2.ONE, 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _add_proverb_floating_button() -> void:
+	if proverb_floating_button != null and is_instance_valid(proverb_floating_button):
+		proverb_floating_button.queue_free()
+	proverb_floating_button = Button.new()
+	proverb_floating_button.name = "FloatingProverbGameButton"
+	proverb_floating_button.tooltip_text = "بازی ضرب‌المثل فارسی · ۱۰۰ مرحله"
+	proverb_floating_button.custom_minimum_size = Vector2(68, 68)
+	proverb_floating_button.size = Vector2(68, 68)
+	proverb_floating_button.anchor_left = 1.0
+	proverb_floating_button.anchor_right = 1.0
+	proverb_floating_button.anchor_top = 1.0
+	proverb_floating_button.anchor_bottom = 1.0
+	proverb_floating_button.offset_left = -86
+	proverb_floating_button.offset_right = -18
+	proverb_floating_button.offset_top = -228
+	proverb_floating_button.offset_bottom = -160
+	proverb_floating_button.z_index = 91
+	proverb_floating_button.focus_mode = Control.FOCUS_NONE
+	proverb_floating_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	proverb_floating_button.expand_icon = true
+	proverb_floating_button.add_theme_constant_override("icon_max_width", 44)
+	var bubble_style := StyleBoxFlat.new()
+	bubble_style.bg_color = Color("#236b58")
+	bubble_style.border_color = Color("#e8c879")
+	bubble_style.set_border_width_all(2)
+	bubble_style.set_corner_radius_all(34)
+	bubble_style.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
+	bubble_style.shadow_size = 12
+	bubble_style.shadow_offset = Vector2(0, 4)
+	proverb_floating_button.add_theme_stylebox_override("normal", bubble_style)
+	var bubble_hover := bubble_style.duplicate()
+	bubble_hover.bg_color = Color("#2d8068")
+	bubble_hover.shadow_size = 16
+	proverb_floating_button.add_theme_stylebox_override("hover", bubble_hover)
+	var bubble_pressed := bubble_style.duplicate()
+	bubble_pressed.bg_color = Color("#174f43")
+	bubble_pressed.shadow_size = 4
+	proverb_floating_button.add_theme_stylebox_override("pressed", bubble_pressed)
+	proverb_floating_button.pressed.connect(_open_proverb_game)
+	add_child(proverb_floating_button)
+	_set_icons8_home_button_icon(proverb_floating_button, "icons8_floating_proverb_game", "https://img.icons8.com/3d-fluency/96/quote.png")
+	proverb_floating_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	proverb_floating_tween = create_tween().set_loops()
+	proverb_floating_tween.tween_property(proverb_floating_button, "scale", Vector2(1.06, 1.06), 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	proverb_floating_tween.tween_property(proverb_floating_button, "scale", Vector2.ONE, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _open_proverb_game() -> void:
+	if proverb_floating_button != null and is_instance_valid(proverb_floating_button):
+		proverb_floating_button.visible = false
+	if stage_jump_button != null and is_instance_valid(stage_jump_button):
+		stage_jump_button.visible = false
+	var proverb_script = load("res://scripts/proverb_game.gd")
+	if proverb_script == null:
+		_set_status("بخش بازی ضرب‌المثل بارگذاری نشد.", RED)
+		return
+	var proverb_game: Control = proverb_script.new()
+	proverb_game.z_index = 180
+	proverb_game.closed.connect(func():
+		proverb_game.queue_free()
+		_show_map()
+	)
+	add_child(proverb_game)
 
 func _jump_to_current_stage() -> void:
 	if current_page != "map" or stage_scroll == null or not is_instance_valid(stage_scroll):
