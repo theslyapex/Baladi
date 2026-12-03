@@ -182,6 +182,8 @@ var legal_return_to_auth := false
 var auth_login_button: Button
 var auth_mode_toggle_button: Button
 var stage_scroll: ScrollContainer
+var page_content_scroll: ScrollContainer
+var sticker_picker_scroll: ScrollContainer
 var current_stage_button: Button
 var stage_jump_button: Button
 var proverb_floating_button: Button
@@ -1222,6 +1224,7 @@ func _build_base() -> void:
 	content_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	content_scroll.size_flags_stretch_ratio = 1.0
 	page_box.add_child(content_scroll)
+	page_content_scroll = content_scroll
 
 	content_box = VBoxContainer.new()
 	content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4874,6 +4877,7 @@ func _show_sticker_picker() -> void:
 	premium_shop_button.pressed.connect(_show_global_sticker_picker)
 	shell.add_child(premium_shop_button)
 	var scroll := ScrollContainer.new()
+	sticker_picker_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -7797,19 +7801,6 @@ func _finish_trace() -> void:
 	if not selected_word.is_empty():
 		_submit_word()
 
-func _find_scroll_container_at(node: Node, point: Vector2) -> ScrollContainer:
-	var best: ScrollContainer = null
-	if node is ScrollContainer:
-		var candidate := node as ScrollContainer
-		if candidate.is_visible_in_tree() and candidate.get_global_rect().has_point(point):
-			best = candidate
-	for child in node.get_children():
-		var found := _find_scroll_container_at(child, point)
-		if found != null:
-			if best == null or found.get_global_rect().get_area() < best.get_global_rect().get_area():
-				best = found
-	return best
-
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_ESCAPE or event.keycode == KEY_BACK):
 		call_deferred("_handle_back_request")
@@ -7821,7 +7812,15 @@ func _input(event: InputEvent) -> void:
 	if current_page != "avatar_crop":
 		if event is InputEventScreenTouch:
 			if event.pressed:
-				page_touch_scroll = _find_scroll_container_at(get_tree().root, event.position)
+				# Resolve only the three scroll views owned by the active UI. Walking the
+				# entire scene tree for every touch made Release input unnecessarily costly.
+				page_touch_scroll = null
+				if is_instance_valid(sticker_picker_scroll) and sticker_picker_scroll.is_visible_in_tree() and sticker_picker_scroll.get_global_rect().has_point(event.position):
+					page_touch_scroll = sticker_picker_scroll
+				elif is_instance_valid(chat_scroll_container) and chat_scroll_container.is_visible_in_tree() and chat_scroll_container.get_global_rect().has_point(event.position):
+					page_touch_scroll = chat_scroll_container
+				elif is_instance_valid(page_content_scroll) and page_content_scroll.is_visible_in_tree() and page_content_scroll.get_global_rect().has_point(event.position):
+					page_touch_scroll = page_content_scroll
 				page_touch_active = page_touch_scroll != null
 				page_touch_scrolling = false
 				page_touch_start = event.position
