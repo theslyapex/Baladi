@@ -1,0 +1,136 @@
+name: Build Bazaar-Signed Compatibility APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [iap-bazaar-328]
+    paths:
+      - '.github/workflows/android-compatibility.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baladi-android-compatibility-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.7.2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Validate secrets and configure Bazaar signing for Debug template
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in GOOGLE_SERVICES_JSON ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            test -n "${!name:-}" || { echo "Missing secret: $name"; exit 1; }
+          done
+          printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Fq '"project_id": "baladi-game"'
+          printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Fq '"package_name": "ir.alishams.baladi"'
+          printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Fq '"project_number": "473411798857"'
+          test "$ANDROID_KEY_PASSWORD" = "$ANDROID_KEYSTORE_PASSWORD"
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/baladi-release.keystore"
+          keytool -list -keystore "$RUNNER_TEMP/signing/baladi-release.keystore" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/signing/baladi-release.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=$ANDROID_KEY_ALIAS"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "Bazaar signing key configured for the Debug export template."
+
+      - name: Build Android plugin variants
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          gradle --no-daemon :plugin:assembleDebug :plugin:assembleRelease
+          mkdir -p addons/baladi_media_picker/bin/debug addons/baladi_media_picker/bin/release
+          cp plugin/build/outputs/aar/BaladiMediaPicker-debug.aar addons/baladi_media_picker/bin/debug/
+          cp plugin/build/outputs/aar/BaladiMediaPicker-release.aar addons/baladi_media_picker/bin/release/
+
+      - name: Prepare Java downloader
+        run: |
+          cat > /tmp/Download.java <<'EOF'
+          import java.net.URI;
+          import java.nio.file.Files;
+          import java.nio.file.Path;
+          import java.nio.file.StandardCopyOption;
+          public class Download {
+            public static void main(String[] args) throws Exception {
+              try (var input = URI.create(args[0]).toURL().openStream()) {
+                Files.copy(input, Path.of(args[1]), StandardCopyOption.REPLACE_EXISTING);
+              }
+            }
+          }
+          EOF
+          javac /tmp/Download.java
+
+      - name: Install Godot 4.7.2 export templates
+        run: |
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          java -cp /tmp Download "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz" /tmp/godot-templates.tpz
+          mkdir -p /tmp/godot-templates
+          (cd /tmp/godot-templates && jar xf /tmp/godot-templates.tpz)
+          find /tmp/godot-templates -type f \( -name 'android_debug.apk' -o -name 'android_release.apk' -o -name 'android_source.zip' \) -exec cp {} "$HOME/.local/share/godot/export_templates/4.7.2.stable/" \;
+          test -s "$HOME/.local/share/godot/export_templates/4.7.2.stable/android_debug.apk"
+          test -s "$HOME/.local/share/godot/export_templates/4.7.2.stable/android_source.zip"
+
+      - name: Download Estedad font
+        run: |
+          mkdir -p assets/fonts build
+          java -cp /tmp Download "https://raw.githubusercontent.com/aminabedi68/Estedad/master/fonts/variable/Estedad%5Bwght%5D.ttf" assets/fonts/Estedad.ttf
+          test -s assets/fonts/Estedad.ttf
+
+      - name: Import and validate project
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit
+          godot --headless --path . --script res://scripts/validate_game.gd
+          godot --headless --path . --script res://scripts/validate_levels.gd
+          godot --headless --path . --quit-after 5 2>&1 | tee /tmp/baladi-startup.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR: Failed to load' /tmp/baladi-startup.log; then
+            exit 1
+          fi
+
+      - name: Export Bazaar-signed APK using the working Debug template
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i 's#^version/code=.*#version/code=330#' export_presets.cfg
+          sed -i 's#^version/name=.*#version/name="1.0.2"#' export_presets.cfg
+          godot --headless --path . --install-android-build-template --export-debug "Android" build/baladi-1.0.2-compatibility.apk
+          test -s build/baladi-1.0.2-compatibility.apk
+          SDK_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$SDK_BUILD_TOOLS/aapt" dump badging build/baladi-1.0.2-compatibility.apk | tee /tmp/baladi-badging.txt
+          grep -Fq "package: name='ir.alishams.baladi' versionCode='330' versionName='1.0.2'" /tmp/baladi-badging.txt
+          "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs build/baladi-1.0.2-compatibility.apk
+
+      - name: Upload compatibility APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: baladi-1.0.2-bazaar-signed-debug-template
+          path: build/baladi-1.0.2-compatibility.apk
+          if-no-files-found: error
