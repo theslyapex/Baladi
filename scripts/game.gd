@@ -1261,17 +1261,20 @@ func _show_settings() -> void:
 	var faq := _make_button("پرسش‌های متداول", Color("#385b75"), CREAM)
 	faq.pressed.connect(_show_game_faq)
 	content_box.add_child(faq)
-	var coins_button := _make_button("درخواست خرید سکه · هر ۱۰۰۰ سکه ۸٬۹۰۰ تومان", Color("#765a31"), CREAM)
+	var coins_button := _make_button("خرید سکه و الماس از فروشگاه", Color("#765a31"), CREAM)
 	coins_button.pressed.connect(func(): OS.shell_open("https://alishams.ir/game-coins.html"))
 	content_box.add_child(coins_button)
 	var diamond_panel := _panel(Color("#55c6b5"))
 	content_box.add_child(diamond_panel)
 	var diamond_text := Label.new()
-	diamond_text.text = "الماس‌های تو: %d\nبا هر فصل کامل، یک الماس می‌گیری. اولین تغییر نام رایگان است و دفعات بعد یک الماس هزینه دارد." % diamonds
+	diamond_text.text = "الماس‌های تو: %d\nبا تکمیل هر فصل یک الماس می‌گیری. اولین تغییر نام رایگان است و دفعات بعد یک الماس هزینه دارد." % diamonds
 	diamond_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	diamond_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	diamond_text.add_theme_color_override("font_color", CREAM)
 	diamond_panel.add_child(diamond_text)
+	var diamond_store_button := _make_button("خرید بسته ۱۰ الماسی · ۹۹٬۰۰۰ تومان", Color("#287c68"), CREAM)
+	diamond_store_button.pressed.connect(func(): OS.shell_open("https://alishams.ir/game-coins.html?product_type=diamonds"))
+	diamond_panel.add_child(diamond_store_button)
 	var delete_button := _make_button("حذف حساب بازی و اطلاعات آن", Color("#713e3b"), CREAM)
 	delete_button.pressed.connect(_confirm_delete_game_account)
 	content_box.add_child(delete_button)
@@ -1318,7 +1321,7 @@ func _show_game_faq() -> void:
 	var questions := [
 		["چطور الماس بگیرم؟", "با تکمیل هر فصل ۲۰ مرحله‌ای، یک الماس به حسابت اضافه می‌شود."],
 		["تغییر نام چقدر هزینه دارد؟", "اولین بار رایگان است. از بار دوم، هر بار یک الماس مصرف می‌شود."],
-		["سکه را چطور بخرم؟", "از تنظیمات وارد صفحه خرید سکه در وب‌سایت علی شمس شو. هر ۱۰۰۰ سکه ۸٬۹۰۰ تومان است."],
+		["سکه و الماس را چطور بخرم؟", "از تنظیمات وارد فروشگاه سکه و الماس در وب‌سایت علی شمس شو. بسته ۱۰ الماسی ۹۹٬۰۰۰ تومان است و قیمت بسته‌های سکه در همان صفحه نمایش داده می‌شود."],
 		["پیشرفت مهمان ذخیره می‌شود؟", "بله، روی همان دستگاه ذخیره می‌شود؛ اما به حساب آنلاین منتقل نمی‌شود."],
 		["اگر بازی را حذف کنم چه می‌شود؟", "پیشرفت مهمان ممکن است از بین برود. برای همگام‌سازی دائمی از حساب کاربری استفاده کن."]
 	]
@@ -2722,7 +2725,7 @@ func _show_global_sticker_picker() -> void:
 	heading.add_theme_font_size_override("font_size", 23)
 	heading.add_theme_color_override("font_color", GOLD)
 	content_box.add_child(heading)
-	var coin_topup := _make_button("خرید سکه · هر ۱٬۰۰۰ سکه ۸٬۹۰۰ تومان", Color("#765a31"), CREAM)
+	var coin_topup := _make_button("خرید سکه و الماس", Color("#765a31"), CREAM)
 	coin_topup.custom_minimum_size = Vector2(0, 52)
 	coin_topup.pressed.connect(func(): OS.shell_open("https://alishams.ir/game-coins.html"))
 	content_box.add_child(coin_topup)
