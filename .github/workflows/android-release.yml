@@ -103,16 +103,20 @@ jobs:
           fi
           echo "Release signing material and Firebase configuration validated."
 
-      - name: Configure Godot release signing
+      - name: Configure Godot signing
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           {
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/signing/baladi-release.keystore"
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$ANDROID_KEY_ALIAS"
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            # Sign the compatibility Debug-template APK with the same Bazaar key,
+            # so it can update the installed Bazaar-signed app without data loss.
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/signing/baladi-release.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=$ANDROID_KEY_ALIAS"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
           } >> "$GITHUB_ENV"
 
       - name: Build Baladi media picker Android plugin
@@ -195,4 +199,24 @@ jobs:
         with:
           name: baladi-1.0.1-bazaar-release
           path: build/baladi-1.0.1-release.apk
+          if-no-files-found: error
+
+      - name: Export Bazaar-signed compatibility APK using working Debug template
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i 's#^version/code=.*#version/code=330#' export_presets.cfg
+          sed -i 's#^version/name=.*#version/name="1.0.2"#' export_presets.cfg
+          godot --headless --path . --install-android-build-template --export-debug "Android" build/baladi-1.0.2-compatibility.apk
+          test -s build/baladi-1.0.2-compatibility.apk
+          SDK_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$SDK_BUILD_TOOLS/aapt" dump badging build/baladi-1.0.2-compatibility.apk | tee /tmp/baladi-compatibility-badging.txt
+          grep -Fq "package: name='ir.alishams.baladi' versionCode='330' versionName='1.0.2'" /tmp/baladi-compatibility-badging.txt
+          "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs build/baladi-1.0.2-compatibility.apk
+
+      - name: Upload Bazaar-signed compatibility APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: baladi-1.0.2-bazaar-signed-debug-template
+          path: build/baladi-1.0.2-compatibility.apk
           if-no-files-found: error
