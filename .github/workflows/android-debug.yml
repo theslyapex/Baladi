@@ -23,6 +23,9 @@ on:
       - 'export_presets.cfg'
       - '.github/workflows/android-debug.yml'
 
+permissions:
+  contents: write
+
 concurrency:
   group: baladi-android-${{ github.ref }}
   cancel-in-progress: true
@@ -162,6 +165,14 @@ jobs:
                   raise SystemExit(f"Unexpected launcher icon output: {check.format} {check.size}")
           print("Launcher icon normalized to a valid 512x512 PNG.")
           PY
+          if ! git diff --quiet -- assets/icons/app_icon.png; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add assets/icons/app_icon.png
+            git commit -m "Normalize launcher icon to a real PNG"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
 
       - name: Import project
         run: godot --headless --editor --path . --quit
