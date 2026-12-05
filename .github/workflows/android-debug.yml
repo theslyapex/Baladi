@@ -139,6 +139,11 @@ jobs:
       - name: Prepare build directory
         run: mkdir -p build
 
+      - name: Set up Python for image normalization
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Normalize launcher icon PNG
         shell: bash
         run: |
