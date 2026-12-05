@@ -139,37 +139,52 @@ jobs:
       - name: Prepare build directory
         run: mkdir -p build
 
-      - name: Set up Python for image normalization
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
       - name: Normalize launcher icon PNG
         shell: bash
         run: |
           set -euo pipefail
-          python -m pip install --quiet Pillow
-          python - <<'PY'
-          from pathlib import Path
-          from PIL import Image, ImageOps
-          path = Path("assets/icons/app_icon.png")
-          with Image.open(path) as source:
-              print(f"Launcher icon source format: {source.format}, size: {source.size}")
-              normalized = ImageOps.fit(
-                  source.convert("RGBA"),
-                  (512, 512),
-                  method=Image.Resampling.LANCZOS,
-                  centering=(0.5, 0.5),
-              )
-              normalized.save(path, format="PNG", optimize=True)
-          data = path.read_bytes()
-          if not data.startswith(bytes([137, 80, 78, 71, 13, 10, 26, 10])):
-              raise SystemExit("Launcher icon is not a valid PNG after normalization.")
-          with Image.open(path) as check:
-              if check.format != "PNG" or check.size != (512, 512):
-                  raise SystemExit(f"Unexpected launcher icon output: {check.format} {check.size}")
-          print("Launcher icon normalized to a valid 512x512 PNG.")
-          PY
+          cat > /tmp/normalize_launcher_icon.gd <<'GDSCRIPT'
+          extends SceneTree
+
+          func _initialize() -> void:
+              var source_path := "res://assets/icons/app_icon.png"
+              var source_bytes := FileAccess.get_file_as_bytes(source_path)
+              if source_bytes.is_empty():
+                  push_error("Launcher icon source is missing or empty.")
+                  quit(1)
+                  return
+
+              var image := Image.new()
+              var error := image.load_jpg_from_buffer(source_bytes)
+              if error != OK:
+                  image = Image.new()
+                  error = image.load_png_from_buffer(source_bytes)
+              if error != OK or image.is_empty():
+                  push_error("Launcher icon is neither a readable JPEG nor PNG.")
+                  quit(1)
+                  return
+
+              print("Launcher icon decoded: ", image.get_width(), "x", image.get_height())
+              image.convert(Image.FORMAT_RGBA8)
+              image.resize(512, 512, Image.INTERPOLATE_LANCZOS)
+              var output_path := ProjectSettings.globalize_path(source_path)
+              error = image.save_png(output_path)
+              if error != OK:
+                  push_error("Could not save normalized launcher PNG: " + str(error))
+                  quit(1)
+                  return
+
+              var check_bytes := FileAccess.get_file_as_bytes(source_path)
+              var check_image := Image.new()
+              error = check_image.load_png_from_buffer(check_bytes)
+              if error != OK or check_image.get_width() != 512 or check_image.get_height() != 512:
+                  push_error("Normalized launcher icon failed PNG/512x512 validation.")
+                  quit(1)
+                  return
+              print("Launcher icon normalized and verified as a real 512x512 PNG.")
+              quit(0)
+          GDSCRIPT
+          godot --headless --path . --script /tmp/normalize_launcher_icon.gd
           if ! git diff --quiet -- assets/icons/app_icon.png; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
