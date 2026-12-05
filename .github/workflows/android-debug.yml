@@ -139,6 +139,15 @@ jobs:
       - name: Import project
         run: godot --headless --editor --path . --quit
 
+      - name: Validate generated sticker assets and launcher icon
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s assets/icons/app_icon.png
+          test "$(find assets/stickers/animated -maxdepth 1 -name '*.png' | wc -l)" -eq 50
+          test "$(find assets/stickers/animated -maxdepth 1 -name '*.json' | wc -l)" -eq 50
+          echo "Verified launcher icon and all 50 animated sticker sheets/metadata files."
+
       - name: Validate GDScript resources
         run: godot --headless --path . --script res://scripts/validate_game.gd
 
