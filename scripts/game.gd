@@ -4255,15 +4255,12 @@ func _refresh_global_chat() -> void:
 				sticker_style.content_margin_top = 8
 				sticker_style.content_margin_bottom = 8
 				sticker_panel.add_theme_stylebox_override("panel", sticker_style)
-				var sticker_art := TextureRect.new()
 				var sticker_asset_path := "assets/stickers/%s.svg" % sticker_id.trim_prefix("sticker_")
+				var sticker_key := ""
 				if sticker_id.begins_with("sticker_premium_"):
-					sticker_asset_path = "assets/stickers/premium/%s.svg" % sticker_id.trim_prefix("sticker_premium_")
-				sticker_art.texture = _load_sticker_texture(sticker_asset_path)
-				sticker_art.custom_minimum_size = Vector2(148, 148)
-				sticker_art.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-				sticker_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				sticker_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					sticker_key = sticker_id.trim_prefix("sticker_premium_")
+					sticker_asset_path = "assets/stickers/premium/%s.svg" % sticker_key
+				var sticker_art := _create_sticker_art(sticker_key, _load_sticker_texture(sticker_asset_path), Vector2(148, 148))
 				sticker_panel.add_child(sticker_art)
 				body.add_child(sticker_panel)
 			else:
@@ -4663,6 +4660,16 @@ func _load_sticker_texture(asset_path: String) -> Texture2D:
 		return load(resource_path)
 	return null
 
+func _create_sticker_art(sticker_key: String, fallback: Texture2D, minimum_size: Vector2) -> TextureRect:
+	var sticker_script: Script = load("res://scripts/animated_sticker.gd")
+	var art := sticker_script.new() as TextureRect
+	art.custom_minimum_size = minimum_size
+	art.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.call("setup_sticker", sticker_key, fallback)
+	return art
+
 func _show_sticker_picker() -> void:
 	if active_group_chat_id.is_empty():
 		_show_global_sticker_picker()
@@ -4759,14 +4766,10 @@ func _show_sticker_picker() -> void:
 		tile_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile_body.add_theme_constant_override("separation", 4)
 		tile.add_child(tile_body)
-		var art := TextureRect.new()
 		var asset_path := str(item.get("asset_path", ""))
-		art.texture = _load_sticker_texture(asset_path)
-		art.custom_minimum_size = Vector2(0, 112)
+		var sticker_key := sticker_id.trim_prefix("sticker_premium_") if sticker_id.begins_with("sticker_premium_") else ""
+		var art := _create_sticker_art(sticker_key, _load_sticker_texture(asset_path), Vector2(0, 112))
 		art.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		art.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile_body.add_child(art)
 		var name_label := Label.new()
 		name_label.text = str(item.get("display_name", "استیکر"))
@@ -4867,14 +4870,10 @@ func _show_global_sticker_picker() -> void:
 				preview_style.set_corner_radius_all(14)
 				preview_panel.add_theme_stylebox_override("panel", preview_style)
 				card_body.add_child(preview_panel)
-				var sticker_art := TextureRect.new()
 				var sticker_asset_path := str(item.get("asset_path", ""))
-				sticker_art.texture = _load_sticker_texture(sticker_asset_path)
-				sticker_art.custom_minimum_size = Vector2(0, 100)
+				var sticker_key := sticker_id.trim_prefix("sticker_premium_") if is_premium_sticker else ""
+				var sticker_art := _create_sticker_art(sticker_key, _load_sticker_texture(sticker_asset_path), Vector2(0, 100))
 				sticker_art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				sticker_art.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-				sticker_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				sticker_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				preview_panel.add_child(sticker_art)
 				var price_label := Label.new()
 				price_label.text = "خریداری شده" if owned.has(sticker_id) else "%s سکه" % _format_coin_price(item.get("price_coins", 0))
