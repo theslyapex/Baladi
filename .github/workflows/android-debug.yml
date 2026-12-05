@@ -136,6 +136,33 @@ jobs:
       - name: Prepare build directory
         run: mkdir -p build
 
+      - name: Normalize launcher icon PNG
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet Pillow
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageOps
+          path = Path("assets/icons/app_icon.png")
+          with Image.open(path) as source:
+              print(f"Launcher icon source format: {source.format}, size: {source.size}")
+              normalized = ImageOps.fit(
+                  source.convert("RGBA"),
+                  (512, 512),
+                  method=Image.Resampling.LANCZOS,
+                  centering=(0.5, 0.5),
+              )
+              normalized.save(path, format="PNG", optimize=True)
+          data = path.read_bytes()
+          if not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+              raise SystemExit("Launcher icon is not a valid PNG after normalization.")
+          with Image.open(path) as check:
+              if check.format != "PNG" or check.size != (512, 512):
+                  raise SystemExit(f"Unexpected launcher icon output: {check.format} {check.size}")
+          print("Launcher icon normalized to a valid 512x512 PNG.")
+          PY
+
       - name: Import project
         run: godot --headless --editor --path . --quit
 
