@@ -1,0 +1,8 @@
+{
+  "frame_width": 256,
+  "frame_height": 256,
+  "columns": 8,
+  "rows": 6,
+  "frame_count": 48,
+  "fps": 12
+}
