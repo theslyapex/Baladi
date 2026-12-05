@@ -1,8 +1,7 @@
 extends TextureRect
-## Lightweight animated sticker control. Uses generated PNG sprite sheets so GIF decoding
-## happens during the asset build, not at runtime.
+## Plays a generated sprite sheet using imported Godot textures.
 
-var _frames: Array[Texture2D] = []
+var _frames: Array[AtlasTexture] = []
 var _fps := 12.0
 var _elapsed := 0.0
 var _frame_index := 0
@@ -10,9 +9,12 @@ var _frame_index := 0
 func setup_sticker(sticker_key: String, fallback: Texture2D = null) -> void:
 	texture = fallback
 	_frames.clear()
+	set_process(false)
+	if sticker_key.is_empty():
+		return
 	var metadata_path := "res://assets/stickers/animated/%s.json" % sticker_key
 	var sheet_path := "res://assets/stickers/animated/%s.png" % sticker_key
-	if not FileAccess.file_exists(metadata_path) or not ResourceLoader.exists(sheet_path):
+	if not FileAccess.file_exists(metadata_path):
 		return
 	var file := FileAccess.open(metadata_path, FileAccess.READ)
 	if file == null:
@@ -24,23 +26,25 @@ func setup_sticker(sticker_key: String, fallback: Texture2D = null) -> void:
 	var frame_height := int(parsed.get("frame_height", 256))
 	var columns := int(parsed.get("columns", 1))
 	var frame_count := int(parsed.get("frame_count", 1))
-	_fps = clampf(float(parsed.get("fps", 12.0)), 1.0, 30.0)
-	var sheet := Image.load_from_file(sheet_path)
-	if sheet == null or sheet.is_empty():
+	if frame_width <= 0 or frame_height <= 0 or columns <= 0 or frame_count <= 1:
 		return
-	var atlas := ImageTexture.create_from_image(sheet)
+	_fps = clampf(float(parsed.get("fps", 12.0)), 1.0, 30.0)
+	var sheet := load(sheet_path) as Texture2D
+	if sheet == null:
+		return
+	var sheet_size := sheet.get_size()
+	var rows := int(ceil(float(frame_count) / float(columns)))
+	if sheet_size.x < columns * frame_width or sheet_size.y < rows * frame_height:
+		return
 	for index in range(frame_count):
 		var frame := AtlasTexture.new()
-		frame.atlas = atlas
-		frame.region = Rect2((index % columns) * frame_width, (index / columns) * frame_height, frame_width, frame_height)
+		frame.atlas = sheet
+		frame.region = Rect2((index % columns) * frame_width, int(index / columns) * frame_height, frame_width, frame_height)
 		_frames.append(frame)
-	if not _frames.is_empty():
-		_frame_index = 0
-		_elapsed = 0.0
-		texture = _frames[0]
-		set_process(true)
-	else:
-		set_process(false)
+	_frame_index = 0
+	_elapsed = 0.0
+	texture = _frames[0]
+	set_process(true)
 
 func _process(delta: float) -> void:
 	if _frames.size() < 2:
