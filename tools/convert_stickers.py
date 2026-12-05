@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convert uploaded premium sticker GIFs into compact grid sprite sheets."""
 from pathlib import Path
-from PIL import Image, ImageOps
+from PIL import Image, ImageSequence
 import json
 
 SOURCE = Path("assets/stickers/animated_source")
