@@ -160,10 +160,10 @@ jobs:
           test -n "$JAVA_HOME"
           test -x "$JAVA_HOME/bin/java"
           test -s "$HOME/.local/share/godot/export_templates/4.7.2.stable/android_debug.apk"
-          # Public Bazaar release line: version 1.0.1, Android versionCode 329.
-          VERSION_CODE=329
+          # Public Bazaar release line: version 1.0.2, Android versionCode 330.
+          VERSION_CODE=330
           sed -i "s#^version/code=.*#version/code=${VERSION_CODE}#" export_presets.cfg
-          sed -i 's#^version/name=.*#version/name="1.0.1"#' export_presets.cfg
+          sed -i 's#^version/name=.*#version/name="1.0.2"#' export_presets.cfg
           godot --headless --path . --install-android-build-template --export-debug "Android" build/baladi-debug.apk
           SDK_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$SDK_BUILD_TOOLS/aapt" dump permissions build/baladi-debug.apk | tee /tmp/baladi-permissions.txt
