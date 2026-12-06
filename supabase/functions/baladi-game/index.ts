@@ -544,6 +544,10 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "friends_data") {
+      const presenceNow = new Date().toISOString();
+      const { error: ownPresenceError } = await db.from("baladi_meaning_online_presence")
+        .upsert({ user_id: user.id, last_seen_at: presenceNow }, { onConflict: "user_id" });
+      if (ownPresenceError) throw ownPresenceError;
       const { data: relationships, error } = await db.from("baladi_meaning_friends")
         .select("id,requester_id,addressee_id,status,created_at,updated_at")
         .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`)
@@ -558,12 +562,21 @@ Deno.serve(async (req: Request) => {
         : { data: [], error: null };
       if (profilesError) throw profilesError;
       const profileMap = new Map((profiles || []).map((item: any) => [item.user_id, item]));
-      const decorate = (row: any) => ({
-        ...row,
-        friend_id: row.requester_id === user.id ? row.addressee_id : row.requester_id,
-        profile: profileMap.get(row.requester_id === user.id ? row.addressee_id : row.requester_id)
-          || { display_name: "بازیکن" }
-      });
+      const { data: presenceRows, error: presenceError } = otherIds.length
+        ? await db.from("baladi_meaning_online_presence").select("user_id,last_seen_at").in("user_id", otherIds)
+        : { data: [], error: null };
+      if (presenceError) throw presenceError;
+      const onlineIds = new Set((presenceRows || []).filter((item: any) =>
+        Date.now() - new Date(item.last_seen_at).getTime() <= 90000).map((item: any) => item.user_id));
+      const decorate = (row: any) => {
+        const friendId = row.requester_id === user.id ? row.addressee_id : row.requester_id;
+        return {
+          ...row,
+          friend_id: friendId,
+          is_online: onlineIds.has(friendId),
+          profile: profileMap.get(friendId) || { display_name: "بازیکن" }
+        };
+      };
       const accepted = rows.filter((row: any) => row.status === "accepted").map(decorate);
       const incoming = rows.filter((row: any) => row.status === "pending" && row.addressee_id === user.id).map(decorate);
       const outgoing = rows.filter((row: any) => row.status === "pending" && row.requester_id === user.id).map(decorate);
@@ -626,6 +639,9 @@ Deno.serve(async (req: Request) => {
     if (action === "friend_messages_list") {
       const friendshipId = String(body?.friendship_id || "");
       if (!uuid(friendshipId)) return out({ error: "شناسه گفت‌وگو معتبر نیست." }, 400, origin);
+      const { error: ownPresenceError } = await db.from("baladi_meaning_online_presence")
+        .upsert({ user_id: user.id, last_seen_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (ownPresenceError) throw ownPresenceError;
       const { data: friendship, error: friendshipError } = await db.from("baladi_meaning_friends")
         .select("id,requester_id,addressee_id,status")
         .eq("id", friendshipId).eq("status", "accepted")
