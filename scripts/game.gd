@@ -5925,7 +5925,7 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	chat_input.size_flags_stretch_ratio = 4.0
 	chat_input.custom_minimum_size = Vector2(0, 48)
 	chat_input.virtual_keyboard_enabled = true
-	chat_input.virtual_keyboard_type = DisplayServer.VIRTUAL_KEYBOARD_TYPE_DEFAULT
+	chat_input.virtual_keyboard_type = DisplayServer.KEYBOARD_TYPE_DEFAULT
 	chat_input.select_all_on_focus = false
 	_style_input(chat_input)
 	chat_input.text_submitted.connect(func(_submitted: String): _send_group_chat_message(group_id, chat_input.text.strip_edges()))
