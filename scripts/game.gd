@@ -5875,14 +5875,16 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	sticker_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sticker_button.pressed.connect(_show_sticker_picker)
 	toolbar.add_child(sticker_button)
-	var invites_button := _make_button("دعوت‌های بازی", Color("#294c43"), GOLD)
+	var invites_button := _make_button("دعوت های بازی", Color("#294c43"), GOLD)
 	_set_icons8_home_button_icon(invites_button, "icons8_group_chat_duel_invites", "https://img.icons8.com/3d-fluency/96/mail.png")
 	invites_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	invites_button.add_theme_font_size_override("font_size", 13)
 	invites_button.pressed.connect(_show_duel_invites)
 	toolbar.add_child(invites_button)
-	var group_duel_button := _make_button("درخواست بازی ۱۰ مرحله‌ای", Color("#765a31"), CREAM)
+	var group_duel_button := _make_button("درخواست بازی", Color("#765a31"), CREAM)
 	_set_icons8_home_button_icon(group_duel_button, "icons8_group_chat_duel_request", "https://img.icons8.com/3d-fluency/96/trophy.png")
 	group_duel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	group_duel_button.add_theme_font_size_override("font_size", 13)
 	group_duel_button.pressed.connect(_send_group_duel_request.bind(group_id))
 	toolbar.add_child(group_duel_button)
 
