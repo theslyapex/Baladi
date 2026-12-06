@@ -1,0 +1,186 @@
+CREATE OR REPLACE FUNCTION public.baladi_meaning_turn_action(p_user_id uuid, p_match_id uuid, p_action text, p_question_id bigint DEFAULT NULL::bigint, p_option smallint DEFAULT NULL::smallint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_match public.baladi_meaning_matches%rowtype;
+  v_turn public.baladi_meaning_turns%rowtype;
+  v_round public.baladi_meaning_rounds%rowtype;
+  v_question public.baladi_meaning_questions%rowtype;
+  v_idx integer;
+  v_question_id bigint;
+  v_deadline timestamptz;
+  v_correct boolean;
+  v_points integer := 0;
+  v_answers jsonb;
+  v_opponent uuid;
+  v_next_round smallint;
+  v_winners uuid[];
+  v_result jsonb;
+begin
+  if p_user_id is null or p_match_id is null or p_action not in ('start','state','answer') then
+    raise exception 'درخواست نوبت معتبر نیست.';
+  end if;
+  if p_action = 'answer' and (p_question_id is null or p_option is null or p_option < 0 or p_option > 3) then
+    raise exception 'پاسخ انتخاب‌شده معتبر نیست.';
+  end if;
+
+  select * into v_match
+  from public.baladi_meaning_matches
+  where id = p_match_id
+  for update;
+
+  if not found or v_match.status <> 'active'
+     or p_user_id not in (v_match.player_one, v_match.player_two) then
+    raise exception 'مسابقه فعال یا دسترسی بازیکن معتبر نیست.';
+  end if;
+
+  select * into v_turn
+  from public.baladi_meaning_turns
+  where match_id = p_match_id and round_no = v_match.current_round and user_id = p_user_id
+  for update;
+
+  if not found then raise exception 'نوبت این بازیکن پیدا نشد.'; end if;
+
+  if p_action = 'start' then
+    if v_match.active_player_id <> p_user_id or v_turn.status <> 'waiting' then
+      raise exception 'در حال حاضر نوبت شروع این بازیکن نیست.';
+    end if;
+    if v_match.turn_deadline_at is not null and pg_catalog.now() > v_match.turn_deadline_at then
+      raise exception 'مهلت شروع نوبت به پایان رسیده است.';
+    end if;
+    update public.baladi_meaning_turns
+      set status='active', entered_at=pg_catalog.now(), deadline_at=pg_catalog.now()+interval '2 hours'
+      where match_id=p_match_id and round_no=v_match.current_round and user_id=p_user_id;
+    update public.baladi_meaning_matches
+      set turn_started_at=pg_catalog.now(), turn_deadline_at=pg_catalog.now()+interval '2 hours'
+      where id=p_match_id;
+    v_turn.status := 'active';
+    v_turn.entered_at := pg_catalog.now();
+    v_turn.deadline_at := pg_catalog.now()+interval '2 hours';
+  elsif v_turn.status = 'waiting' then
+    raise exception 'برای پاسخ‌گویی ابتدا باید نوبت را شروع کنی.';
+  end if;
+
+  if v_turn.status not in ('active','completed') then
+    raise exception 'این نوبت دیگر فعال نیست.';
+  end if;
+
+  if v_turn.status = 'active' then
+    v_answers := coalesce(v_turn.answers,'[]'::jsonb);
+    v_idx := pg_catalog.jsonb_array_length(v_answers);
+
+    while v_idx < 5 loop
+      select r.* into v_round from public.baladi_meaning_rounds r
+      where r.match_id=p_match_id and r.round_no=v_match.current_round;
+      v_question_id := v_round.question_ids[v_idx+1];
+      v_deadline := coalesce((v_answers -> (v_idx-1) ->> 'answered_at')::timestamptz, v_turn.entered_at) + interval '20 seconds';
+
+      if p_action = 'answer' and v_idx = pg_catalog.jsonb_array_length(v_answers) then
+        if p_question_id <> v_question_id then raise exception 'شناسه سؤال با سؤال فعال مطابقت ندارد.'; end if;
+        if pg_catalog.now() > v_deadline then
+          v_answers := v_answers || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+            'question_id',v_question_id,'selected_option',null,'is_correct',false,'timed_out',true,'answered_at',pg_catalog.now()));
+        else
+          select * into v_question from public.baladi_meaning_questions where id=v_question_id and is_active=true;
+          if not found then raise exception 'سؤال مسابقه در دسترس نیست.'; end if;
+          v_correct := p_option = v_question.correct_option;
+          v_points := case when v_correct then 1 else 0 end;
+          v_answers := v_answers || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+            'question_id',v_question_id,'selected_option',p_option,'is_correct',v_correct,'timed_out',false,'answered_at',pg_catalog.now()));
+        end if;
+        exit;
+      elsif pg_catalog.now() > v_deadline then
+        v_answers := v_answers || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+          'question_id',v_question_id,'selected_option',null,'is_correct',false,'timed_out',true,'answered_at',pg_catalog.now()));
+        v_idx := v_idx + 1;
+      else
+        exit;
+      end if;
+    end loop;
+
+    update public.baladi_meaning_turns
+      set answers=v_answers, score=pg_catalog.jsonb_array_length(
+        (select coalesce(pg_catalog.jsonb_agg(a.value), '[]'::jsonb)
+         from pg_catalog.jsonb_array_elements(v_answers) a(value)
+         where a.value->>'is_correct'='true'))
+      where match_id=p_match_id and round_no=v_match.current_round and user_id=p_user_id
+      returning * into v_turn;
+
+    update public.baladi_meaning_matches
+      set player_one_score = case when player_one=p_user_id then
+            (select coalesce(sum(score),0) from public.baladi_meaning_turns where match_id=p_match_id and user_id=player_one)
+          else player_one_score end,
+          player_two_score = case when player_two=p_user_id then
+            (select coalesce(sum(score),0) from public.baladi_meaning_turns where match_id=p_match_id and user_id=player_two)
+          else player_two_score end
+      where id=p_match_id;
+  end if;
+
+  if v_turn.status='active' and pg_catalog.jsonb_array_length(coalesce(v_turn.answers,'[]'::jsonb)) >= 5 then
+    update public.baladi_meaning_turns
+      set status='completed', completed_at=pg_catalog.now()
+      where match_id=p_match_id and round_no=v_match.current_round and user_id=p_user_id
+      returning * into v_turn;
+
+    v_opponent := case when p_user_id=v_match.player_one then v_match.player_two else v_match.player_one end;
+    if exists(select 1 from public.baladi_meaning_turns
+              where match_id=p_match_id and round_no=v_match.current_round and user_id=v_opponent and status='waiting') then
+      update public.baladi_meaning_turns
+        set status='waiting', entered_at=null, deadline_at=pg_catalog.now()+interval '2 hours'
+        where match_id=p_match_id and round_no=v_match.current_round and user_id=v_opponent;
+      update public.baladi_meaning_matches
+        set active_player_id=v_opponent, turn_started_at=null, turn_deadline_at=pg_catalog.now()+interval '2 hours'
+        where id=p_match_id;
+    else
+      if v_match.current_round=10 then
+        select case
+          when player_one_score > player_two_score then array[player_one]
+          when player_two_score > player_one_score then array[player_two]
+          else array[player_one,player_two]
+        end into v_winners
+        from public.baladi_meaning_matches where id=p_match_id;
+        update public.baladi_meaning_matches
+          set status='completed',winner_ids=v_winners,completed_at=pg_catalog.now(),active_player_id=null
+          where id=p_match_id;
+      else
+        v_next_round := v_match.current_round+1;
+        select first_player_id into v_opponent from public.baladi_meaning_rounds
+          where match_id=p_match_id and round_no=v_next_round;
+        update public.baladi_meaning_turns
+          set status='waiting',entered_at=null,deadline_at=pg_catalog.now()+interval '2 hours'
+          where match_id=p_match_id and round_no=v_next_round and user_id=v_opponent;
+        update public.baladi_meaning_matches
+          set current_round=v_next_round,active_player_id=v_opponent,turn_started_at=null,
+              turn_deadline_at=pg_catalog.now()+interval '2 hours'
+          where id=p_match_id;
+      end if;
+    end if;
+  end if;
+
+  select jsonb_build_object(
+    'match_id',m.id,'status',m.status,'round_no',m.current_round,'active_player_id',m.active_player_id,
+    'turn_status',t.status,'score',t.score,'answers',t.answers,
+    'turn_deadline_at',m.turn_deadline_at,
+    'question',case when t.status='active' and pg_catalog.jsonb_array_length(t.answers)<5 then
+      (select jsonb_build_object('id',q.id,'word',q.word,'options',q.options,
+        'question_no',pg_catalog.jsonb_array_length(t.answers)+1,
+        'question_deadline_at',coalesce((t.answers -> (pg_catalog.jsonb_array_length(t.answers)-1) ->> 'answered_at')::timestamptz,t.entered_at)+interval '20 seconds')
+       from public.baladi_meaning_rounds rr
+       join public.baladi_meaning_questions q on q.id=rr.question_ids[pg_catalog.jsonb_array_length(t.answers)+1]
+       where rr.match_id=m.id and rr.round_no=m.current_round and q.is_active=true)
+      else null end
+  ) into v_result
+  from public.baladi_meaning_matches m
+  join public.baladi_meaning_turns t on t.match_id=m.id and t.round_no=m.current_round and t.user_id=p_user_id
+  where m.id=p_match_id;
+
+  return coalesce(v_result, '{}'::jsonb);
+end;
+$function$
+;
+
+revoke all on function public.baladi_meaning_turn_action(uuid,uuid,text,bigint,smallint) from public, anon, authenticated;
+grant execute on function public.baladi_meaning_turn_action(uuid,uuid,text,bigint,smallint) to service_role;
