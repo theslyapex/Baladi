@@ -300,6 +300,12 @@ func use_hint_clue(hint_type: String, level: int, clue_key: String) -> Dictionar
 func record_word_found(word: String, level: int) -> Dictionary:
 	return await api("word_found", {"word": word, "level": level, "session_id": game_session_id})
 
+func get_word_treasure() -> Dictionary:
+	return await api("word_treasure_get")
+
+func claim_word_treasure_reward(threshold: int) -> Dictionary:
+	return await api("word_treasure_claim", {"threshold": threshold})
+
 func get_active_duel() -> Dictionary:
 	return await api("active_duel")
 
