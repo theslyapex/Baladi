@@ -95,6 +95,7 @@ var notification_poll_timer: Timer
 var notifications_poll_busy := false
 var notification_items: Array = []
 var notification_unread_count := 0
+var notification_filter := "all"
 var notification_home_button: Button
 var push_notifications_plugin: Object
 var bazaar_billing_plugin: Object
@@ -1076,6 +1077,21 @@ func _show_notifications() -> void:
 	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	summary.add_theme_color_override("font_color", TEAL)
 	content_box.add_child(summary)
+	var filter_row := HFlowContainer.new()
+	filter_row.add_theme_constant_override("h_separation", 7)
+	filter_row.add_theme_constant_override("v_separation", 7)
+	content_box.add_child(filter_row)
+	var filter_options := [
+		["all", "همه"], ["unread", "خوانده‌نشده"], ["chats", "گفتگوها"],
+		["friends", "دوستی"], ["matches", "مسابقه‌ها"], ["groups", "گروه‌ها"], ["rewards", "پاداش‌ها"]
+	]
+	for option in filter_options:
+		var filter_key := str(option[0])
+		var filter_button := _make_button(str(option[1]), Color("#286b58") if notification_filter == filter_key else Color("#263d37"), CREAM)
+		filter_button.custom_minimum_size = Vector2(0, 40)
+		filter_button.add_theme_font_size_override("font_size", 12)
+		filter_button.pressed.connect(_set_notification_filter.bind(filter_key))
+		filter_row.add_child(filter_button)
 	if notification_items.is_empty():
 		var empty_panel := _panel(TEAL)
 		content_box.add_child(empty_panel)
@@ -1087,7 +1103,7 @@ func _show_notifications() -> void:
 		empty_panel.add_child(empty_label)
 	else:
 		for item in notification_items:
-			if not item is Dictionary:
+			if not item is Dictionary or not _notification_matches_filter(item):
 				continue
 			var notification_panel := _panel(GOLD if not item.get("read_at") else Color("#31594d"))
 			content_box.add_child(notification_panel)
@@ -1113,6 +1129,29 @@ func _show_notifications() -> void:
 	var back_button := _make_button("بازگشت به نقشه", Color("#244b43"), CREAM)
 	back_button.pressed.connect(_show_map)
 	content_box.add_child(back_button)
+
+func _set_notification_filter(filter_key: String) -> void:
+	notification_filter = filter_key
+	_show_notifications()
+
+func _notification_matches_filter(item: Dictionary) -> bool:
+	var source := str(item.get("source", ""))
+	var event_key := str(item.get("event_key", ""))
+	if notification_filter == "all":
+		return true
+	if notification_filter == "unread":
+		return str(item.get("read_at", "")).is_empty()
+	if notification_filter == "chats":
+		return source == "baladi_friend_chat"
+	if notification_filter == "friends":
+		return source == "baladi_friend"
+	if notification_filter == "matches":
+		return source in ["baladi_duel", "baladi_meaning"]
+	if notification_filter == "groups":
+		return source in ["baladi_group", "baladi_group_duel"]
+	if notification_filter == "rewards":
+		return source in ["club_point_ledger", "club_reward_vouchers"] or source == "baladi_reward" or event_key.begins_with("reward")
+	return true
 
 func _mark_all_game_notifications_read() -> void:
 	var response: Dictionary = await CloudAccount.mark_game_notifications_read()
@@ -1147,6 +1186,8 @@ func _open_game_notification(item: Dictionary) -> void:
 			_show_duel_invites()
 		else:
 			_show_duel_history()
+	elif source in ["baladi_group", "baladi_group_duel"]:
+		_show_groups()
 	else:
 		_show_notifications()
 
