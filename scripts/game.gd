@@ -6324,12 +6324,9 @@ func _show_cosmetic_shop() -> void:
 			avatar_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			body.add_child(avatar_preview)
 		elif not asset_path.is_empty() and asset_path.begins_with("assets/stickers/"):
-			var item_art := TextureRect.new()
-			item_art.texture = _load_sticker_texture(asset_path)
-			item_art.custom_minimum_size = Vector2(104, 104)
+			var sticker_key := item_id.trim_prefix("sticker_premium_") if item_id.begins_with("sticker_premium_") else ""
+			var item_art := _create_sticker_art(sticker_key, _load_sticker_texture(asset_path), Vector2(104, 104))
 			item_art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			item_art.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-			item_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			body.add_child(item_art)
 		var price := Label.new()
 		if item_kind == "gold_star":
