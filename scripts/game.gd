@@ -10117,6 +10117,7 @@ func _open_friend_chat(friendship_id: String, friend_id: String, profile: Dictio
 	# Use the page's main ScrollContainer to prevent nested touch-scroll conflicts.
 	friend_chat_scroll = null
 	friend_chat_messages_box = VBoxContainer.new()
+	friend_chat_messages_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	friend_chat_messages_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	friend_chat_messages_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	friend_chat_messages_box.add_theme_constant_override("separation", 8)
