@@ -10187,6 +10187,10 @@ func _refresh_friend_chat() -> void:
 		if chat_status_label != null and is_instance_valid(chat_status_label):
 			chat_status_label.text = str(result.get("error", "دریافت پیام‌ها انجام نشد."))
 		return
+	var should_follow_latest := true
+	if page_content_scroll != null and is_instance_valid(page_content_scroll):
+		var page_bar := page_content_scroll.get_v_scroll_bar()
+		should_follow_latest = page_bar.value >= page_bar.max_value - 48.0
 	for child in friend_chat_messages_box.get_children():
 		child.queue_free()
 	var messages: Array = result.get("messages", [])
@@ -10234,7 +10238,7 @@ func _refresh_friend_chat() -> void:
 		chat_status_label.text = "گفت‌وگوی خصوصی  ·  %d پیام" % messages.size()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	if current_page == "friend_chat" and page_content_scroll != null and is_instance_valid(page_content_scroll):
+	if should_follow_latest and current_page == "friend_chat" and page_content_scroll != null and is_instance_valid(page_content_scroll):
 		page_content_scroll.scroll_vertical = int(page_content_scroll.get_v_scroll_bar().max_value)
 
 func _send_friend_chat_message() -> void:
