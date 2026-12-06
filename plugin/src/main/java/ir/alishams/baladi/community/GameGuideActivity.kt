@@ -19,14 +19,12 @@ class GameGuideActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Keep the guide content inside the safe window area. LAYOUT_FULLSCREEN
-        // caused the first line of the WebView page to render underneath the top edge
-        // on some Android devices, making the introductory text appear vertically cut.
-        window.decorView.systemUiVisibility = (
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_FULLSCREEN
-            )
+        // Keep Android's status and navigation bars visible. Immersive/fullscreen
+        // mode can place the WebView's first content line under the display cutout
+        // or system-bar inset on some devices, clipping the guide introduction.
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
