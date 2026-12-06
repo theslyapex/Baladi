@@ -521,8 +521,7 @@ Deno.serve(async (req: Request) => {
       }
       const { data: relationships, error: relationshipsError } = await db.from("baladi_meaning_friends")
         .select("id,requester_id,addressee_id,status,created_at")
-        .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`)
-        .or(`requester_id.eq.${targetId},addressee_id.eq.${targetId}`)
+        .or(`and(requester_id.eq.${user.id},addressee_id.eq.${targetId}),and(requester_id.eq.${targetId},addressee_id.eq.${user.id})`)
         .limit(4);
       if (relationshipsError) throw relationshipsError;
       const friendshipRows = (relationships || []).filter((row: any) =>
