@@ -8990,7 +8990,6 @@ func _render_meaning_match() -> void:
 
 	var round_no := clampi(int(meaning_match_state.get("round_no", 1)), 1, 10)
 	var score_panel := _panel(GOLD)
-	score_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#102f29"), GOLD))
 	content_box.add_child(score_panel)
 	var score_box := VBoxContainer.new()
 	score_box.add_theme_constant_override("separation", 10)
@@ -9135,7 +9134,6 @@ func _render_meaning_question(question: Dictionary) -> void:
 
 	var question_no := int(question.get("question_no", 1))
 	var word_panel := _panel(TEAL)
-	word_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#123b34"), TEAL))
 	content_box.add_child(word_panel)
 	var word_stack := VBoxContainer.new()
 	word_stack.add_theme_constant_override("separation", 8)
@@ -9257,7 +9255,6 @@ func _render_meaning_question(question: Dictionary) -> void:
 
 func _render_meaning_waiting() -> void:
 	var waiting_panel := _panel(TEAL)
-	waiting_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#123b34"), TEAL))
 	content_box.add_child(waiting_panel)
 	var waiting_stack := VBoxContainer.new()
 	waiting_stack.add_theme_constant_override("separation", 12)
@@ -9372,7 +9369,6 @@ func _render_meaning_match_result() -> void:
 	var is_winner := winners.has(CloudAccount.user_id)
 	var is_draw := winners.size() == 2
 	var result_panel := _panel(GOLD if is_winner or is_draw else RED)
-	result_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#142f29"), GOLD if is_winner or is_draw else RED))
 	content_box.add_child(result_panel)
 	var result_stack := VBoxContainer.new()
 	result_stack.add_theme_constant_override("separation", 13)
