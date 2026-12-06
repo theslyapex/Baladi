@@ -3,8 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-const DISPATCH_TOKEN = Deno.env.get("BALADI_PUSH_DISPATCH_TOKEN") || "";
-const SERVICE_ACCOUNT_RAW = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON") || "";
+const SERVICE_ACCOUNT_RAW = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON") || Deno.env.get("FIREBASE_SERVICE_ACCOUNT") || "";
 const FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
 const FCM_TOKEN_URL = "https://oauth2.googleapis.com/token";
 
@@ -52,13 +51,14 @@ function preferenceColumn(source: string, eventKey: string): string | null {
     if (eventKey.startsWith("result_")) return "game_results";
   }
   if (source === "baladi_group") return "group_leadership";
+  if (source === "baladi_group_duel") return "group_duel_requests";
   if (source === "baladi_admin") return "admin_messages";
   if (source === "baladi_reward") return "rewards";
   return null;
 }
 
 async function sendToDevice(projectId: string, accessToken: string, deviceToken: string, item: Record<string, string>, prefs: { sound_enabled: boolean; vibration_enabled: boolean }) {
-  const androidNotification: Record<string, unknown> = { channel_id: "baladi_updates", priority: "HIGH" };
+  const androidNotification: Record<string, unknown> = { channel_id: "baladi_updates" };
   if (prefs.sound_enabled) androidNotification.sound = "default";
   if (prefs.vibration_enabled) androidNotification.default_vibrate_timings = true;
   const response = await fetch("https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/messages:send", {
@@ -85,15 +85,19 @@ async function sendToDevice(projectId: string, accessToken: string, deviceToken:
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
-  if (!DISPATCH_TOKEN || (req.headers.get("x-baladi-push-token") || "") !== DISPATCH_TOKEN) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
   if (!URL || !SERVICE || !SERVICE_ACCOUNT_RAW) return Response.json({ error: "Push dispatcher is not configured." }, { status: 503 });
 
   try {
+    const db = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+    const dispatchToken = req.headers.get("x-baladi-push-token") || "";
+    const { data: authorized, error: authorizationError } = await db.rpc("baladi_validate_push_dispatch_token", {
+      p_token: dispatchToken
+    });
+    if (authorizationError || authorized !== true) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const account = JSON.parse(SERVICE_ACCOUNT_RAW) as ServiceAccount;
     if (!account.project_id || !account.client_email || !account.private_key) throw new Error("Firebase service account JSON is incomplete.");
-    const db = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
     const accessToken = await googleAccessToken(account);
     const { data: pending, error: pendingError } = await db.from("baladi_push_outbox")
       .select("id,notification_id,user_id,status,attempts")

@@ -136,7 +136,7 @@ Deno.serve(async (req: Request) => {
         .upsert({ user_id: user.id }, { onConflict: "user_id", ignoreDuplicates: true });
       if (ensureError) throw ensureError;
       const { data, error } = await db.from("baladi_notification_preferences")
-        .select("game_results,duel_invites,group_leadership,admin_messages,rewards,friend_requests,private_messages,meaning_match_invites,meaning_turns,sound_enabled,vibration_enabled")
+        .select("game_results,duel_invites,group_leadership,admin_messages,rewards,friend_requests,private_messages,meaning_match_invites,meaning_turns,group_duel_requests,sound_enabled,vibration_enabled")
         .eq("user_id", user.id).single();
       if (error) throw error;
       return out({ ok: true, preferences: data }, 200, origin);
@@ -145,7 +145,7 @@ Deno.serve(async (req: Request) => {
     if (action === "notifications_preferences_update") {
       const allowed = new Set([
         "game_results", "duel_invites", "group_leadership", "admin_messages", "rewards",
-        "friend_requests", "private_messages", "meaning_match_invites", "meaning_turns",
+        "friend_requests", "private_messages", "meaning_match_invites", "meaning_turns", "group_duel_requests",
         "sound_enabled", "vibration_enabled"
       ]);
       const incoming = body?.preferences;
