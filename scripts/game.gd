@@ -6827,7 +6827,7 @@ func _show_public_profile(target_user_id: String) -> void:
 	var result: Dictionary = await CloudAccount.get_public_profile(target_user_id)
 	if not result.get("ok", false):
 		_set_status(str(result.get("error", "پروفایل بازیکن بارگذاری نشد.")), RED)
-		var back_error := _make_button("بازگشت به رتبه‌بندی", PANEL_ALT, CREAM)
+		var back_error := _make_button("بازگشت به دوستان" if public_profile_return_page == "friends" else "بازگشت", PANEL_ALT, CREAM)
 		back_error.pressed.connect(_return_from_public_profile)
 		content_box.add_child(back_error)
 		return
