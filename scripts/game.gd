@@ -6304,7 +6304,10 @@ func _show_cosmetic_shop() -> void:
 	for item in result.get("catalog", []):
 		var item_id := str(item.get("id", ""))
 		var item_kind := str(item.get("kind", ""))
-		var card := _panel(GOLD if item_kind == "avatar_unlock" or item_kind == "gold_star" else (Color("#b18a4d") if item_kind == "sticker" else TEAL))
+		# Gallery-photo activation is no longer offered in the customization shop.
+		if item_kind == "avatar_unlock":
+			continue
+		var card := _panel(GOLD if item_kind == "gold_star" else (Color("#b18a4d") if item_kind == "sticker" else TEAL))
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card.custom_minimum_size = Vector2(0, 268)
