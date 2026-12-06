@@ -1144,7 +1144,7 @@ func _show_notification_settings() -> void:
 		return
 	current_page = "notification_settings"
 	_clear_content()
-	_add_page_heading("تنظیمات اعلان‌ها", "انتخاب کن برای کدام رویدادها اعلان دریافت کنی")
+	_add_page_heading("تنظیمات اعلان‌ها", "انتخاب کن برای کدام رویدادها اعلان روی گوشی دریافت کنی")
 	var response: Dictionary = await CloudAccount.get_notification_preferences()
 	if not response.get("ok", false):
 		_set_status(str(response.get("error", "تنظیمات اعلان دریافت نشد.")), RED)
