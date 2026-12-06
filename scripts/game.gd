@@ -129,6 +129,18 @@ var meaning_wins := 0
 var meaning_losses := 0
 var chat_unlocked := true
 var chat_poll_timer: Timer
+var friends_poll_timer: Timer
+var friend_chat_poll_timer: Timer
+var friend_chat_poll_busy := false
+var friends_poll_busy := false
+var active_friendship_id := ""
+var active_friend_id := ""
+var active_friend_profile: Dictionary = {}
+var friend_chat_messages_box: VBoxContainer
+var friend_chat_scroll: ScrollContainer
+var friend_chat_input: LineEdit
+var friend_chat_status_label: Label
+var friend_search_result_box: VBoxContainer
 var chat_messages_box: VBoxContainer
 var chat_scroll_container: ScrollContainer
 var chat_scroll_to_bottom := true
@@ -1380,6 +1392,14 @@ func _clear_content() -> void:
 	active_pointer = -1
 	if chat_poll_timer != null:
 		chat_poll_timer.stop()
+	if friends_poll_timer != null:
+		friends_poll_timer.stop()
+	if friend_chat_poll_timer != null:
+		friend_chat_poll_timer.stop()
+	friend_chat_messages_box = null
+	friend_chat_scroll = null
+	friend_chat_input = null
+	friend_chat_status_label = null
 	chat_messages_box = null
 	chat_scroll_container = null
 	chat_input = null
