@@ -254,6 +254,18 @@ Deno.serve(async (req: Request) => {
       }, 200, origin);
     }
 
+    if (action === "proverb_progress_get") {
+      const { data, error } = await db.from("baladi_proverb_xp_claims")
+        .select("level_number")
+        .eq("user_id", user.id)
+        .order("level_number", { ascending: true });
+      if (error) throw error;
+      return out({
+        ok: true,
+        completed_levels: (data || []).map((row: any) => Number(row.level_number))
+      }, 200, origin);
+    }
+
     if (action === "proverb_complete") {
       const level = Number(body?.level);
       if (!Number.isInteger(level) || level < 1 || level > 100) {
