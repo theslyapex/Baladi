@@ -293,3 +293,6 @@ begin
   return coalesce(v_result, '{}'::jsonb);
 end;
 $function$
+
+revoke all on function public.baladi_meaning_turn_action(uuid,uuid,text,bigint,smallint,smallint) from public,anon,authenticated;
+grant execute on function public.baladi_meaning_turn_action(uuid,uuid,text,bigint,smallint,smallint) to service_role;
