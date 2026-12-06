@@ -8866,14 +8866,15 @@ func _start_meaning_match(opponent_id: String) -> void:
 		return
 	var result: Dictionary = await CloudAccount.create_meaning_match(opponent_id)
 	if not result.get("ok", false):
-		_set_status(str(result.get("error", "ساخت مسابقه انجام نشد.")), RED)
+		_set_status(str(result.get("error", "ارسال درخواست بازی انجام نشد.")), RED)
 		return
 	var match_data: Dictionary = result.get("match", {})
 	var match_id := str(match_data.get("match_id", match_data.get("id", "")))
 	if match_id.is_empty():
-		_set_status("سرور مسابقه را ساخت، اما شناسه آن دریافت نشد.", RED)
+		_set_status("درخواست ارسال شد، اما شناسه آن از سرور دریافت نشد.", RED)
 		return
-	_show_meaning_match(match_id)
+	_set_status("درخواست بازی ارسال شد. مسابقه فقط پس از پذیرش حریف شروع می‌شود.", GREEN)
+	_show_meaning_matches()
 
 
 func _show_meaning_match(match_id: String) -> void:
@@ -9511,7 +9512,7 @@ func _render_meaning_matches(matches: Array) -> void:
 	for item in matches:
 		if not item is Dictionary:
 			continue
-		if str(item.get("status", "")) == "active":
+		if str(item.get("status", "")) in ["active", "pending"]:
 			active_matches.append(item)
 		else:
 			finished_matches.append(item)
@@ -9596,13 +9597,13 @@ func _render_meaning_matches(matches: Array) -> void:
 	active_stack.add_theme_constant_override("separation", 7)
 	active_panel.add_child(active_stack)
 	var active_heading := Label.new()
-	active_heading.text = "در جریان رقابت  ·  %s" % _format_number(active_matches.size())
+	active_heading.text = "درخواست‌ها و رقابت‌های جاری  ·  %s" % _format_number(active_matches.size())
 	active_heading.add_theme_font_size_override("font_size", 18)
 	active_heading.add_theme_color_override("font_color", GOLD)
 	active_stack.add_child(active_heading)
 	if active_matches.is_empty():
 		var empty_active := Label.new()
-		empty_active.text = "هنوز وارد مسابقه‌ای نشده‌ای. از رتبه‌بندی یک حریف انتخاب کن و اولین چالش را آغاز کن."
+		empty_active.text = "هنوز درخواست یا مسابقه‌ای نداری. از رتبه‌بندی یک حریف انتخاب کن و برایش دعوت بفرست."
 		empty_active.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty_active.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_active.add_theme_font_size_override("font_size", 13)
@@ -9654,6 +9655,27 @@ func _render_meaning_matches(matches: Array) -> void:
 	content_box.add_child(back)
 
 
+func _accept_meaning_match_invite(match_id: String) -> void:
+	var result: Dictionary = await CloudAccount.accept_meaning_match_invite(match_id)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "پذیرش دعوت انجام نشد.")), RED)
+		_show_meaning_matches()
+		return
+	var match_data: Dictionary = result.get("match", {})
+	var accepted_id := str(match_data.get("match_id", match_id))
+	_set_status("دعوت پذیرفته شد. مسابقه آغاز شد.", GREEN)
+	_show_meaning_match(accepted_id)
+
+
+func _decline_meaning_match_invite(match_id: String) -> void:
+	var result: Dictionary = await CloudAccount.decline_meaning_match_invite(match_id)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "رد دعوت انجام نشد.")), RED)
+		return
+	_set_status("دعوت بازی رد شد.", MUTED)
+	_show_meaning_matches()
+
+
 func _add_meaning_match_card(match_data: Dictionary, finished: bool) -> void:
 	var accent := TEAL if finished else GOLD
 	var card := _panel(accent)
@@ -9670,6 +9692,33 @@ func _add_meaning_match_card(match_data: Dictionary, finished: bool) -> void:
 	title_label.add_theme_font_size_override("font_size", 19)
 	title_label.add_theme_color_override("font_color", CREAM)
 	stack.add_child(title_label)
+
+	var match_id := str(match_data.get("id", ""))
+	var match_status := str(match_data.get("status", ""))
+	if match_status == "pending":
+		var incoming := str(match_data.get("player_two", "")) == CloudAccount.user_id
+		var pending_label := Label.new()
+		pending_label.text = "دعوت بازی برای تو ارسال شده است." if incoming else "در انتظار پذیرش دعوت توسط حریف"
+		pending_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pending_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pending_label.add_theme_color_override("font_color", GOLD)
+		pending_label.add_theme_font_size_override("font_size", 14)
+		stack.add_child(pending_label)
+		if incoming:
+			var actions := HBoxContainer.new()
+			actions.add_theme_constant_override("separation", 8)
+			stack.add_child(actions)
+			var accept_button := _make_button("قبول دعوت و شروع", Color("#287c68"), CREAM)
+			accept_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			accept_button.custom_minimum_size.y = 48
+			accept_button.pressed.connect(func(): _accept_meaning_match_invite(match_id))
+			actions.add_child(accept_button)
+			var decline_button := _make_button("رد دعوت", Color("#713e3b"), CREAM)
+			decline_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			decline_button.custom_minimum_size.y = 48
+			decline_button.pressed.connect(func(): _decline_meaning_match_invite(match_id))
+			actions.add_child(decline_button)
+		return
 
 	var round_no := int(match_data.get("current_round", 1))
 	var my_score := int(match_data.get("player_one_score", 0)) if str(match_data.get("player_one", "")) == CloudAccount.user_id else int(match_data.get("player_two_score", 0))
@@ -9704,6 +9753,5 @@ func _add_meaning_match_card(match_data: Dictionary, finished: bool) -> void:
 
 	var open_button := _make_button("مشاهدهٔ نتیجه" if finished else ("ورود به نوبت" if bool(match_data.get("is_my_turn", false)) else "مشاهدهٔ مسابقه"), Color("#254c43") if not finished else PANEL_ALT, CREAM)
 	open_button.custom_minimum_size.y = 50
-	var match_id := str(match_data.get("id", ""))
 	open_button.pressed.connect(func(): _show_meaning_match(match_id))
 	stack.add_child(open_button)
