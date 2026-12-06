@@ -8986,52 +8986,81 @@ func _render_meaning_match() -> void:
 		_render_meaning_match_result()
 		return
 	_clear_content()
-	_add_page_heading("معنی کلمات رو می‌دونی؟", "مسابقهٔ آنلاین · ۱۰ راند · ۵۰ سؤال برای هر بازیکن")
+	_add_page_heading("نبرد واژه‌ها", "مسابقهٔ آنلاین دونفره · ۱۰ راند")
+
+	var round_no := clampi(int(meaning_match_state.get("round_no", 1)), 1, 10)
 	var score_panel := _panel(GOLD)
+	score_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#102f29"), GOLD))
 	content_box.add_child(score_panel)
 	var score_box := VBoxContainer.new()
-	score_box.add_theme_constant_override("separation", 6)
+	score_box.add_theme_constant_override("separation", 10)
 	score_panel.add_child(score_box)
+
+	var round_row := HBoxContainer.new()
+	round_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	score_box.add_child(round_row)
 	var round_label := Label.new()
-	round_label.text = "راند %d از ۱۰" % int(meaning_match_state.get("round_no", 1))
+	round_label.text = "راند %d از ۱۰" % round_no
 	round_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	round_label.add_theme_font_size_override("font_size", 19)
 	round_label.add_theme_color_override("font_color", GOLD)
-	score_box.add_child(round_label)
+	round_row.add_child(round_label)
+
+	var round_progress := ProgressBar.new()
+	round_progress.min_value = 0
+	round_progress.max_value = 10
+	round_progress.value = round_no
+	round_progress.show_percentage = false
+	round_progress.custom_minimum_size.y = 9
+	score_box.add_child(round_progress)
+
 	var score_row := HBoxContainer.new()
 	score_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	score_row.add_theme_constant_override("separation", 18)
+	score_row.add_theme_constant_override("separation", 12)
 	score_box.add_child(score_row)
 	var one_score := Label.new()
-	one_score.text = "بازیکن اول: %s" % _format_number(int(meaning_match_state.get("player_one_score", 0)))
+	one_score.text = "بازیکن اول  ·  %s" % _format_number(int(meaning_match_state.get("player_one_score", 0)))
+	one_score.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	one_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	one_score.add_theme_color_override("font_color", CREAM)
-	one_score.add_theme_font_size_override("font_size", 16)
+	one_score.add_theme_font_size_override("font_size", 15)
 	score_row.add_child(one_score)
 	var two_score := Label.new()
-	two_score.text = "بازیکن دوم: %s" % _format_number(int(meaning_match_state.get("player_two_score", 0)))
+	two_score.text = "بازیکن دوم  ·  %s" % _format_number(int(meaning_match_state.get("player_two_score", 0)))
+	two_score.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	two_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	two_score.add_theme_color_override("font_color", CREAM)
-	two_score.add_theme_font_size_override("font_size", 16)
+	two_score.add_theme_font_size_override("font_size", 15)
 	score_row.add_child(two_score)
-	var meaning_help := _make_button("راهنمای مسابقه و راهنماهای کمکی", Color("#315c55"), CREAM)
-	meaning_help.custom_minimum_size.y = 48
-	_set_icons8_home_button_icon(meaning_help, "icons8_meaning_game_help", "https://img.icons8.com/3d-fluency/96/help.png")
-	meaning_help.pressed.connect(_show_meaning_guide)
-	content_box.add_child(meaning_help)
+
 	var turn_status := str(meaning_match_state.get("turn_status", "waiting"))
 	var question_value: Variant = meaning_match_state.get("question", {})
 	if turn_status == "active" and question_value is Dictionary and not question_value.is_empty():
 		_render_meaning_question(question_value)
 	else:
 		_render_meaning_waiting()
-	var refresh := _make_button("به‌روزرسانی وضعیت", PANEL_ALT, CREAM)
+
+	var meaning_help := _make_button("راهنمای مسابقه", Color("#244c43"), CREAM)
+	meaning_help.custom_minimum_size.y = 48
+	_set_icons8_home_button_icon(meaning_help, "icons8_meaning_game_help", "https://img.icons8.com/3d-fluency/96/help.png")
+	meaning_help.pressed.connect(_show_meaning_guide)
+	content_box.add_child(meaning_help)
+
+	var footer_row := HBoxContainer.new()
+	footer_row.add_theme_constant_override("separation", 8)
+	content_box.add_child(footer_row)
+	var refresh := _make_button("تازه‌سازی", PANEL_ALT, CREAM)
+	refresh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh.custom_minimum_size.y = 48
 	_set_icons8_home_button_icon(refresh, "icons8_meaning_refresh_state", "https://img.icons8.com/3d-fluency/96/refresh.png")
 	refresh.pressed.connect(func(): _refresh_meaning_match(true))
-	content_box.add_child(refresh)
-	var inbox := _make_button("بازگشت به فهرست مسابقات", Color("#203e38"), CREAM)
+	footer_row.add_child(refresh)
+	var inbox := _make_button("فهرست مسابقات", Color("#203e38"), CREAM)
+	inbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inbox.custom_minimum_size.y = 48
 	_set_icons8_home_button_icon(inbox, "icons8_meaning_back_list", "https://img.icons8.com/3d-fluency/96/back.png")
 	inbox.pressed.connect(_show_meaning_matches)
-	content_box.add_child(inbox)
-
+	footer_row.add_child(inbox)
 
 func _show_meaning_guide() -> void:
 	var overlay := ColorRect.new()
@@ -9097,78 +9126,119 @@ func _show_meaning_guide() -> void:
 
 
 func _render_meaning_question(question: Dictionary) -> void:
-	var word_panel := _panel(TEAL)
-	content_box.add_child(word_panel)
-	var word_stack := VBoxContainer.new()
-	word_stack.add_theme_constant_override("separation", 9)
-	word_panel.add_child(word_stack)
-	var word_title := Label.new()
-	word_title.text = "معنی واژهٔ زیر کدام است؟"
-	word_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	word_title.add_theme_color_override("font_color", MUTED)
-	word_title.add_theme_font_size_override("font_size", 15)
-	word_stack.add_child(word_title)
-	var word_label := Label.new()
-	word_label.text = str(question.get("word", "واژه"))
-	word_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	word_label.add_theme_font_size_override("font_size", 30)
-	word_label.add_theme_color_override("font_color", GOLD)
-	word_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	word_stack.add_child(word_label)
-	meaning_timer_label = Label.new()
-	meaning_timer_label.name = "MeaningQuestionTimer"
-	meaning_timer_label.text = "زمان پاسخ: %d ثانیه" % meaning_question_remaining
-	meaning_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	meaning_timer_label.add_theme_font_size_override("font_size", 17)
-	meaning_timer_label.add_theme_color_override("font_color", RED if meaning_question_remaining <= 5 else CREAM)
-	content_box.add_child(meaning_timer_label)
-	var question_no := Label.new()
-	question_no.text = "سؤال %d از ۵" % int(question.get("question_no", 1))
-	question_no.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	question_no.add_theme_color_override("font_color", MUTED)
-	content_box.add_child(question_no)
 	var question_id := int(question.get("id", 0))
 	if meaning_hint_question_id != question_id:
 		meaning_hint_question_id = question_id
 		meaning_visible_option_indexes = [0, 1, 2, 3]
 		meaning_double_choice_active = false
 		meaning_double_first_option = -1
+
+	var question_no := int(question.get("question_no", 1))
+	var word_panel := _panel(TEAL)
+	word_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#123b34"), TEAL))
+	content_box.add_child(word_panel)
+	var word_stack := VBoxContainer.new()
+	word_stack.add_theme_constant_override("separation", 8)
+	word_panel.add_child(word_stack)
+
+	var eyebrow := Label.new()
+	eyebrow.text = "السؤال %d من ۵" % question_no
+	eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	eyebrow.add_theme_font_size_override("font_size", 14)
+	eyebrow.add_theme_color_override("font_color", MUTED)
+	word_stack.add_child(eyebrow)
+
+	var word_label := Label.new()
+	word_label.text = str(question.get("word", "واژه"))
+	word_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	word_label.add_theme_font_size_override("font_size", 32)
+	word_label.add_theme_color_override("font_color", GOLD)
+	word_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	word_label.custom_minimum_size.y = 48
+	word_stack.add_child(word_label)
+
+	var prompt := Label.new()
+	prompt.text = "معنی درست این واژه را انتخاب کن"
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.add_theme_font_size_override("font_size", 15)
+	prompt.add_theme_color_override("font_color", CREAM)
+	word_stack.add_child(prompt)
+
+	var timer_row := HBoxContainer.new()
+	timer_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	timer_row.add_theme_constant_override("separation", 7)
+	content_box.add_child(timer_row)
+	var timer_icon := TextureRect.new()
+	timer_icon.custom_minimum_size = Vector2(25, 25)
+	timer_icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	timer_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	timer_row.add_child(timer_icon)
+	_set_icons8_texture_rect_icon(timer_icon, "icons8_meaning_question_clock", "https://img.icons8.com/3d-fluency/96/hourglass.png")
+	meaning_timer_label = Label.new()
+	meaning_timer_label.name = "MeaningQuestionTimer"
+	meaning_timer_label.text = " %d ثانیه باقی‌مانده" % meaning_question_remaining
+	meaning_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meaning_timer_label.add_theme_font_size_override("font_size", 17)
+	meaning_timer_label.add_theme_color_override("font_color", RED if meaning_question_remaining <= 5 else GOLD)
+	timer_row.add_child(meaning_timer_label)
+
+	var timer_progress := ProgressBar.new()
+	timer_progress.min_value = 0
+	timer_progress.max_value = 20
+	timer_progress.value = meaning_question_remaining
+	timer_progress.show_percentage = false
+	timer_progress.custom_minimum_size.y = 7
+	content_box.add_child(timer_progress)
+
 	var options_value: Variant = question.get("options", [])
 	if not options_value is Array or options_value.size() != 4:
 		var invalid := Label.new()
 		invalid.text = "گزینه‌های این سؤال قابل نمایش نیستند."
+		invalid.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		invalid.add_theme_color_override("font_color", RED)
 		content_box.add_child(invalid)
 		return
+
+	var options_heading := Label.new()
+	options_heading.text = "گزینه‌ها"
+	options_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	options_heading.add_theme_color_override("font_color", MUTED)
+	options_heading.add_theme_font_size_override("font_size", 14)
+	content_box.add_child(options_heading)
+
 	for option_value in meaning_visible_option_indexes:
 		var option_index := int(option_value)
 		if option_index < 0 or option_index > 3:
 			continue
-		var option_text := "%d  ·  %s" % [option_index + 1, str(options_value[option_index])]
+		var option_text := "%d   %s" % [option_index + 1, str(options_value[option_index])]
 		if meaning_double_choice_active and option_index == meaning_double_first_option:
-			option_text = "✓  " + option_text
+			option_text = "✓   " + option_text
 		var option_button := _make_button(option_text, Color("#1d4b41"), CREAM)
-		option_button.custom_minimum_size.y = 58
-		option_button.add_theme_font_size_override("font_size", 16)
+		option_button.custom_minimum_size.y = 62
+		option_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		option_button.add_theme_font_size_override("font_size", 17)
 		option_button.disabled = meaning_answer_busy or meaning_hint_busy or meaning_question_remaining <= 0
 		if meaning_double_choice_active:
 			option_button.pressed.connect(_select_meaning_double_option.bind(question_id, option_index))
 		else:
 			option_button.pressed.connect(_submit_meaning_answer.bind(question_id, option_index))
 		content_box.add_child(option_button)
+
 	if meaning_double_choice_active:
 		var double_note := Label.new()
-		double_note.text = "دو گزینه را انتخاب کن. انتخاب اول: %s" % (str(options_value[meaning_double_first_option]) if meaning_double_first_option >= 0 else "هنوز انتخاب نشده")
+		double_note.text = "گزینهٔ دوم را هم انتخاب کن"
 		double_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		double_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		double_note.add_theme_color_override("font_color", GOLD)
 		content_box.add_child(double_note)
+
 	var hint_heading := Label.new()
-	hint_heading.text = "راهنماهای کمکی"
+	hint_heading.text = "ابزارهای کمکی"
 	hint_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_heading.add_theme_color_override("font_color", GOLD)
 	hint_heading.add_theme_font_size_override("font_size", 16)
 	content_box.add_child(hint_heading)
+
 	var hint_remove := _make_button("حذف دو گزینه  ·  ۱۵۰ سکه", Color("#315c55"), CREAM)
 	_set_icons8_home_button_icon(hint_remove, "icons8_meaning_hint_remove_action", "https://img.icons8.com/3d-fluency/96/eraser.png")
 	hint_remove.disabled = meaning_hint_busy or meaning_answer_busy or meaning_double_choice_active or meaning_visible_option_indexes.size() == 2
@@ -9185,34 +9255,43 @@ func _render_meaning_question(question: Dictionary) -> void:
 	hint_skip.pressed.connect(_use_meaning_hint.bind(question_id, "skip"))
 	content_box.add_child(hint_skip)
 
-
 func _render_meaning_waiting() -> void:
 	var waiting_panel := _panel(TEAL)
+	waiting_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#123b34"), TEAL))
 	content_box.add_child(waiting_panel)
 	var waiting_stack := VBoxContainer.new()
-	waiting_stack.add_theme_constant_override("separation", 9)
+	waiting_stack.add_theme_constant_override("separation", 12)
 	waiting_panel.add_child(waiting_stack)
-	var waiting_title := Label.new()
+
+	var waiting_icon := Label.new()
 	var is_my_turn := str(meaning_match_state.get("active_player_id", "")) == CloudAccount.user_id
-	waiting_title.text = "نوبت تو آمادهٔ شروع است" if is_my_turn else "در انتظار نوبت حریف"
+	waiting_icon.text = "⌛" if not is_my_turn else "⚔"
+	waiting_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	waiting_icon.add_theme_font_size_override("font_size", 38)
+	waiting_stack.add_child(waiting_icon)
+
+	var waiting_title := Label.new()
+	waiting_title.text = "نوبت تو آمادهٔ شروع است" if is_my_turn else "منتظر حریف هستیم"
 	waiting_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	waiting_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	waiting_title.add_theme_font_size_override("font_size", 21)
 	waiting_title.add_theme_color_override("font_color", GOLD)
 	waiting_stack.add_child(waiting_title)
+
 	var waiting_note := Label.new()
-	waiting_note.text = "نوبت تو فعال شده است؛ ۵ سؤال این راند را پاسخ بده." if is_my_turn else "اگر حریف هنوز نوبتش را شروع نکرده باشد، حداکثر ۲ ساعت برای ورود فرصت دارد. پس از ورود، برای هر سؤال ۲۰ ثانیه زمان دارد و بعد از پایان نوبتش، نوبت تو در همین صفحه فعال می‌شود."
+	waiting_note.text = "نوبت تو فعال شده است؛ با شروع آن به ۵ سؤال این راند پاسخ بده." if is_my_turn else "حریف حداکثر ۲ ساعت برای ورود به نوبتش فرصت دارد. پس از شروع، برای هر سؤال ۲۰ ثانیه زمان دارد. با پایان نوبت او، نوبت تو در همین صفحه فعال می‌شود."
 	waiting_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	waiting_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	waiting_note.add_theme_color_override("font_color", CREAM)
 	waiting_stack.add_child(waiting_note)
+
 	var deadline := Label.new()
-	deadline.text = "مهلت این نوبت از زمان ثبت‌شده روی سرور محاسبه می‌شود."
+	deadline.text = "وضعیت مسابقه به‌صورت خودکار به‌روزرسانی می‌شود."
 	deadline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	deadline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	deadline.add_theme_color_override("font_color", MUTED)
+	deadline.add_theme_font_size_override("font_size", 13)
 	waiting_stack.add_child(deadline)
-
 
 func _select_meaning_double_option(question_id: int, option_index: int) -> void:
 	if not meaning_double_choice_active or meaning_answer_busy or option_index < 0 or option_index > 3:
@@ -9285,42 +9364,51 @@ func _submit_meaning_answer(question_id: int, option_index: int, option2: int = 
 
 func _render_meaning_match_result() -> void:
 	_clear_content()
-	_add_page_heading("نتیجهٔ مسابقه", "پایان رقابت معنی کلمات")
+	_add_page_heading("پایان نبرد", "کارنامهٔ مسابقهٔ معنی کلمات")
 	var one_score := int(meaning_match_state.get("player_one_score", 0))
 	var two_score := int(meaning_match_state.get("player_two_score", 0))
 	var winners_value: Variant = meaning_match_state.get("winner_ids", [])
 	var winners: Array = winners_value if winners_value is Array else []
 	var is_winner := winners.has(CloudAccount.user_id)
 	var is_draw := winners.size() == 2
-	var result_panel := _panel(GOLD if is_winner else RED)
+	var result_panel := _panel(GOLD if is_winner or is_draw else RED)
+	result_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#142f29"), GOLD if is_winner or is_draw else RED))
 	content_box.add_child(result_panel)
 	var result_stack := VBoxContainer.new()
-	result_stack.add_theme_constant_override("separation", 14)
+	result_stack.add_theme_constant_override("separation", 13)
 	result_panel.add_child(result_stack)
+
+	var result_mark := Label.new()
+	result_mark.text = "🏆" if is_winner else ("🤝" if is_draw else "⚔")
+	result_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_mark.add_theme_font_size_override("font_size", 46)
+	result_stack.add_child(result_mark)
+
 	var result_title := Label.new()
-	result_title.text = "مسابقه مساوی شد" if is_draw else ("پیروز شدی!" if is_winner else "این مسابقه را واگذار کردی")
+	result_title.text = "پیروزی باشکوه!" if is_winner else ("رقابت پایاپای و مساوی" if is_draw else "این بار حریف پیروز شد")
 	result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_title.add_theme_font_size_override("font_size", 25)
-	result_title.add_theme_color_override("font_color", GOLD if is_winner else RED)
+	result_title.add_theme_font_size_override("font_size", 24)
+	result_title.add_theme_color_override("font_color", GOLD if is_winner or is_draw else RED)
 	result_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result_title.custom_minimum_size.y = 42
 	result_stack.add_child(result_title)
+
 	var score_label := Label.new()
-	score_label.text = "نتیجه: %d  ـ  %d" % [one_score, two_score]
+	score_label.text = "%s   ـ   %s" % [_format_number(one_score), _format_number(two_score)]
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	score_label.add_theme_font_size_override("font_size", 23)
+	score_label.add_theme_font_size_override("font_size", 30)
 	score_label.add_theme_color_override("font_color", CREAM)
-	score_label.custom_minimum_size.y = 38
 	result_stack.add_child(score_label)
+
 	var reward_label := Label.new()
-	reward_label.text = "۶۵۰ XP و یک برد" if is_winner else "۱۰۰ XP و یک باخت"
+	reward_label.text = "۶۵۰ XP و ثبت یک برد" if is_winner else ("نتیجهٔ مساوی ثبت شد" if is_draw else "۱۰۰ XP و ثبت یک باخت")
 	reward_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	reward_label.add_theme_color_override("font_color", GOLD)
 	reward_label.add_theme_font_size_override("font_size", 17)
 	reward_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	reward_label.custom_minimum_size.y = 34
 	result_stack.add_child(reward_label)
-	var back := _make_button("بازگشت به نقشهٔ بازی", Color("#203e38"), CREAM)
+
+	var back := _make_button("بازگشت به مسابقات", Color("#203e38"), CREAM)
+	back.custom_minimum_size.y = 52
 	_set_icons8_home_button_icon(back, "icons8_meaning_result_back_map", "https://img.icons8.com/3d-fluency/96/map.png")
 	back.pressed.connect(func():
 		meaning_match_id = ""
@@ -9328,7 +9416,6 @@ func _render_meaning_match_result() -> void:
 		_show_meaning_matches()
 	)
 	content_box.add_child(back)
-
 
 func _show_meaning_matches() -> void:
 	if guest_mode or not CloudAccount.is_authenticated():
