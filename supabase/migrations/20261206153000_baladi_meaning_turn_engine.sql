@@ -82,7 +82,7 @@ begin
         if p_question_id <> v_question_id then raise exception 'شناسه سؤال با سؤال فعال مطابقت ندارد.'; end if;
         if pg_catalog.now() > v_deadline then
           v_answers := v_answers || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
-            'question_id',v_question_id,'selected_option',null,'is_correct',false,'timed_out',true,'answered_at',pg_catalog.now()));
+            'question_id',v_question_id,'selected_option',null,'is_correct',false,'timed_out',true,'answered_at',v_deadline));
         else
           select * into v_question from public.baladi_meaning_questions where id=v_question_id and is_active=true;
           if not found then raise exception 'سؤال مسابقه در دسترس نیست.'; end if;
@@ -94,7 +94,7 @@ begin
         exit;
       elsif pg_catalog.now() > v_deadline then
         v_answers := v_answers || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
-          'question_id',v_question_id,'selected_option',null,'is_correct',false,'timed_out',true,'answered_at',pg_catalog.now()));
+          'question_id',v_question_id,'selected_option',null,'is_correct',false,'timed_out',true,'answered_at',v_deadline));
         v_idx := v_idx + 1;
       else
         exit;
