@@ -880,6 +880,7 @@ func _remove_pending_bazaar_purchase(purchase_token: String) -> void:
 func _on_push_notification_opened(_payload: String) -> void:
 	if CloudAccount.is_authenticated():
 		await _check_admin_notifications()
+		_show_notifications()
 
 func _request_push_notifications() -> void:
 	if push_notifications_plugin == null or not CloudAccount.is_authenticated():
@@ -1127,12 +1128,21 @@ func _open_game_notification(item: Dictionary) -> void:
 		await CloudAccount.mark_game_notifications_read(notification_id)
 	await _check_admin_notifications()
 	var source := str(item.get("source", ""))
-	if source == "baladi_friend" or source == "baladi_friend_chat":
-		_show_friends("incoming" if source == "baladi_friend" else "friends")
+	var event_key := str(item.get("event_key", ""))
+	if source == "baladi_friend_chat":
+		var friendship_id := str(item.get("source_id", ""))
+		var friends_result: Dictionary = await CloudAccount.get_friends_data()
+		for friend in friends_result.get("friends", []):
+			if friend is Dictionary and str(friend.get("id", "")) == friendship_id:
+				_open_friend_chat(friendship_id, str(friend.get("friend_id", "")), friend.get("profile", {}), "notifications")
+				return
+		_show_friends("friends")
+	elif source == "baladi_friend":
+		_show_friends("incoming" if event_key == "request_received" else "friends")
 	elif source == "baladi_meaning":
 		_show_meaning_matches()
 	elif source == "baladi_duel":
-		if str(item.get("event_key", "")).begins_with("invite"):
+		if event_key.begins_with("invite_") or event_key == "invite_received":
 			_show_duel_invites()
 		else:
 			_show_duel_history()
