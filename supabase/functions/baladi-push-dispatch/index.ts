@@ -3,7 +3,6 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-const DISPATCH_TOKEN = Deno.env.get("BALADI_PUSH_DISPATCH_TOKEN") || "";
 const SERVICE_ACCOUNT_RAW = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON") || "";
 const FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
 const FCM_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -85,15 +84,19 @@ async function sendToDevice(projectId: string, accessToken: string, deviceToken:
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
-  if (!DISPATCH_TOKEN || (req.headers.get("x-baladi-push-token") || "") !== DISPATCH_TOKEN) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
   if (!URL || !SERVICE || !SERVICE_ACCOUNT_RAW) return Response.json({ error: "Push dispatcher is not configured." }, { status: 503 });
 
   try {
+    const db = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+    const dispatchToken = req.headers.get("x-baladi-push-token") || "";
+    const { data: authorized, error: authorizationError } = await db.rpc("baladi_validate_push_dispatch_token", {
+      p_token: dispatchToken
+    });
+    if (authorizationError || authorized !== true) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const account = JSON.parse(SERVICE_ACCOUNT_RAW) as ServiceAccount;
     if (!account.project_id || !account.client_email || !account.private_key) throw new Error("Firebase service account JSON is incomplete.");
-    const db = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
     const accessToken = await googleAccessToken(account);
     const { data: pending, error: pendingError } = await db.from("baladi_push_outbox")
       .select("id,notification_id,user_id,status,attempts")
