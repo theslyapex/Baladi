@@ -260,7 +260,7 @@ jobs:
           test -s build/baladi-1.0.5-release.apk
           SDK_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$SDK_BUILD_TOOLS/aapt" dump badging build/baladi-1.0.5-release.apk | tee /tmp/baladi-badging.txt
-          grep -Fq "package: name='ir.alishams.baladi' versionCode='332' versionName='1.0.4'" /tmp/baladi-badging.txt
+          grep -Fq "package: name='ir.alishams.baladi' versionCode='333' versionName='1.0.5'" /tmp/baladi-badging.txt
           "$SDK_BUILD_TOOLS/aapt" dump permissions build/baladi-1.0.5-release.apk | tee /tmp/baladi-permissions.txt
           grep -q 'android.permission.INTERNET' /tmp/baladi-permissions.txt
           "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs build/baladi-1.0.5-release.apk
@@ -282,7 +282,7 @@ jobs:
           test -s build/baladi-1.0.5-bazaar-signed-compatibility.apk
           SDK_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$SDK_BUILD_TOOLS/aapt" dump badging build/baladi-1.0.5-bazaar-signed-compatibility.apk | tee /tmp/baladi-compatibility-badging.txt
-          grep -Fq "package: name='ir.alishams.baladi' versionCode='332' versionName='1.0.4'" /tmp/baladi-compatibility-badging.txt
+          grep -Fq "package: name='ir.alishams.baladi' versionCode='333' versionName='1.0.5'" /tmp/baladi-compatibility-badging.txt
           "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs build/baladi-1.0.5-bazaar-signed-compatibility.apk
 
       - name: Upload Bazaar-signed compatibility APK
