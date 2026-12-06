@@ -519,7 +519,174 @@ Deno.serve(async (req: Request) => {
         if (joinedGroupError) throw joinedGroupError;
         playerGroup = joinedGroup;
       }
-      return out({ ok: true, profile, group: playerGroup }, 200, origin);
+      const { data: relationships, error: relationshipsError } = await db.from("baladi_meaning_friends")
+        .select("id,requester_id,addressee_id,status,created_at")
+        .or(`and(requester_id.eq.${user.id},addressee_id.eq.${targetId}),and(requester_id.eq.${targetId},addressee_id.eq.${user.id})`)
+        .limit(4);
+      if (relationshipsError) throw relationshipsError;
+      const friendshipRows = (relationships || []).filter((row: any) =>
+        (row.requester_id === user.id && row.addressee_id === targetId) ||
+        (row.requester_id === targetId && row.addressee_id === user.id));
+      const friendship = friendshipRows.find((row: any) => row.status === "accepted" || row.status === "blocked")
+        || friendshipRows.find((row: any) => row.status === "pending")
+        || friendshipRows[0]
+        || null;
+      const friendshipState = !friendship ? "none"
+        : friendship.status === "accepted" ? "accepted"
+        : friendship.status === "blocked" ? "blocked"
+        : friendship.status === "pending"
+          ? (friendship.requester_id === user.id ? "pending_sent" : "pending_received")
+          : "none";
+      return out({ ok: true, profile, group: playerGroup, friendship: friendship ? {
+        id: friendship.id, status: friendshipState, requester_id: friendship.requester_id,
+        addressee_id: friendship.addressee_id
+      } : { status: "none" } }, 200, origin);
+    }
+
+    if (action === "friend_presence_ping") {
+      const { error } = await db.from("baladi_meaning_online_presence")
+        .upsert({ user_id: user.id, last_seen_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (error) throw error;
+      return out({ ok: true }, 200, origin);
+    }
+
+    if (action === "friends_data") {
+      const presenceNow = new Date().toISOString();
+      const { error: ownPresenceError } = await db.from("baladi_meaning_online_presence")
+        .upsert({ user_id: user.id, last_seen_at: presenceNow }, { onConflict: "user_id" });
+      if (ownPresenceError) throw ownPresenceError;
+      const { data: relationships, error } = await db.from("baladi_meaning_friends")
+        .select("id,requester_id,addressee_id,status,created_at,updated_at")
+        .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`)
+        .order("updated_at", { ascending: false }).limit(300);
+      if (error) throw error;
+      const rows = relationships || [];
+      const otherIds = [...new Set(rows.map((row: any) => row.requester_id === user.id ? row.addressee_id : row.requester_id))];
+      const { data: profiles, error: profilesError } = otherIds.length
+        ? await db.from("baladi_game_profiles")
+            .select("user_id,display_name,player_tag,current_level,xp_total,experience_level,avatar_path,equipped_frame_id,equipped_avatar_id,is_verified,has_gold_star,is_suspended")
+            .in("user_id", otherIds)
+        : { data: [], error: null };
+      if (profilesError) throw profilesError;
+      const profileMap = new Map((profiles || []).map((item: any) => [item.user_id, item]));
+      const { data: presenceRows, error: presenceError } = otherIds.length
+        ? await db.from("baladi_meaning_online_presence").select("user_id,last_seen_at").in("user_id", otherIds)
+        : { data: [], error: null };
+      if (presenceError) throw presenceError;
+      const onlineIds = new Set((presenceRows || []).filter((item: any) =>
+        Date.now() - new Date(item.last_seen_at).getTime() <= 90000).map((item: any) => item.user_id));
+      const decorate = (row: any) => {
+        const friendId = row.requester_id === user.id ? row.addressee_id : row.requester_id;
+        return {
+          ...row,
+          friend_id: friendId,
+          is_online: onlineIds.has(friendId),
+          profile: profileMap.get(friendId) || { display_name: "بازیکن" }
+        };
+      };
+      const accepted = rows.filter((row: any) => row.status === "accepted").map(decorate);
+      const incoming = rows.filter((row: any) => row.status === "pending" && row.addressee_id === user.id).map(decorate);
+      const outgoing = rows.filter((row: any) => row.status === "pending" && row.requester_id === user.id).map(decorate);
+      const friendshipIds = accepted.map((row: any) => row.id);
+      const unreadMap: Record<string, number> = {};
+      if (friendshipIds.length) {
+        const { data: unread, error: unreadError } = await db.from("baladi_friend_messages")
+          .select("friendship_id")
+          .in("friendship_id", friendshipIds)
+          .neq("sender_id", user.id)
+          .is("read_at", null).limit(1000);
+        if (unreadError) throw unreadError;
+        for (const message of unread || []) unreadMap[message.friendship_id] = (unreadMap[message.friendship_id] || 0) + 1;
+      }
+      return out({ ok: true, friends: accepted.map((row: any) => ({ ...row, unread_count: unreadMap[row.id] || 0 })),
+        incoming, outgoing, counts: { friends: accepted.length, incoming: incoming.length, outgoing: outgoing.length } }, 200, origin);
+    }
+
+    if (action === "friend_search") {
+      const tag = String(body?.player_tag || "").trim().toUpperCase().replace(/^#/, "");
+      if (!/^BLD-[0-9]{8}$/.test(tag)) return out({ error: "تگ بازیکن را با قالب BLD-00000000 وارد کن." }, 400, origin);
+      const { data: profile, error } = await db.from("baladi_game_profiles")
+        .select("user_id,display_name,player_tag,current_level,xp_total,experience_level,avatar_path,equipped_frame_id,equipped_avatar_id,is_verified,has_gold_star")
+        .eq("player_tag", tag).eq("is_suspended", false).neq("user_id", user.id).maybeSingle();
+      if (error) throw error;
+      if (!profile) return out({ error: "بازیکنی با این تگ پیدا نشد." }, 404, origin);
+      return out({ ok: true, profile }, 200, origin);
+    }
+
+    if (action === "friend_request_send") {
+      const targetId = String(body?.target_id || "");
+      if (!uuid(targetId) || targetId === user.id) return out({ error: "شناسه بازیکن معتبر نیست." }, 400, origin);
+      const { data, error } = await db.rpc("baladi_friend_request", { p_user_id: user.id, p_target_id: targetId });
+      if (error) return out({ error: error.message || "ارسال درخواست دوستی انجام نشد." }, 409, origin);
+      if (data?.ok === false) return out({ ok: false, ...data }, 409, origin);
+      return out({ ok: true, ...data }, 200, origin);
+    }
+
+    if (action === "friend_request_respond") {
+      const friendshipId = String(body?.friendship_id || "");
+      const accept = body?.accept === true;
+      if (!uuid(friendshipId)) return out({ error: "شناسه درخواست معتبر نیست." }, 400, origin);
+      const { data, error } = await db.rpc("baladi_friend_respond", {
+        p_user_id: user.id, p_friendship_id: friendshipId, p_accept: accept
+      });
+      if (error) return out({ error: error.message || "پاسخ به درخواست دوستی انجام نشد." }, 409, origin);
+      if (data?.ok === false) return out({ ok: false, ...data }, 409, origin);
+      return out({ ok: true, ...data }, 200, origin);
+    }
+
+    if (action === "friend_remove") {
+      const friendshipId = String(body?.friendship_id || "");
+      if (!uuid(friendshipId)) return out({ error: "شناسه دوستی معتبر نیست." }, 400, origin);
+      const { data, error } = await db.rpc("baladi_friend_remove", { p_user_id: user.id, p_friendship_id: friendshipId });
+      if (error) return out({ error: error.message || "حذف دوست انجام نشد." }, 409, origin);
+      if (data?.ok === false) return out({ ok: false, ...data }, 409, origin);
+      return out({ ok: true, ...data }, 200, origin);
+    }
+
+    if (action === "friend_messages_list") {
+      const friendshipId = String(body?.friendship_id || "");
+      if (!uuid(friendshipId)) return out({ error: "شناسه گفت‌وگو معتبر نیست." }, 400, origin);
+      const { error: ownPresenceError } = await db.from("baladi_meaning_online_presence")
+        .upsert({ user_id: user.id, last_seen_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (ownPresenceError) throw ownPresenceError;
+      const { data: friendship, error: friendshipError } = await db.from("baladi_meaning_friends")
+        .select("id,requester_id,addressee_id,status")
+        .eq("id", friendshipId).eq("status", "accepted")
+        .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`).maybeSingle();
+      if (friendshipError) throw friendshipError;
+      if (!friendship) return out({ error: "این گفت‌وگو در دسترس نیست." }, 403, origin);
+      const { data: messages, error } = await db.from("baladi_friend_messages")
+        .select("id,friendship_id,sender_id,body,sticker_id,created_at,read_at")
+        .eq("friendship_id", friendshipId).order("created_at", { ascending: false }).limit(80);
+      if (error) throw error;
+      const rows = (messages || []).reverse();
+      const unreadIds = rows.filter((message: any) => message.sender_id !== user.id && !message.read_at).map((message: any) => message.id);
+      if (unreadIds.length) {
+        const { error: readError } = await db.from("baladi_friend_messages")
+          .update({ read_at: new Date().toISOString() }).in("id", unreadIds).eq("friendship_id", friendshipId);
+        if (readError) throw readError;
+      }
+      const stickerIds = [...new Set(rows.map((message: any) => message.sticker_id).filter(Boolean))];
+      const { data: stickers, error: stickersError } = stickerIds.length
+        ? await db.from("baladi_cosmetic_catalog").select("id,display_name,asset_path").in("id", stickerIds)
+        : { data: [], error: null };
+      if (stickersError) throw stickersError;
+      const stickerMap = new Map((stickers || []).map((sticker: any) => [sticker.id, sticker]));
+      return out({ ok: true, messages: rows.map((message: any) => ({ ...message, sticker: stickerMap.get(message.sticker_id) || null })) }, 200, origin);
+    }
+
+    if (action === "friend_message_send") {
+      const friendshipId = String(body?.friendship_id || "");
+      const messageBody = typeof body?.body === "string" ? body.body : null;
+      const stickerId = typeof body?.sticker_id === "string" ? body.sticker_id : null;
+      if (!uuid(friendshipId) || (messageBody === null && stickerId === null))
+        return out({ error: "متن یا استیکر پیام معتبر نیست." }, 400, origin);
+      const { data, error } = await db.rpc("baladi_friend_message_send", {
+        p_user_id: user.id, p_friendship_id: friendshipId, p_body: messageBody, p_sticker_id: stickerId
+      });
+      if (error) return out({ error: error.message || "ارسال پیام انجام نشد." }, 409, origin);
+      if (data?.ok === false) return out({ ok: false, ...data }, 409, origin);
+      return out({ ok: true, ...data }, 201, origin);
     }
 
     if (action === "groups_list") {
