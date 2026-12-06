@@ -102,13 +102,16 @@ Deno.serve(async (req: Request) => {
     if (action === "notifications_inbox") {
       const { data: notifications, error } = await db.from("account_notifications")
         .select("id,source,source_id,event_key,title,body,read_at,created_at")
-        .eq("user_id", user.id).like("source", "baladi_%")
-        .order("created_at", { ascending: false }).limit(100);
+        .eq("user_id", user.id)
+        .or("source.like.baladi_*,source.in.(club_point_ledger,club_reward_vouchers)")
+        .order("created_at", { ascending: false }).limit(150);
       if (error) throw error;
       const rows = notifications || [];
       const { count: unreadCount, error: countError } = await db.from("account_notifications")
         .select("id", { count: "exact", head: true })
-        .eq("user_id", user.id).like("source", "baladi_%").is("read_at", null);
+        .eq("user_id", user.id)
+        .or("source.like.baladi_*,source.in.(club_point_ledger,club_reward_vouchers)")
+        .is("read_at", null);
       if (countError) throw countError;
       return out({
         ok: true,
@@ -121,7 +124,9 @@ Deno.serve(async (req: Request) => {
       const notificationId = String(body?.notification_id || "");
       let query = db.from("account_notifications")
         .update({ read_at: new Date().toISOString() })
-        .eq("user_id", user.id).like("source", "baladi_%").is("read_at", null);
+        .eq("user_id", user.id)
+        .or("source.like.baladi_*,source.in.(club_point_ledger,club_reward_vouchers)")
+        .is("read_at", null);
       if (notificationId) {
         if (!uuid(notificationId)) return out({ error: "شناسه اعلان معتبر نیست." }, 400, origin);
         query = query.eq("id", notificationId);
