@@ -1186,8 +1186,10 @@ func _open_game_notification(item: Dictionary) -> void:
 			_show_duel_invites()
 		else:
 			_show_duel_history()
-	elif source in ["baladi_group", "baladi_group_duel"]:
+	elif source in ["baladi_group", "baladi_group_duel", "baladi_group_chat"]:
 		_show_groups()
+	elif source == "baladi_reward":
+		_show_profile()
 	else:
 		_show_notifications()
 
@@ -1210,6 +1212,7 @@ func _show_notification_settings() -> void:
 	_add_notification_preference("نوبت‌های معنی کلمات", "meaning_turns", bool(prefs.get("meaning_turns", true)))
 	_add_notification_preference("نتیجهٔ مسابقه‌ها", "game_results", bool(prefs.get("game_results", true)))
 	_add_notification_preference("پیام‌های مدیریتی گروه", "group_leadership", bool(prefs.get("group_leadership", true)))
+	_add_notification_preference("پیام‌های جدید گروه‌ها", "group_messages", bool(prefs.get("group_messages", true)))
 	_add_notification_preference("پاداش‌ها", "rewards", bool(prefs.get("rewards", true)))
 	_add_notification_preference("اعلان‌های مدیریتی", "admin_messages", bool(prefs.get("admin_messages", true)))
 	_add_notification_preference("صدای اعلان‌ها", "sound_enabled", bool(prefs.get("sound_enabled", true)))

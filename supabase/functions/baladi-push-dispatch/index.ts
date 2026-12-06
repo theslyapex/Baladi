@@ -51,6 +51,7 @@ function preferenceColumn(source: string, eventKey: string): string | null {
     if (eventKey.startsWith("result_")) return "game_results";
   }
   if (source === "baladi_group") return "group_leadership";
+  if (source === "baladi_group_chat") return "group_messages";
   if (source === "baladi_group_duel") return "group_duel_requests";
   if (source === "baladi_admin") return "admin_messages";
   if (source === "baladi_reward") return "rewards";
