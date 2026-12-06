@@ -9913,6 +9913,8 @@ func _show_friends() -> void:
 	refresh_button.pressed.connect(_refresh_friends)
 	content_box.add_child(refresh_button)
 	await _refresh_friends()
+	if current_page != "friends":
+		return
 	if friends_poll_timer == null:
 		friends_poll_timer = Timer.new()
 		friends_poll_timer.wait_time = 15.0
@@ -10020,10 +10022,12 @@ func _add_friend_section(title_text: String, rows: Array, section_kind: String) 
 			pending.add_theme_color_override("font_color", GOLD)
 			actions.add_child(pending)
 		else:
+			var chat_profile: Dictionary = profile.duplicate(true)
+			chat_profile["is_online"] = bool(row.get("is_online", false))
 			var chat := _make_button("گفت‌وگو", Color("#287c68"), CREAM)
 			chat.custom_minimum_size = Vector2(84, 34)
 			chat.add_theme_font_size_override("font_size", 11)
-			chat.pressed.connect(_show_friend_chat.bind(friendship_id, friend_id, profile))
+			chat.pressed.connect(_show_friend_chat.bind(friendship_id, friend_id, chat_profile))
 			actions.add_child(chat)
 			var profile_button := _make_button("پروفایل", PANEL_ALT, CREAM)
 			profile_button.custom_minimum_size = Vector2(84, 30)
@@ -10150,7 +10154,10 @@ func _show_friend_chat(friendship_id: String, friend_id: String, friend_profile:
 	title.add_theme_color_override("font_color", GOLD)
 	heading_box.add_child(title)
 	friend_chat_status_label = Label.new()
-	friend_chat_status_label.text = str(active_friend_profile.get("player_tag", "گفت‌وگوی دونفره"))
+	if active_friend_profile.has("is_online"):
+		friend_chat_status_label.text = ("آنلاین" if bool(active_friend_profile.get("is_online", false)) else "آفلاین") + "  ·  " + str(active_friend_profile.get("player_tag", ""))
+	else:
+		friend_chat_status_label.text = str(active_friend_profile.get("player_tag", "گفت‌وگوی دونفره"))
 	friend_chat_status_label.add_theme_font_size_override("font_size", 10)
 	friend_chat_status_label.add_theme_color_override("font_color", MUTED)
 	heading_box.add_child(friend_chat_status_label)
@@ -10271,8 +10278,9 @@ func _refresh_friend_chat(force_scroll: bool = false) -> void:
 		var bubble_body := VBoxContainer.new()
 		bubble_body.add_theme_constant_override("separation", 4)
 		bubble.add_child(bubble_body)
-		var sticker: Dictionary = message.get("sticker", {})
-		if not sticker.is_empty():
+		var sticker_value: Variant = message.get("sticker", null)
+		if sticker_value is Dictionary:
+			var sticker: Dictionary = sticker_value
 			var sticker_id := str(message.get("sticker_id", ""))
 			var asset_path := str(sticker.get("asset_path", ""))
 			var sticker_key := sticker_id.trim_prefix("sticker_premium_") if sticker_id.begins_with("sticker_premium_") else ""
