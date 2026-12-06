@@ -156,9 +156,8 @@ Deno.serve(async (req: Request) => {
         updates[key] = value;
       }
       if (!Object.keys(updates).length) return out({ error: "گزینه‌ای برای ذخیره انتخاب نشده است." }, 400, origin);
-      updates["updated_at" as keyof typeof updates] = undefined as never;
       const { data, error } = await db.from("baladi_notification_preferences")
-        .upsert({ user_id: user.id, ...incoming, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
+        .upsert({ user_id: user.id, ...updates, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
         .select("game_results,duel_invites,group_leadership,admin_messages,rewards,friend_requests,private_messages,meaning_match_invites,meaning_turns,sound_enabled,vibration_enabled")
         .single();
       if (error) throw error;
