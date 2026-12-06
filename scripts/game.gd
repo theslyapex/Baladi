@@ -10298,7 +10298,8 @@ func _refresh_friend_chat(force_scroll: bool = false) -> void:
 		var stamp := Label.new()
 		var created_at := str(message.get("created_at", ""))
 		stamp.text = created_at.substr(11, 5) if created_at.length() >= 16 else ""
-		if own_message and not str(message.get("read_at", "")).is_empty():
+		var read_at_value: Variant = message.get("read_at", null)
+		if own_message and read_at_value != null and not str(read_at_value).is_empty():
 			stamp.text += "  ✓✓"
 		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_END
 		stamp.add_theme_font_size_override("font_size", 9)
