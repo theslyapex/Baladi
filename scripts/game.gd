@@ -9720,6 +9720,14 @@ func _add_meaning_match_card(match_data: Dictionary, finished: bool) -> void:
 			actions.add_child(decline_button)
 		return
 
+	if match_status in ["declined", "expired"]:
+		var closed_label := Label.new()
+		closed_label.text = "دعوت توسط حریف رد شد." if match_status == "declined" and str(match_data.get("player_one", "")) == CloudAccount.user_id else ("مهلت دعوت به پایان رسید." if match_status == "expired" else "دعوت رد شد.")
+		closed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		closed_label.add_theme_color_override("font_color", MUTED)
+		stack.add_child(closed_label)
+		return
+
 	var round_no := int(match_data.get("current_round", 1))
 	var my_score := int(match_data.get("player_one_score", 0)) if str(match_data.get("player_one", "")) == CloudAccount.user_id else int(match_data.get("player_two_score", 0))
 	var opponent_score := int(match_data.get("player_two_score", 0)) if str(match_data.get("player_one", "")) == CloudAccount.user_id else int(match_data.get("player_one_score", 0))
