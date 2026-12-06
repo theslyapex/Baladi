@@ -8,6 +8,8 @@ on:
       - '**.gd'
       - '**.kt'
       - '**.kts'
+      - '**.ts'
+      - '**.sql'
       - '**.xml'
       - '**.gradle'
       - 'gradle.properties'
