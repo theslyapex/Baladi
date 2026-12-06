@@ -587,7 +587,13 @@ func get_meaning_matches() -> Dictionary:
 func create_meaning_match(opponent_id: String) -> Dictionary:
 	if opponent_id.strip_edges().is_empty() or opponent_id == user_id:
 		return {"ok": false, "error": "شناسه حریف معتبر نیست."}
-	return await api("meaning_match_create", {"opponent_id": opponent_id})
+	return await api("meaning_match_invite", {"opponent_id": opponent_id})
+
+func accept_meaning_match_invite(match_id: String) -> Dictionary:
+	return await api("meaning_match_invite_accept", {"match_id": match_id})
+
+func decline_meaning_match_invite(match_id: String) -> Dictionary:
+	return await api("meaning_match_invite_decline", {"match_id": match_id})
 
 func start_meaning_turn(match_id: String) -> Dictionary:
 	return await api("meaning_turn_start", {"match_id": match_id})
