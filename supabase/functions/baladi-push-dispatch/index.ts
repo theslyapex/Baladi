@@ -43,11 +43,11 @@ async function googleAccessToken(account: ServiceAccount): Promise<string> {
 }
 
 function preferenceColumn(source: string, eventKey: string): string | null {
-  if (source === "baladi_duel") return eventKey === "invite_received" ? "duel_invites" : "game_results";
+  if (source === "baladi_duel") return eventKey.startsWith("invite_") ? "duel_invites" : "game_results";
   if (source === "baladi_friend") return "friend_requests";
   if (source === "baladi_friend_chat") return "private_messages";
   if (source === "baladi_meaning") {
-    if (eventKey === "invite_received") return "meaning_match_invites";
+    if (eventKey.startsWith("invite_")) return "meaning_match_invites";
     if (eventKey.startsWith("turn_")) return "meaning_turns";
     if (eventKey.startsWith("result_")) return "game_results";
   }
