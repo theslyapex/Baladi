@@ -581,6 +581,32 @@ func get_leaderboard() -> Dictionary:
 func get_public_profile(target_user_id: String) -> Dictionary:
 	return await api("public_profile", {"user_id": target_user_id})
 
+func get_friends_data() -> Dictionary:
+	return await api("friends_data")
+
+func search_friend_by_tag(player_tag: String) -> Dictionary:
+	return await api("friend_search", {"player_tag": player_tag.strip_edges().to_upper()})
+
+func send_friend_request(target_user_id: String) -> Dictionary:
+	if target_user_id.strip_edges().is_empty() or target_user_id == user_id:
+		return {"ok": false, "error": "شناسه بازیکن معتبر نیست."}
+	return await api("friend_request_send", {"target_id": target_user_id})
+
+func respond_friend_request(friendship_id: String, accept: bool) -> Dictionary:
+	return await api("friend_request_respond", {"friendship_id": friendship_id, "accept": accept})
+
+func remove_friend(friendship_id: String) -> Dictionary:
+	return await api("friend_remove", {"friendship_id": friendship_id})
+
+func get_friend_messages(friendship_id: String) -> Dictionary:
+	return await api("friend_messages_list", {"friendship_id": friendship_id})
+
+func send_friend_message(friendship_id: String, message_body: String) -> Dictionary:
+	return await api("friend_message_send", {"friendship_id": friendship_id, "body": message_body})
+
+func send_friend_sticker(friendship_id: String, sticker_id: String) -> Dictionary:
+	return await api("friend_message_send", {"friendship_id": friendship_id, "sticker_id": sticker_id})
+
 func get_meaning_matches() -> Dictionary:
 	return await api("meaning_matches_list")
 
