@@ -596,8 +596,8 @@ func get_friend_messages(friendship_id: String) -> Dictionary:
 func send_friend_message(friendship_id: String, body: String = "", sticker_id: String = "") -> Dictionary:
 	return await api("friend_message_send", {
 		"friendship_id": friendship_id,
-		"body": body,
-		"sticker_id": sticker_id
+		"body": body if not body.is_empty() else null,
+		"sticker_id": sticker_id if not sticker_id.is_empty() else null
 	})
 
 func ping_friend_presence() -> Dictionary:
