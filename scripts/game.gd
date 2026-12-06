@@ -10239,12 +10239,16 @@ func _send_friend_chat_message() -> void:
 		if chat_status_label != null:
 			chat_status_label.text = "متن پیام حداکثر ۱۰۰۰ نویسه است."
 		return
-	var result: Dictionary = await CloudAccount.send_friend_message(friend_chat_friendship_id, body)
+	var target_friendship_id := friend_chat_friendship_id
+	var result: Dictionary = await CloudAccount.send_friend_message(target_friendship_id, body)
+	if current_page != "friend_chat" or friend_chat_friendship_id != target_friendship_id:
+		return
 	if not result.get("ok", false):
 		if chat_status_label != null and is_instance_valid(chat_status_label):
 			chat_status_label.text = str(result.get("error", "ارسال پیام انجام نشد."))
 		return
-	chat_input.clear()
+	if chat_input != null and is_instance_valid(chat_input):
+		chat_input.clear()
 	await _refresh_friend_chat()
 
 func _show_friend_sticker_picker() -> void:
@@ -10342,7 +10346,10 @@ func _show_friend_sticker_picker() -> void:
 func _send_friend_chat_sticker(sticker_id: String) -> void:
 	if friend_chat_friendship_id.is_empty() or sticker_id.is_empty():
 		return
-	var result: Dictionary = await CloudAccount.send_friend_sticker(friend_chat_friendship_id, sticker_id)
+	var target_friendship_id := friend_chat_friendship_id
+	var result: Dictionary = await CloudAccount.send_friend_sticker(target_friendship_id, sticker_id)
+	if current_page != "friend_chat" or friend_chat_friendship_id != target_friendship_id:
+		return
 	if not result.get("ok", false):
 		_set_status(str(result.get("error", "ارسال استیکر انجام نشد.")), RED)
 		return
