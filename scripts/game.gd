@@ -6091,6 +6091,22 @@ func _build_avatar_widget(path: String, frame_id: String, widget_size: int, avat
 			picture.texture = avatar_texture
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# TextureRect's KEEP_ASPECT_COVERED fills a square. Mask the avatar itself
+	# to a true circle so no corner of the source photo can escape the frame.
+	var circular_mask_shader := Shader.new()
+	circular_mask_shader.code = """
+shader_type canvas_item;
+
+void fragment() {
+	float distance_from_center = length(UV - vec2(0.5));
+	float edge_width = max(fwidth(distance_from_center), 0.001);
+	float circle_alpha = 1.0 - smoothstep(0.5 - edge_width, 0.5 + edge_width, distance_from_center);
+	COLOR.a *= circle_alpha;
+}
+"""
+	var circular_mask_material := ShaderMaterial.new()
+	circular_mask_material.shader = circular_mask_shader
+	picture.material = circular_mask_material
 	stack.add_child(picture)
 	if not path.is_empty() and avatar_id.is_empty():
 		var request := HTTPRequest.new()
