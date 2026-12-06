@@ -141,6 +141,8 @@ var friend_chat_scroll: ScrollContainer
 var friend_chat_input: LineEdit
 var friend_chat_status_label: Label
 var friend_search_result_box: VBoxContainer
+var friends_sections_box: VBoxContainer
+var friends_summary_label: Label
 var chat_messages_box: VBoxContainer
 var chat_scroll_container: ScrollContainer
 var chat_scroll_to_bottom := true
