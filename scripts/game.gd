@@ -93,6 +93,9 @@ var auth_status_label: Label
 var session_timer: Timer
 var notification_poll_timer: Timer
 var notifications_poll_busy := false
+var notification_items: Array = []
+var notification_unread_count := 0
+var notification_home_button: Button
 var push_notifications_plugin: Object
 var bazaar_billing_plugin: Object
 var bazaar_connected := false
@@ -877,6 +880,7 @@ func _remove_pending_bazaar_purchase(purchase_token: String) -> void:
 func _on_push_notification_opened(_payload: String) -> void:
 	if CloudAccount.is_authenticated():
 		await _check_admin_notifications()
+		_show_notifications()
 
 func _request_push_notifications() -> void:
 	if push_notifications_plugin == null or not CloudAccount.is_authenticated():
@@ -1035,24 +1039,156 @@ func _check_admin_notifications() -> void:
 	if not response.get("ok", false):
 		return
 	var notifications = response.get("notifications", [])
-	if not notifications is Array or notifications.is_empty():
+	if notifications is Array:
+		notification_items = notifications
+	notification_unread_count = int(response.get("unread_count", 0))
+	if notification_home_button != null and is_instance_valid(notification_home_button):
+		notification_home_button.text = "اعلان‌ها  ·  %d اعلان خوانده‌نشده" % notification_unread_count
+
+func _show_notifications() -> void:
+	if guest_mode or not CloudAccount.is_authenticated():
+		_set_status("برای مشاهده اعلان‌ها وارد حساب بازی شو.", GOLD)
 		return
-	var lines := PackedStringArray()
-	for item in notifications:
-		if item is Dictionary:
-			var title := str(item.get("title", "اعلان جدید"))
-			var body := str(item.get("body", ""))
-			lines.append("◆ " + title + "\\n" + body)
-	if lines.is_empty():
+	current_page = "notifications"
+	_clear_content()
+	_add_page_heading("مرکز اعلان‌ها", "پیام‌ها، درخواست‌ها، مسابقه‌ها و رویدادهای مهم بازی")
+	var action_row := HBoxContainer.new()
+	action_row.add_theme_constant_override("separation", 8)
+	content_box.add_child(action_row)
+	var refresh_button := _make_button("بروزرسانی", Color("#244b43"), CREAM)
+	refresh_button.pressed.connect(_show_notifications)
+	action_row.add_child(refresh_button)
+	var settings_button := _make_button("تنظیمات اعلان", Color("#51402a"), CREAM)
+	settings_button.pressed.connect(_show_notification_settings)
+	action_row.add_child(settings_button)
+	var mark_all_button := _make_button("خواندن همه", Color("#315b48"), CREAM)
+	mark_all_button.pressed.connect(_mark_all_game_notifications_read)
+	content_box.add_child(mark_all_button)
+
+	var response: Dictionary = await CloudAccount.fetch_admin_notifications()
+	if not response.get("ok", false):
+		_set_status(str(response.get("error", "دریافت اعلان‌ها انجام نشد.")), RED)
 		return
-	var dialog := AcceptDialog.new()
-	dialog.title = "اعلان‌های جدید بلدی؟"
-	dialog.dialog_text = "\\n\\n".join(lines)
-	dialog.ok_button_text = "متوجه شدم"
-	add_child(dialog)
-	dialog.confirmed.connect(dialog.queue_free)
-	dialog.close_requested.connect(dialog.queue_free)
-	dialog.popup_centered(Vector2i(560, 420))
+	notification_items = response.get("notifications", [])
+	notification_unread_count = int(response.get("unread_count", 0))
+	var summary := Label.new()
+	summary.text = "%d اعلان خوانده‌نشده از %d اعلان" % [notification_unread_count, notification_items.size()]
+	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	summary.add_theme_color_override("font_color", TEAL)
+	content_box.add_child(summary)
+	if notification_items.is_empty():
+		var empty_panel := _panel(TEAL)
+		content_box.add_child(empty_panel)
+		var empty_label := Label.new()
+		empty_label.text = "فعلاً اعلانی نداری. وقتی پیامی دریافت کنی یا اتفاق مهمی در بازی رخ بدهد، اینجا نمایش داده می‌شود."
+		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_label.add_theme_color_override("font_color", MUTED)
+		empty_panel.add_child(empty_label)
+	else:
+		for item in notification_items:
+			if not item is Dictionary:
+				continue
+			var notification_panel := _panel(GOLD if not item.get("read_at") else Color("#31594d"))
+			content_box.add_child(notification_panel)
+			var notification_box := VBoxContainer.new()
+			notification_box.add_theme_constant_override("separation", 7)
+			notification_panel.add_child(notification_box)
+			var title := Label.new()
+			title.text = ("●  " if not item.get("read_at") else "○  ") + str(item.get("title", "اعلان بلدی؟"))
+			title.add_theme_font_size_override("font_size", 16)
+			title.add_theme_color_override("font_color", GOLD if not item.get("read_at") else CREAM)
+			title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			notification_box.add_child(title)
+			var body := Label.new()
+			body.text = str(item.get("body", ""))
+			body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			body.add_theme_color_override("font_color", MUTED)
+			notification_box.add_child(body)
+			var open_button := _make_button("مشاهده", Color("#1c5145"), CREAM)
+			open_button.custom_minimum_size.y = 42
+			var notification_copy: Dictionary = item
+			open_button.pressed.connect(func(): _open_game_notification(notification_copy))
+			notification_box.add_child(open_button)
+	var back_button := _make_button("بازگشت به نقشه", Color("#244b43"), CREAM)
+	back_button.pressed.connect(_show_map)
+	content_box.add_child(back_button)
+
+func _mark_all_game_notifications_read() -> void:
+	var response: Dictionary = await CloudAccount.mark_game_notifications_read()
+	if not response.get("ok", false):
+		_set_status(str(response.get("error", "ثبت وضعیت اعلان‌ها انجام نشد.")), RED)
+		return
+	await _check_admin_notifications()
+	_show_notifications()
+
+func _open_game_notification(item: Dictionary) -> void:
+	var notification_id := str(item.get("id", ""))
+	if not bool(item.get("read_at")):
+		await CloudAccount.mark_game_notifications_read(notification_id)
+	await _check_admin_notifications()
+	var source := str(item.get("source", ""))
+	var event_key := str(item.get("event_key", ""))
+	if source == "baladi_friend_chat":
+		var friendship_id := str(item.get("source_id", ""))
+		var friends_result: Dictionary = await CloudAccount.get_friends_data()
+		for friend in friends_result.get("friends", []):
+			if friend is Dictionary and str(friend.get("id", "")) == friendship_id:
+				var friend_profile: Dictionary = friend.get("profile", {})
+				_open_friend_chat(friendship_id, str(friend.get("friend_id", "")), friend_profile, "notifications")
+				return
+		_show_friends("friends")
+	elif source == "baladi_friend":
+		_show_friends("incoming" if event_key == "request_received" else "friends")
+	elif source == "baladi_meaning":
+		_show_meaning_matches()
+	elif source == "baladi_duel":
+		if event_key.begins_with("invite_") or event_key == "invite_received":
+			_show_duel_invites()
+		else:
+			_show_duel_history()
+	else:
+		_show_notifications()
+
+func _show_notification_settings() -> void:
+	if guest_mode or not CloudAccount.is_authenticated():
+		return
+	current_page = "notification_settings"
+	_clear_content()
+	_add_page_heading("تنظیمات اعلان‌ها", "انتخاب کن برای کدام رویدادها اعلان روی گوشی دریافت کنی")
+	var response: Dictionary = await CloudAccount.get_notification_preferences()
+	if not response.get("ok", false):
+		_set_status(str(response.get("error", "تنظیمات اعلان دریافت نشد.")), RED)
+		return
+	var prefs: Dictionary = response.get("preferences", {})
+	_add_notification_preference("درخواست‌های دوستی", "friend_requests", bool(prefs.get("friend_requests", true)))
+	_add_notification_preference("پیام‌های خصوصی و استیکرها", "private_messages", bool(prefs.get("private_messages", true)))
+	_add_notification_preference("دعوت مسابقهٔ دونفره", "duel_invites", bool(prefs.get("duel_invites", true)))
+	_add_notification_preference("دعوت معنی کلمات", "meaning_match_invites", bool(prefs.get("meaning_match_invites", true)))
+	_add_notification_preference("نوبت‌های معنی کلمات", "meaning_turns", bool(prefs.get("meaning_turns", true)))
+	_add_notification_preference("نتیجهٔ مسابقه‌ها", "game_results", bool(prefs.get("game_results", true)))
+	_add_notification_preference("پیام‌های مدیریتی گروه", "group_leadership", bool(prefs.get("group_leadership", true)))
+	_add_notification_preference("پاداش‌ها", "rewards", bool(prefs.get("rewards", true)))
+	_add_notification_preference("اعلان‌های مدیریتی", "admin_messages", bool(prefs.get("admin_messages", true)))
+	var back_button := _make_button("بازگشت به اعلان‌ها", Color("#244b43"), CREAM)
+	back_button.pressed.connect(_show_notifications)
+	content_box.add_child(back_button)
+
+func _add_notification_preference(label_text: String, key: String, enabled: bool) -> void:
+	var panel := _panel(Color("#31594d"))
+	content_box.add_child(panel)
+	var toggle := CheckBox.new()
+	toggle.text = label_text
+	toggle.button_pressed = enabled
+	toggle.add_theme_color_override("font_color", CREAM)
+	toggle.add_theme_font_size_override("font_size", 15)
+	toggle.toggled.connect(func(value: bool): _save_notification_preference(key, value))
+	panel.add_child(toggle)
+
+func _save_notification_preference(key: String, enabled: bool) -> void:
+	var response: Dictionary = await CloudAccount.update_notification_preferences({key: enabled})
+	if not response.get("ok", false):
+		_set_status(str(response.get("error", "ذخیره تنظیمات انجام نشد.")), RED)
 
 func _logout() -> void:
 	_save()
@@ -1783,6 +1919,14 @@ func _show_map() -> void:
 	incoming_duels.pressed.connect(_show_duel_invites)
 	action_row.add_child(incoming_duels)
 	_update_duel_invite_badge(incoming_duels)
+
+	var notifications_home := _make_button("اعلان‌ها  ·  %d اعلان خوانده‌نشده" % notification_unread_count, Color("#244b43"), CREAM)
+	notifications_home.custom_minimum_size = Vector2(0, 54)
+	notifications_home.add_theme_font_size_override("font_size", 15)
+	notifications_home.pressed.connect(_show_notifications)
+	content_box.add_child(notifications_home)
+	notification_home_button = notifications_home
+	_set_icons8_home_button_icon(notifications_home, "icons8_notification", "https://img.icons8.com/3d-fluency/94/appointment-reminders.png")
 	var matchmaking_home := _make_button("حریف‌یابی آنلاین\nپیدا کردن رقیب", Color("#51402a"), CREAM)
 	matchmaking_home.custom_minimum_size = Vector2(0, 76)
 	matchmaking_home.add_theme_font_size_override("font_size", 14)

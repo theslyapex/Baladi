@@ -73,6 +73,102 @@ Deno.serve(async (req: Request) => {
 
     const db = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
 
+    if (action === "register_push_token") {
+      const fcmToken = String(body?.fcm_token || "").trim();
+      const platform = String(body?.platform || "android").slice(0, 24);
+      const deviceLabel = String(body?.device_label || "").slice(0, 80);
+      if (fcmToken.length < 20 || fcmToken.length > 4096) {
+        return out({ error: "شناسه اعلان معتبر نیست." }, 400, origin);
+      }
+      const { error } = await db.from("baladi_device_tokens").upsert({
+        user_id: user.id, fcm_token: fcmToken, platform, device_label: deviceLabel,
+        enabled: true, last_seen_at: new Date().toISOString()
+      }, { onConflict: "fcm_token" });
+      if (error) throw error;
+      return out({ ok: true }, 200, origin);
+    }
+
+    if (action === "unregister_push_token") {
+      const fcmToken = String(body?.fcm_token || "").trim();
+      if (fcmToken) {
+        const { error } = await db.from("baladi_device_tokens")
+          .update({ enabled: false, updated_at: new Date().toISOString() })
+          .eq("user_id", user.id).eq("fcm_token", fcmToken);
+        if (error) throw error;
+      }
+      return out({ ok: true }, 200, origin);
+    }
+
+    if (action === "notifications_inbox") {
+      const { data: notifications, error } = await db.from("account_notifications")
+        .select("id,source,source_id,event_key,title,body,read_at,created_at")
+        .eq("user_id", user.id).like("source", "baladi_%")
+        .order("created_at", { ascending: false }).limit(100);
+      if (error) throw error;
+      const rows = notifications || [];
+      const { count: unreadCount, error: countError } = await db.from("account_notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id).like("source", "baladi_%").is("read_at", null);
+      if (countError) throw countError;
+      return out({
+        ok: true,
+        notifications: rows,
+        unread_count: Number(unreadCount || 0)
+      }, 200, origin);
+    }
+
+    if (action === "notifications_mark_read") {
+      const notificationId = String(body?.notification_id || "");
+      let query = db.from("account_notifications")
+        .update({ read_at: new Date().toISOString() })
+        .eq("user_id", user.id).like("source", "baladi_%").is("read_at", null);
+      if (notificationId) {
+        if (!uuid(notificationId)) return out({ error: "شناسه اعلان معتبر نیست." }, 400, origin);
+        query = query.eq("id", notificationId);
+      }
+      const { data, error } = await query.select("id");
+      if (error) throw error;
+      return out({ ok: true, updated: (data || []).length }, 200, origin);
+    }
+
+    if (action === "notifications_preferences") {
+      const { error: ensureError } = await db.from("baladi_notification_preferences")
+        .upsert({ user_id: user.id }, { onConflict: "user_id", ignoreDuplicates: true });
+      if (ensureError) throw ensureError;
+      const { data, error } = await db.from("baladi_notification_preferences")
+        .select("game_results,duel_invites,group_leadership,admin_messages,rewards,friend_requests,private_messages,meaning_match_invites,meaning_turns,sound_enabled,vibration_enabled")
+        .eq("user_id", user.id).single();
+      if (error) throw error;
+      return out({ ok: true, preferences: data }, 200, origin);
+    }
+
+    if (action === "notifications_preferences_update") {
+      const allowed = new Set([
+        "game_results", "duel_invites", "group_leadership", "admin_messages", "rewards",
+        "friend_requests", "private_messages", "meaning_match_invites", "meaning_turns",
+        "sound_enabled", "vibration_enabled"
+      ]);
+      const incoming = body?.preferences;
+      if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) {
+        return out({ error: "تنظیمات اعلان معتبر نیست." }, 400, origin);
+      }
+      const updates: Record<string, boolean> = {};
+      for (const [key, value] of Object.entries(incoming)) {
+        if (!allowed.has(key) || typeof value !== "boolean") {
+          return out({ error: "یکی از گزینه‌های تنظیمات معتبر نیست." }, 400, origin);
+        }
+        updates[key] = value;
+      }
+      if (!Object.keys(updates).length) return out({ error: "گزینه‌ای برای ذخیره انتخاب نشده است." }, 400, origin);
+      const { data, error } = await db.from("baladi_notification_preferences")
+        .upsert({ user_id: user.id, ...updates, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
+        .select("game_results,duel_invites,group_leadership,admin_messages,rewards,friend_requests,private_messages,meaning_match_invites,meaning_turns,sound_enabled,vibration_enabled")
+        .single();
+      if (error) throw error;
+      return out({ ok: true, preferences: data }, 200, origin);
+    }
+
+
     if (action === "admin_free_coin_award") {
       const adminId = "20e3df23-9f5a-4d88-8adc-093f75feb5df";
       if (user.id !== adminId || String(user.email || "").toLowerCase() !== "theslyapex@gmail.com") {
