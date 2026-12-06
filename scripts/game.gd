@@ -6735,6 +6735,52 @@ func _show_public_profile(target_user_id: String) -> void:
 	public_tag.add_theme_color_override("font_color", GOLD)
 	public_tag.add_theme_font_size_override("font_size", 15)
 	content_box.add_child(public_tag)
+
+	# Public experience level is calculated from the server-authoritative XP total.
+	var public_xp_total := maxi(0, int(player.get("xp_total", 0)))
+	var public_experience_level := mini(500, int(floor(float(public_xp_total) / 1000.0)) + 1)
+	var public_xp_into_level := 1000 if public_experience_level >= 500 else public_xp_total % 1000
+	var level_panel := _panel(Color("#d2a84d"))
+	level_panel.custom_minimum_size.y = 126
+	content_box.add_child(level_panel)
+	var level_box := VBoxContainer.new()
+	level_box.add_theme_constant_override("separation", 9)
+	level_panel.add_child(level_box)
+	var level_header := HBoxContainer.new()
+	level_header.alignment = BoxContainer.ALIGNMENT_CENTER
+	level_header.add_theme_constant_override("separation", 8)
+	level_box.add_child(level_header)
+	var level_icon := TextureRect.new()
+	level_icon.custom_minimum_size = Vector2(38, 38)
+	level_icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	level_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	level_header.add_child(level_icon)
+	_set_icons8_texture_rect_icon(level_icon, "icons8_public_profile_experience_level", "https://img.icons8.com/3d-fluency/96/level-up.png")
+	var level_title := Label.new()
+	level_title.text = "سطح بازیکن  %d" % public_experience_level
+	level_title.add_theme_font_size_override("font_size", 21)
+	level_title.add_theme_color_override("font_color", GOLD)
+	level_header.add_child(level_title)
+	var xp_value_label := Label.new()
+	xp_value_label.text = "%s XP" % _format_number(public_xp_total)
+	xp_value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	xp_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	xp_value_label.add_theme_font_size_override("font_size", 14)
+	xp_value_label.add_theme_color_override("font_color", CREAM)
+	level_header.add_child(xp_value_label)
+	var level_progress := ProgressBar.new()
+	level_progress.min_value = 0
+	level_progress.max_value = 1000
+	level_progress.value = public_xp_into_level
+	level_progress.show_percentage = false
+	level_progress.custom_minimum_size.y = 15
+	level_box.add_child(level_progress)
+	var level_caption := Label.new()
+	level_caption.text = "بالاترین سطح تجربه" if public_experience_level >= 500 else "%s از ۱٬۰۰۰ XP تا سطح بعدی" % _format_number(public_xp_into_level)
+	level_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_caption.add_theme_font_size_override("font_size", 12)
+	level_caption.add_theme_color_override("font_color", CREAM)
+	level_box.add_child(level_caption)
 	var player_group: Dictionary = {}
 	var player_group_value: Variant = result.get("group", null)
 	if player_group_value is Dictionary:
