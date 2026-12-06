@@ -106,10 +106,14 @@ Deno.serve(async (req: Request) => {
         .order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
       const rows = notifications || [];
+      const { count: unreadCount, error: countError } = await db.from("account_notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id).like("source", "baladi_%").is("read_at", null);
+      if (countError) throw countError;
       return out({
         ok: true,
         notifications: rows,
-        unread_count: rows.filter((item: any) => !item.read_at).length
+        unread_count: Number(unreadCount || 0)
       }, 200, origin);
     }
 
