@@ -251,41 +251,41 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_CODE=331
+          VERSION_CODE=332
           sed -i "s#^version/code=.*#version/code=${VERSION_CODE}#" export_presets.cfg
-          sed -i 's#^version/name=.*#version/name="1.0.3"#' export_presets.cfg
-          godot --headless --path . --install-android-build-template --export-release "Android" build/baladi-1.0.3-release.apk
-          test -s build/baladi-1.0.3-release.apk
+          sed -i 's#^version/name=.*#version/name="1.0.4"#' export_presets.cfg
+          godot --headless --path . --install-android-build-template --export-release "Android" build/baladi-1.0.4-release.apk
+          test -s build/baladi-1.0.4-release.apk
           SDK_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          "$SDK_BUILD_TOOLS/aapt" dump badging build/baladi-1.0.3-release.apk | tee /tmp/baladi-badging.txt
-          grep -Fq "package: name='ir.alishams.baladi' versionCode='331' versionName='1.0.3'" /tmp/baladi-badging.txt
-          "$SDK_BUILD_TOOLS/aapt" dump permissions build/baladi-1.0.3-release.apk | tee /tmp/baladi-permissions.txt
+          "$SDK_BUILD_TOOLS/aapt" dump badging build/baladi-1.0.4-release.apk | tee /tmp/baladi-badging.txt
+          grep -Fq "package: name='ir.alishams.baladi' versionCode='332' versionName='1.0.4'" /tmp/baladi-badging.txt
+          "$SDK_BUILD_TOOLS/aapt" dump permissions build/baladi-1.0.4-release.apk | tee /tmp/baladi-permissions.txt
           grep -q 'android.permission.INTERNET' /tmp/baladi-permissions.txt
-          "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs build/baladi-1.0.3-release.apk
+          "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs build/baladi-1.0.4-release.apk
 
       - name: Upload signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: baladi-1.0.3-bazaar-release
-          path: build/baladi-1.0.3-release.apk
+          name: baladi-1.0.4-bazaar-release
+          path: build/baladi-1.0.4-release.apk
           if-no-files-found: error
 
       - name: Export Bazaar-signed compatibility APK using working Debug template
         shell: bash
         run: |
           set -euo pipefail
-          sed -i 's#^version/code=.*#version/code=331#' export_presets.cfg
-          sed -i 's#^version/name=.*#version/name="1.0.3"#' export_presets.cfg
-          godot --headless --path . --install-android-build-template --export-debug "Android" build/baladi-1.0.3-bazaar-signed-compatibility.apk
-          test -s build/baladi-1.0.3-bazaar-signed-compatibility.apk
+          sed -i 's#^version/code=.*#version/code=332#' export_presets.cfg
+          sed -i 's#^version/name=.*#version/name="1.0.4"#' export_presets.cfg
+          godot --headless --path . --install-android-build-template --export-debug "Android" build/baladi-1.0.4-bazaar-signed-compatibility.apk
+          test -s build/baladi-1.0.4-bazaar-signed-compatibility.apk
           SDK_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          "$SDK_BUILD_TOOLS/aapt" dump badging build/baladi-1.0.3-bazaar-signed-compatibility.apk | tee /tmp/baladi-compatibility-badging.txt
-          grep -Fq "package: name='ir.alishams.baladi' versionCode='331' versionName='1.0.3'" /tmp/baladi-compatibility-badging.txt
-          "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs build/baladi-1.0.3-bazaar-signed-compatibility.apk
+          "$SDK_BUILD_TOOLS/aapt" dump badging build/baladi-1.0.4-bazaar-signed-compatibility.apk | tee /tmp/baladi-compatibility-badging.txt
+          grep -Fq "package: name='ir.alishams.baladi' versionCode='332' versionName='1.0.4'" /tmp/baladi-compatibility-badging.txt
+          "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs build/baladi-1.0.4-bazaar-signed-compatibility.apk
 
       - name: Upload Bazaar-signed compatibility APK
         uses: actions/upload-artifact@v4
         with:
-          name: baladi-1.0.3-bazaar-signed-debug-template
-          path: build/baladi-1.0.3-bazaar-signed-compatibility.apk
+          name: baladi-1.0.4-bazaar-signed-debug-template
+          path: build/baladi-1.0.4-bazaar-signed-compatibility.apk
           if-no-files-found: error
