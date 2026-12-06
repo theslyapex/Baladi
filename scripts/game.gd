@@ -4603,14 +4603,22 @@ func _send_global_chat_message() -> void:
 func _reveal_group_chat_composer() -> void:
 	if chat_input == null or not is_instance_valid(chat_input):
 		return
+	# Android opens the soft keyboard after the focus signal. Wait for the
+	# window/layout to settle, then bring the editor above the keyboard.
+	await get_tree().process_frame
+	await get_tree().create_timer(0.28).timeout
+	await get_tree().process_frame
+	if chat_input == null or not is_instance_valid(chat_input) or not chat_input.has_focus():
+		return
 	var node: Node = chat_input
 	while node != null:
 		if node is ScrollContainer:
 			var scroll := node as ScrollContainer
 			var bar := scroll.get_v_scroll_bar()
 			if bar != null:
-				scroll.scroll_vertical = int(bar.max_value)
-				bar.value = bar.max_value
+				var bottom := int(ceil(bar.max_value))
+				scroll.scroll_vertical = bottom
+				bar.value = bottom
 			return
 		node = node.get_parent()
 
@@ -5898,22 +5906,27 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	var composer_panel := _panel(Color("#547c6b"))
 	content_box.add_child(composer_panel)
 	var composer := HBoxContainer.new()
-	composer.add_theme_constant_override("separation", 6)
+	composer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	composer.add_theme_constant_override("separation", 8)
 	composer_panel.add_child(composer)
 	chat_input = LineEdit.new()
 	chat_input.placeholder_text = "پیامت را برای اعضای گروه بنویس..."
 	chat_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chat_input.custom_minimum_size.y = 48
-	chat_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chat_input.size_flags_stretch_ratio = 4.0
+	chat_input.custom_minimum_size = Vector2(220, 56)
+	chat_input.virtual_keyboard_enabled = true
+	chat_input.virtual_keyboard_type = DisplayServer.VIRTUAL_KEYBOARD_TYPE_DEFAULT
+	chat_input.select_all_on_focus = false
 	_style_input(chat_input)
 	chat_input.text_submitted.connect(func(_submitted: String): _send_group_chat_message(group_id, chat_input.text.strip_edges()))
 	chat_input.focus_entered.connect(_reveal_group_chat_composer)
-	chat_input.text_changed.connect(func(_text: String): call_deferred("_reveal_group_chat_composer"))
+	chat_input.text_changed.connect(func(_text: String): _reveal_group_chat_composer())
 	composer.add_child(chat_input)
 	var send := _make_button("ارسال", Color("#287c68"), CREAM)
 	_set_icons8_home_button_icon(send, "icons8_group_chat_send", "https://img.icons8.com/3d-fluency/96/sent.png")
 	send.add_theme_constant_override("icon_max_width", 26)
-	send.custom_minimum_size = Vector2(76, 48)
+	send.size_flags_horizontal = Control.SIZE_SHRINK_END
+	send.custom_minimum_size = Vector2(112, 56)
 	send.pressed.connect(func(): _send_group_chat_message(group_id, chat_input.text.strip_edges()))
 	composer.add_child(send)
 
