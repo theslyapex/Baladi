@@ -1311,6 +1311,8 @@ func _refresh_bottom_nav() -> void:
 	var active_page := current_page
 	if current_page == "group_chat":
 		active_page = "groups"
+	elif current_page == "friend_chat":
+		active_page = "friends"
 	elif current_page == "game":
 		active_page = "map"
 	for page_key in bottom_nav_buttons.keys():
@@ -10188,7 +10190,8 @@ func _refresh_friend_chat() -> void:
 		row.alignment = BoxContainer.ALIGNMENT_END if own else BoxContainer.ALIGNMENT_BEGIN
 		friend_chat_messages_box.add_child(row)
 		var bubble := _panel(Color("#287c68") if own else Color("#29443e"))
-		bubble.custom_maximum_size.x = 310
+		bubble.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		bubble.custom_minimum_size.x = 150
 		row.add_child(bubble)
 		var bubble_stack := VBoxContainer.new()
 		bubble_stack.add_theme_constant_override("separation", 4)
@@ -10341,3 +10344,12 @@ func _send_friend_chat_sticker(sticker_id: String) -> void:
 		_set_status(str(result.get("error", "ارسال استیکر انجام نشد.")), RED)
 		return
 	await _refresh_friend_chat()
+
+
+func _format_chat_timestamp(value: String) -> String:
+	if value.strip_edges().is_empty():
+		return ""
+	var parsed := Time.get_datetime_dict_from_datetime_string(value, true)
+	if parsed.is_empty():
+		return ""
+	return "%02d:%02d" % [int(parsed.get("hour", 0)), int(parsed.get("minute", 0))]
