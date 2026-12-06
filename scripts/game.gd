@@ -2420,22 +2420,26 @@ func _add_proverb_floating_button() -> void:
 		proverb_floating_button.queue_free()
 	proverb_floating_button = Button.new()
 	proverb_floating_button.name = "FloatingProverbGameButton"
-	proverb_floating_button.tooltip_text = "بازی ضرب‌المثل فارسی · ۱۰۰ مرحله"
-	proverb_floating_button.custom_minimum_size = Vector2(68, 68)
-	proverb_floating_button.size = Vector2(68, 68)
+	proverb_floating_button.text = "بازی ضرب‌المثل ها"
+	proverb_floating_button.tooltip_text = "ورود به بازی ضرب‌المثل ها"
+	proverb_floating_button.custom_minimum_size = Vector2(196, 56)
+	proverb_floating_button.size = Vector2(196, 56)
 	proverb_floating_button.anchor_left = 1.0
 	proverb_floating_button.anchor_right = 1.0
 	proverb_floating_button.anchor_top = 1.0
 	proverb_floating_button.anchor_bottom = 1.0
-	proverb_floating_button.offset_left = -86
+	proverb_floating_button.offset_left = -214
 	proverb_floating_button.offset_right = -18
-	proverb_floating_button.offset_top = -228
+	proverb_floating_button.offset_top = -216
 	proverb_floating_button.offset_bottom = -160
 	proverb_floating_button.z_index = 91
 	proverb_floating_button.focus_mode = Control.FOCUS_NONE
-	proverb_floating_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	proverb_floating_button.expand_icon = true
-	proverb_floating_button.add_theme_constant_override("icon_max_width", 44)
+	proverb_floating_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	proverb_floating_button.clip_text = false
+	proverb_floating_button.add_theme_font_size_override("font_size", 14)
+	proverb_floating_button.add_theme_color_override("font_color", Color("#fff4d8"))
+	proverb_floating_button.add_theme_color_override("font_hover_color", Color("#fff4d8"))
+	proverb_floating_button.add_theme_color_override("font_pressed_color", Color("#fff4d8"))
 	var bubble_style := StyleBoxFlat.new()
 	bubble_style.bg_color = Color("#236b58")
 	bubble_style.border_color = Color("#e8c879")
@@ -2455,8 +2459,7 @@ func _add_proverb_floating_button() -> void:
 	proverb_floating_button.add_theme_stylebox_override("pressed", bubble_pressed)
 	proverb_floating_button.pressed.connect(_open_proverb_game)
 	add_child(proverb_floating_button)
-	_set_icons8_home_button_icon(proverb_floating_button, "icons8_floating_proverb_game_question", "https://img.icons8.com/3d-fluency/96/speech-bubble-with-question-mark.png")
-	proverb_floating_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Keep this shortcut text-only so a missing remote icon cannot leave it blank.
 
 	# A short, clear label explains that this floating shortcut opens the proverb game.
 	if proverb_floating_hint != null and is_instance_valid(proverb_floating_hint):
@@ -10340,14 +10343,18 @@ func _open_friend_chat(friendship_id: String, friend_id: String, profile: Dictio
 	tag.add_theme_font_size_override("font_size", 11)
 	tag.add_theme_color_override("font_color", MUTED)
 	title_stack.add_child(tag)
-	var refresh := _make_button("↻", PANEL_ALT, CREAM)
-	refresh.custom_minimum_size = Vector2(36, 36)
+	var refresh := _make_button("تازه‌سازی", PANEL_ALT, CREAM)
+	refresh.custom_minimum_size = Vector2(76, 40)
 	refresh.size_flags_horizontal = Control.SIZE_SHRINK_END
+	refresh.add_theme_font_size_override("font_size", 10)
+	refresh.clip_text = false
 	refresh.pressed.connect(_refresh_friend_chat)
 	header.add_child(refresh)
-	var sticker_button := _make_button("☺", Color("#765a31"), GOLD)
-	sticker_button.custom_minimum_size = Vector2(36, 36)
+	var sticker_button := _make_button("استیکر", Color("#765a31"), GOLD)
+	sticker_button.custom_minimum_size = Vector2(64, 40)
 	sticker_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	sticker_button.add_theme_font_size_override("font_size", 11)
+	sticker_button.clip_text = false
 	sticker_button.pressed.connect(_show_friend_sticker_picker)
 	header.add_child(sticker_button)
 
@@ -10464,7 +10471,11 @@ func _refresh_friend_chat() -> void:
 		bubble_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bubble_stack.add_theme_constant_override("separation", 4)
 		bubble.add_child(bubble_stack)
-		var body := str(message.get("body", ""))
+		var body_value: Variant = message.get("body", "")
+		var body := str(body_value) if body_value is String else ""
+		# Sticker-only messages store body as SQL NULL; never render that null as text.
+		if not str(message.get("sticker_id", "")).is_empty() and body.strip_edges().to_lower() == "null":
+			body = ""
 		if not body.is_empty():
 			var body_label := Label.new()
 			body_label.text = body
