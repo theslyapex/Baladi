@@ -8890,6 +8890,7 @@ func _refresh_meaning_match(force_render: bool = false) -> void:
 		_render_meaning_match_error("پاسخ وضعیت مسابقه معتبر نیست.")
 		return
 	meaning_match_state = state_value
+	_apply_cloud_profile(meaning_match_state)
 	if str(meaning_match_state.get("status", "")) == "active" and str(meaning_match_state.get("active_player_id", "")) == CloudAccount.user_id and str(meaning_match_state.get("turn_status", "")) == "waiting":
 		var start_result: Dictionary = await CloudAccount.start_meaning_turn(meaning_match_id)
 		if start_result.get("ok", false):
@@ -8928,9 +8929,11 @@ func _render_meaning_match_error(message: String) -> void:
 	error_label.add_theme_color_override("font_color", RED)
 	content_box.add_child(error_label)
 	var retry := _make_button("تلاش دوباره", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(retry, "icons8_meaning_retry", "https://img.icons8.com/3d-fluency/96/restart.png")
 	retry.pressed.connect(func(): _refresh_meaning_match(true))
 	content_box.add_child(retry)
 	var back := _make_button("بازگشت به مسابقات", Color("#203e38"), CREAM)
+	_set_icons8_home_button_icon(back, "icons8_meaning_error_back", "https://img.icons8.com/3d-fluency/96/back.png")
 	back.pressed.connect(_show_meaning_matches)
 	content_box.add_child(back)
 
@@ -8975,9 +8978,11 @@ func _render_meaning_match() -> void:
 	else:
 		_render_meaning_waiting()
 	var refresh := _make_button("به‌روزرسانی وضعیت", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(refresh, "icons8_meaning_refresh_state", "https://img.icons8.com/3d-fluency/96/refresh.png")
 	refresh.pressed.connect(func(): _refresh_meaning_match(true))
 	content_box.add_child(refresh)
 	var inbox := _make_button("بازگشت به فهرست مسابقات", Color("#203e38"), CREAM)
+	_set_icons8_home_button_icon(inbox, "icons8_meaning_back_list", "https://img.icons8.com/3d-fluency/96/back.png")
 	inbox.pressed.connect(_show_meaning_matches)
 	content_box.add_child(inbox)
 
@@ -8985,19 +8990,22 @@ func _render_meaning_match() -> void:
 func _render_meaning_question(question: Dictionary) -> void:
 	var word_panel := _panel(TEAL)
 	content_box.add_child(word_panel)
+	var word_stack := VBoxContainer.new()
+	word_stack.add_theme_constant_override("separation", 9)
+	word_panel.add_child(word_stack)
 	var word_title := Label.new()
 	word_title.text = "معنی واژهٔ زیر کدام است؟"
 	word_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	word_title.add_theme_color_override("font_color", MUTED)
 	word_title.add_theme_font_size_override("font_size", 15)
-	word_panel.add_child(word_title)
+	word_stack.add_child(word_title)
 	var word_label := Label.new()
 	word_label.text = str(question.get("word", "واژه"))
 	word_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	word_label.add_theme_font_size_override("font_size", 30)
 	word_label.add_theme_color_override("font_color", GOLD)
 	word_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	word_panel.add_child(word_label)
+	word_stack.add_child(word_label)
 	meaning_timer_label = Label.new()
 	meaning_timer_label.name = "MeaningQuestionTimer"
 	meaning_timer_label.text = "زمان پاسخ: %d ثانیه" % meaning_question_remaining
@@ -9030,30 +9038,38 @@ func _render_meaning_question(question: Dictionary) -> void:
 func _render_meaning_waiting() -> void:
 	var waiting_panel := _panel(TEAL)
 	content_box.add_child(waiting_panel)
+	var waiting_stack := VBoxContainer.new()
+	waiting_stack.add_theme_constant_override("separation", 9)
+	waiting_panel.add_child(waiting_stack)
 	var waiting_title := Label.new()
 	var is_my_turn := str(meaning_match_state.get("active_player_id", "")) == CloudAccount.user_id
-	waiting_title.text = "نوبت تو آمادهٔ شروع است" if is_my_turn else "در انتظار پاسخ حریف"
+	waiting_title.text = "نوبت تو آمادهٔ شروع است" if is_my_turn else "در انتظار نوبت حریف"
 	waiting_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	waiting_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	waiting_title.add_theme_font_size_override("font_size", 21)
 	waiting_title.add_theme_color_override("font_color", GOLD)
-	waiting_panel.add_child(waiting_title)
+	waiting_stack.add_child(waiting_title)
 	var waiting_note := Label.new()
-	waiting_note.text = "برای هر نوبت ۵ سؤال داری. مهلت ورود به نوبت از طرف سرور کنترل می‌شود." if is_my_turn else "به‌محض پایان نوبت حریف، نوبت بعدی در همین صفحه فعال می‌شود."
+	waiting_note.text = "نوبت تو فعال شده است؛ ۵ سؤال این راند را پاسخ بده." if is_my_turn else "حریف حداکثر ۲ ساعت فرصت دارد وارد نوبت خود شود و به ۵ سؤال پاسخ دهد. پس از پایان نوبت او، نوبت تو در همین صفحه فعال می‌شود."
 	waiting_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	waiting_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	waiting_note.add_theme_color_override("font_color", CREAM)
-	waiting_panel.add_child(waiting_note)
+	waiting_stack.add_child(waiting_note)
 	var deadline := Label.new()
-	deadline.text = "وضعیت: " + str(meaning_match_state.get("turn_status", "waiting"))
+	deadline.text = "مهلت این نوبت از زمان ثبت‌شده روی سرور محاسبه می‌شود."
+	deadline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	deadline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	deadline.add_theme_color_override("font_color", MUTED)
-	waiting_panel.add_child(deadline)
+	waiting_stack.add_child(deadline)
 
 
 func _submit_meaning_answer(question_id: int, option_index: int) -> void:
 	if meaning_answer_busy or question_id <= 0 or option_index < 0 or option_index > 3:
 		return
 	meaning_answer_busy = true
+	for child in content_box.get_children():
+		if child is Button and child.text.contains("  ·  "):
+			child.disabled = true
 	var result: Dictionary = await CloudAccount.submit_meaning_answer(meaning_match_id, question_id, option_index)
 	meaning_answer_busy = false
 	if not result.get("ok", false):
@@ -9063,8 +9079,12 @@ func _submit_meaning_answer(question_id: int, option_index: int) -> void:
 	var state_value: Variant = result.get("turn", {})
 	if state_value is Dictionary:
 		meaning_match_state = state_value
+		_apply_cloud_profile(meaning_match_state)
 		meaning_last_render_key = ""
-	await _refresh_meaning_match(true)
+		meaning_question_remaining = 20
+		_render_meaning_match()
+	else:
+		await _refresh_meaning_match(true)
 
 
 func _render_meaning_match_result() -> void:
@@ -9078,25 +9098,34 @@ func _render_meaning_match_result() -> void:
 	var is_draw := winners.size() == 2
 	var result_panel := _panel(GOLD if is_winner else RED)
 	content_box.add_child(result_panel)
+	var result_stack := VBoxContainer.new()
+	result_stack.add_theme_constant_override("separation", 14)
+	result_panel.add_child(result_stack)
 	var result_title := Label.new()
 	result_title.text = "مسابقه مساوی شد" if is_draw else ("پیروز شدی!" if is_winner else "این مسابقه را واگذار کردی")
 	result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_title.add_theme_font_size_override("font_size", 25)
 	result_title.add_theme_color_override("font_color", GOLD if is_winner else RED)
-	result_panel.add_child(result_title)
+	result_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	result_title.custom_minimum_size.y = 42
+	result_stack.add_child(result_title)
 	var score_label := Label.new()
 	score_label.text = "نتیجه: %d  ـ  %d" % [one_score, two_score]
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	score_label.add_theme_font_size_override("font_size", 23)
 	score_label.add_theme_color_override("font_color", CREAM)
-	result_panel.add_child(score_label)
+	score_label.custom_minimum_size.y = 38
+	result_stack.add_child(score_label)
 	var reward_label := Label.new()
 	reward_label.text = "۶۵۰ XP و یک برد" if is_winner else "۱۰۰ XP و یک باخت"
 	reward_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	reward_label.add_theme_color_override("font_color", GOLD)
 	reward_label.add_theme_font_size_override("font_size", 17)
-	result_panel.add_child(reward_label)
+	reward_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	reward_label.custom_minimum_size.y = 34
+	result_stack.add_child(reward_label)
 	var back := _make_button("بازگشت به نقشهٔ بازی", Color("#203e38"), CREAM)
+	_set_icons8_home_button_icon(back, "icons8_meaning_result_back_map", "https://img.icons8.com/3d-fluency/96/map.png")
 	back.pressed.connect(func():
 		meaning_match_id = ""
 		meaning_match_state.clear()
@@ -9148,9 +9177,11 @@ func _render_meaning_matches_error(message: String) -> void:
 	error_label.add_theme_color_override("font_color", RED)
 	content_box.add_child(error_label)
 	var retry := _make_button("تلاش دوباره", PANEL_ALT, CREAM)
+	_set_icons8_home_button_icon(retry, "icons8_meaning_list_retry", "https://img.icons8.com/3d-fluency/96/restart.png")
 	retry.pressed.connect(func(): _refresh_meaning_matches(true))
 	content_box.add_child(retry)
 	var back := _make_button("بازگشت به نقشه", Color("#203e38"), CREAM)
+	_set_icons8_home_button_icon(back, "icons8_meaning_list_map", "https://img.icons8.com/3d-fluency/96/map.png")
 	back.pressed.connect(_show_map)
 	content_box.add_child(back)
 
@@ -9208,9 +9239,11 @@ func _render_meaning_matches(matches: Array) -> void:
 
 	var refresh := _make_button("تازه‌سازی فهرست", PANEL_ALT, CREAM)
 	refresh.custom_minimum_size.y = 52
+	_set_icons8_home_button_icon(refresh, "icons8_meaning_list_refresh", "https://img.icons8.com/3d-fluency/96/refresh.png")
 	refresh.pressed.connect(func(): _refresh_meaning_matches(true))
 	content_box.add_child(refresh)
 	var back := _make_button("بازگشت به نقشهٔ بازی", Color("#203e38"), CREAM)
+	_set_icons8_home_button_icon(back, "icons8_meaning_list_map_back", "https://img.icons8.com/3d-fluency/96/map.png")
 	back.pressed.connect(_show_map)
 	content_box.add_child(back)
 
