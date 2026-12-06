@@ -178,6 +178,7 @@ var meaning_answer_busy := false
 var meaning_poll_ticks := 0
 var meaning_question_remaining := 20
 var meaning_last_render_key := ""
+var meaning_timer_label: Label
 var crop_source_image: Image
 var crop_viewport: Control
 var crop_texture_rect: TextureRect
@@ -8844,9 +8845,8 @@ func _meaning_match_tick() -> void:
 	var question: Dictionary = meaning_match_state.get("question", {})
 	if str(meaning_match_state.get("turn_status", "")) == "active" and not question.is_empty():
 		meaning_question_remaining = maxi(0, meaning_question_remaining - 1)
-		var timer_label := get_node_or_null("MainMargin/PageBox/ScreenContentScroll/ContentBox/MeaningQuestionTimer") as Label
-		if timer_label != null:
-			timer_label.text = "زمان پاسخ: %d ثانیه" % meaning_question_remaining
+		if is_instance_valid(meaning_timer_label):
+			meaning_timer_label.text = "زمان پاسخ: %d ثانیه" % meaning_question_remaining
 	if meaning_poll_ticks >= 2 or meaning_question_remaining <= 0:
 		meaning_poll_ticks = 0
 		await _refresh_meaning_match(false)
@@ -8885,7 +8885,7 @@ func _refresh_meaning_match(force_render: bool = false) -> void:
 		str(meaning_match_state.get("status", "")),
 		str(meaning_match_state.get("round_no", 0)),
 		str(meaning_match_state.get("turn_status", "")),
-		str(meaning_match_state.get("question", {}).get("id", 0)),
+		str((meaning_match_state.get("question", {}) as Dictionary).get("id", 0)),
 		str(meaning_match_state.get("score", 0)),
 		str(meaning_match_state.get("answers", []).size())
 	]
@@ -8974,13 +8974,13 @@ func _render_meaning_question(question: Dictionary) -> void:
 	word_label.add_theme_color_override("font_color", GOLD)
 	word_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	word_panel.add_child(word_label)
-	var timer_label := Label.new()
-	timer_label.name = "MeaningQuestionTimer"
-	timer_label.text = "زمان پاسخ: %d ثانیه" % meaning_question_remaining
-	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	timer_label.add_theme_font_size_override("font_size", 17)
-	timer_label.add_theme_color_override("font_color", RED if meaning_question_remaining <= 5 else CREAM)
-	content_box.add_child(timer_label)
+	meaning_timer_label = Label.new()
+	meaning_timer_label.name = "MeaningQuestionTimer"
+	meaning_timer_label.text = "زمان پاسخ: %d ثانیه" % meaning_question_remaining
+	meaning_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meaning_timer_label.add_theme_font_size_override("font_size", 17)
+	meaning_timer_label.add_theme_color_override("font_color", RED if meaning_question_remaining <= 5 else CREAM)
+	content_box.add_child(meaning_timer_label)
 	var question_no := Label.new()
 	question_no.text = "سؤال %d از ۵" % int(question.get("question_no", 1))
 	question_no.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -8994,11 +8994,12 @@ func _render_meaning_question(question: Dictionary) -> void:
 		content_box.add_child(invalid)
 		return
 	for i in range(4):
-		var option_button := _make_button("%d  ·  %s" % [i + 1, str(options_value[i])], Color("#1d4b41"), CREAM)
+		var option_index := i
+		var option_button := _make_button("%d  ·  %s" % [option_index + 1, str(options_value[option_index])], Color("#1d4b41"), CREAM)
 		option_button.custom_minimum_size.y = 58
 		option_button.add_theme_font_size_override("font_size", 16)
 		option_button.disabled = meaning_answer_busy or meaning_question_remaining <= 0
-		option_button.pressed.connect(func(): _submit_meaning_answer(int(question.get("id", 0)), i))
+		option_button.pressed.connect(func(): _submit_meaning_answer(int(question.get("id", 0)), option_index))
 		content_box.add_child(option_button)
 
 
