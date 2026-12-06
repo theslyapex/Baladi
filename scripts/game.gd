@@ -10310,17 +10310,16 @@ func _show_friend_sticker_picker() -> void:
 	loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	loading.add_theme_color_override("font_color", MUTED)
 	shell.add_child(loading)
-	var touch_start := Vector2(-1, -1)
-	var touch_dragging := false
+	var touch_state := {"start": Vector2(-1, -1), "dragging": false}
 	var sticker_tiles: Array[Button] = []
 	grid.gui_input.connect(func(event: InputEvent):
 		if event is InputEventScreenTouch:
 			var local_position: Vector2 = grid.get_global_transform_with_canvas().affine_inverse() * event.position
 			if event.pressed:
-				touch_start = local_position
-				touch_dragging = false
+				touch_state["start"] = local_position
+				touch_state["dragging"] = false
 			else:
-				if touch_start.x >= 0 and not touch_dragging:
+				if touch_state["start"].x >= 0 and not touch_state["dragging"]:
 					for sticker_tile in sticker_tiles:
 						if is_instance_valid(sticker_tile) and sticker_tile.get_rect().has_point(local_position):
 							var selected_id := str(sticker_tile.get_meta("sticker_id", ""))
@@ -10329,13 +10328,13 @@ func _show_friend_sticker_picker() -> void:
 								popup.queue_free()
 								_send_friend_chat_sticker(selected_id)
 							break
-				touch_start = Vector2(-1, -1)
-				touch_dragging = false
+				touch_state["start"] = Vector2(-1, -1)
+				touch_state["dragging"] = false
 			grid.accept_event()
-		elif event is InputEventScreenDrag and touch_start.x >= 0:
-			if not touch_dragging and touch_start.distance_to(grid.get_global_transform_with_canvas().affine_inverse() * event.position) > 8.0:
-				touch_dragging = true
-			if touch_dragging:
+		elif event is InputEventScreenDrag and touch_state["start"].x >= 0:
+			if not touch_state["dragging"] and touch_state["start"].distance_to(grid.get_global_transform_with_canvas().affine_inverse() * event.position) > 8.0:
+				touch_state["dragging"] = true
+			if touch_state["dragging"]:
 				scroll.scroll_vertical = clampi(scroll.scroll_vertical - roundi(event.relative.y), 0, int(scroll.get_v_scroll_bar().max_value))
 				grid.accept_event()
 	)
