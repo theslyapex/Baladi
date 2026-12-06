@@ -1134,7 +1134,8 @@ func _open_game_notification(item: Dictionary) -> void:
 		var friends_result: Dictionary = await CloudAccount.get_friends_data()
 		for friend in friends_result.get("friends", []):
 			if friend is Dictionary and str(friend.get("id", "")) == friendship_id:
-				_open_friend_chat(friendship_id, str(friend.get("friend_id", "")), friend.get("profile", {}), "notifications")
+				var friend_profile: Dictionary = friend.get("profile", {})
+				_open_friend_chat(friendship_id, str(friend.get("friend_id", "")), friend_profile, "notifications")
 				return
 		_show_friends("friends")
 	elif source == "baladi_friend":
