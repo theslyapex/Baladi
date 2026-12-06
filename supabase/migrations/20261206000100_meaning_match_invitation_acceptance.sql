@@ -1,4 +1,11 @@
 -- Meaning-word matches must remain invitations until the recipient explicitly accepts.
+ALTER TABLE public.baladi_meaning_matches
+  DROP CONSTRAINT IF EXISTS baladi_meaning_matches_status_check;
+
+ALTER TABLE public.baladi_meaning_matches
+  ADD CONSTRAINT baladi_meaning_matches_status_check
+  CHECK (status = ANY (ARRAY['pending'::text, 'active'::text, 'completed'::text, 'forfeit'::text, 'cancelled'::text, 'declined'::text, 'expired'::text]));
+
 CREATE OR REPLACE FUNCTION public.baladi_meaning_send_invite(p_user_id uuid, p_opponent_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
