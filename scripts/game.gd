@@ -6836,6 +6836,8 @@ func _show_public_profile(target_user_id: String) -> void:
 	_add_profile_stat(stats, "واژه‌های پیدا‌شده", str(player.get("words_found", 0)), TEAL)
 	_add_profile_stat(stats, "برد دونفره", str(player.get("wins", 0)), GREEN)
 	_add_profile_stat(stats, "باخت دونفره", str(player.get("losses", 0)), RED)
+	_add_profile_stat(stats, "برد معنی کلمات", str(player.get("meaning_wins", 0)), TEAL)
+	_add_profile_stat(stats, "باخت معنی کلمات", str(player.get("meaning_losses", 0)), RED)
 	var challenge := _make_button("دعوت به مسابقهٔ دونفره", Color("#765a31"), CREAM)
 	challenge.pressed.connect(func(): _send_duel_invite_to(target_user_id))
 	content_box.add_child(challenge)
