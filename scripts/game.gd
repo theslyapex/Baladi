@@ -1856,7 +1856,8 @@ func _show_map() -> void:
 	var word_treasure_home := _make_button("گنجینه کلمات پیدا شده  ·  ثبت واژه‌ها و دریافت هدایا", Color("#315c55"), CREAM)
 	word_treasure_home.custom_minimum_size = Vector2(0, 54)
 	word_treasure_home.add_theme_font_size_override("font_size", 14)
-	_set_icons8_home_button_icon(word_treasure_home, "icons8_word_treasure_chest", "https://img.icons8.com/3d-fluency/94/treasure-chest.png")
+	_set_icons8_home_button_icon(word_treasure_home, "icons8_word_treasure_chest", "https://img.icons8.com/3d-fluency/96/book.png")
+	word_treasure_home.add_theme_constant_override("icon_max_width", 48)
 	word_treasure_home.pressed.connect(_show_word_treasure)
 	content_box.add_child(word_treasure_home)
 
@@ -8971,6 +8972,11 @@ func _render_meaning_match() -> void:
 	two_score.add_theme_color_override("font_color", CREAM)
 	two_score.add_theme_font_size_override("font_size", 16)
 	score_row.add_child(two_score)
+	var meaning_help := _make_button("راهنمای مسابقه و راهنماهای کمکی", Color("#315c55"), CREAM)
+	meaning_help.custom_minimum_size.y = 48
+	_set_icons8_home_button_icon(meaning_help, "icons8_meaning_game_help", "https://img.icons8.com/3d-fluency/96/help.png")
+	meaning_help.pressed.connect(_show_meaning_guide)
+	content_box.add_child(meaning_help)
 	var turn_status := str(meaning_match_state.get("turn_status", "waiting"))
 	var question_value: Variant = meaning_match_state.get("question", {})
 	if turn_status == "active" and question_value is Dictionary and not question_value.is_empty():
@@ -8985,6 +8991,69 @@ func _render_meaning_match() -> void:
 	_set_icons8_home_button_icon(inbox, "icons8_meaning_back_list", "https://img.icons8.com/3d-fluency/96/back.png")
 	inbox.pressed.connect(_show_meaning_matches)
 	content_box.add_child(inbox)
+
+
+func _show_meaning_guide() -> void:
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.01, 0.04, 0.035, 0.82)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.z_index = 190
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.offset_left = 14
+	center.offset_right = -14
+	overlay.add_child(center)
+	var card := _panel(GOLD)
+	card.custom_minimum_size = Vector2(300, 0)
+	center.add_child(card)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 12)
+	card.add_child(stack)
+	var heading := Label.new()
+	heading.text = "راهنمای مسابقهٔ معنی کلمات"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heading.add_theme_font_size_override("font_size", 19)
+	heading.add_theme_color_override("font_color", GOLD)
+	stack.add_child(heading)
+	var intro := Label.new()
+	intro.text = "در هر راند، هر دو بازیکن به ۵ سؤال یکسان پاسخ می‌دهند. برای هر سؤال ۲۰ ثانیه فرصت داری."
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	intro.add_theme_color_override("font_color", CREAM)
+	stack.add_child(intro)
+	var hints := [
+		["حذف دو گزینه", "۱۵۰ سکه · دو گزینهٔ نادرست حذف می‌شوند و از میان دو گزینهٔ باقی‌مانده پاسخ می‌دهی.", "https://img.icons8.com/3d-fluency/96/eraser.png"],
+		["انتخاب دو گزینه", "۲۵۰ سکه · می‌توانی دو گزینه را انتخاب کنی؛ اگر یکی درست باشد امتیاز سؤال را می‌گیری.", "https://img.icons8.com/3d-fluency/96/checked-checkbox.png"],
+		["عبور از سؤال", "۱ الماس · پاسخ درست نمایش داده می‌شود و امتیاز همان سؤال را می‌گیری.", "https://img.icons8.com/3d-fluency/96/diamond.png"]
+	]
+	for i in range(hints.size()):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 9)
+		stack.add_child(row)
+		var art := TextureRect.new()
+		art.custom_minimum_size = Vector2(42, 42)
+		art.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(art)
+		_set_icons8_texture_rect_icon(art, "icons8_meaning_hint_%d" % i, str(hints[i][2]))
+		var detail := Label.new()
+		detail.text = "%s\n%s" % [str(hints[i][0]), str(hints[i][1])]
+		detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		detail.add_theme_color_override("font_color", CREAM)
+		row.add_child(detail)
+	var note := Label.new()
+	note.text = "مهلت دو ساعتهٔ ورود به نوبت و ثبت امتیازها توسط سرور کنترل می‌شود."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_color_override("font_color", MUTED)
+	stack.add_child(note)
+	var close := _make_button("متوجه شدم", Color("#287c68"), CREAM)
+	close.pressed.connect(overlay.queue_free)
+	stack.add_child(close)
 
 
 func _render_meaning_question(question: Dictionary) -> void:
