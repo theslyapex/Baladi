@@ -55,6 +55,7 @@ var bonus_word_set: Dictionary = {}
 var level_bonus_found: Dictionary = {}
 var hint_history: Dictionary = {}
 var guest_mode := false
+var word_treasure_busy := false
 var sfx_player: AudioStreamPlayer
 var music_player: AudioStreamPlayer
 var praise_player: AudioStreamPlayer
@@ -1823,6 +1824,13 @@ func _show_map() -> void:
 	free_coins_home.add_theme_font_size_override("font_size", 15)
 	free_coins_home.pressed.connect(_show_free_coins)
 	content_box.add_child(free_coins_home)
+
+	var word_treasure_home := _make_button("گنجینه کلمات پیدا شده  ·  ثبت واژه‌ها و دریافت هدایا", Color("#315c55"), CREAM)
+	word_treasure_home.custom_minimum_size = Vector2(0, 54)
+	word_treasure_home.add_theme_font_size_override("font_size", 14)
+	_set_icons8_home_button_icon(word_treasure_home, "icons8_word_treasure_chest", "https://img.icons8.com/3d-fluency/94/treasure-chest.png")
+	word_treasure_home.pressed.connect(_show_word_treasure)
+	content_box.add_child(word_treasure_home)
 
 	if CloudAccount.user_id == "20e3df23-9f5a-4d88-8adc-093f75feb5df" and CloudAccount.user_email.to_lower() == "theslyapex@gmail.com":
 		var admin_rewards_home := _make_button("🛡️  مدیریت پاداش‌های سکه", Color("#574b2b"), CREAM)
@@ -8489,3 +8497,178 @@ func _notification(what: int) -> void:
 		_save()
 		if not guest_mode and CloudAccount.is_authenticated():
 			await CloudAccount.touch_session()
+
+
+func _word_treasure_reward_label(reward: Dictionary) -> String:
+	var amount := int(reward.get("reward_amount", 0))
+	if str(reward.get("reward_type", "")) == "diamonds":
+		return "%d الماس" % amount
+	return "%s سکه" % _format_coin_price(amount)
+
+func _show_word_treasure() -> void:
+	if guest_mode or not CloudAccount.is_authenticated():
+		_show_auth("برای ذخیرهٔ دائمی کلمات و دریافت هدایا، ابتدا وارد حساب کاربری شو.")
+		return
+	current_page = "word_treasure"
+	_clear_content()
+	_add_page_heading("گنجینه کلمات پیدا شده", "هر واژهٔ معتبر، چه جواب مرحله باشد و چه واژهٔ جایزه‌ای، به مجموعه‌ات اضافه می‌شود.")
+	var back_button := _make_button("بازگشت به نقشه مراحل", Color("#31594d"), CREAM)
+	back_button.pressed.connect(_show_map)
+	content_box.add_child(back_button)
+	var loading := Label.new()
+	loading.text = "در حال بارگذاری گنجینهٔ کلمات…"
+	loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loading.add_theme_color_override("font_color", MUTED)
+	content_box.add_child(loading)
+	var result: Dictionary = await CloudAccount.get_word_treasure()
+	if current_page != "word_treasure" or not is_instance_valid(loading):
+		return
+	loading.queue_free()
+	if not result.get("ok", false):
+		var error_label := Label.new()
+		error_label.text = str(result.get("error", "گنجینه کلمات بارگذاری نشد."))
+		error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		error_label.add_theme_color_override("font_color", RED)
+		content_box.add_child(error_label)
+		return
+
+	var words: Array = result.get("words", [])
+	var word_count := int(result.get("word_count", words.size()))
+	var summary_panel := _panel(Color("#c49a4e"))
+	content_box.add_child(summary_panel)
+	var summary_box := VBoxContainer.new()
+	summary_box.add_theme_constant_override("separation", 6)
+	summary_panel.add_child(summary_box)
+	var count_title := Label.new()
+	count_title.text = "مجموع کلمات منحصربه‌فرد پیدا شده"
+	count_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count_title.add_theme_font_size_override("font_size", 15)
+	count_title.add_theme_color_override("font_color", GOLD)
+	summary_box.add_child(count_title)
+	var count_value := Label.new()
+	count_value.text = _format_coin_price(word_count) + " کلمه"
+	count_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count_value.add_theme_font_size_override("font_size", 27)
+	count_value.add_theme_color_override("font_color", CREAM)
+	summary_box.add_child(count_value)
+	var count_hint := Label.new()
+	count_hint.text = "کلمات جواب مراحل و واژه‌های جایزه‌ای ۷ سکه‌ای، هر دو محاسبه می‌شوند."
+	count_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	count_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count_hint.add_theme_font_size_override("font_size", 12)
+	count_hint.add_theme_color_override("font_color", MUTED)
+	summary_box.add_child(count_hint)
+
+	var rewards_title := Label.new()
+	rewards_title.text = "جایزه‌های قابل برداشت"
+	rewards_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rewards_title.add_theme_font_size_override("font_size", 19)
+	rewards_title.add_theme_color_override("font_color", GOLD)
+	content_box.add_child(rewards_title)
+
+	var claimed: Dictionary = {}
+	for claim in result.get("claims", []):
+		if claim is Dictionary:
+			claimed[int(claim.get("word_threshold", 0))] = true
+	var rewards: Array = result.get("rewards", [])
+	for reward in rewards:
+		if not reward is Dictionary:
+			continue
+		var threshold := int(reward.get("threshold", 0))
+		var reward_panel := _panel(Color("#b18a49"))
+		content_box.add_child(reward_panel)
+		var reward_row := HBoxContainer.new()
+		reward_row.add_theme_constant_override("separation", 9)
+		reward_panel.add_child(reward_row)
+		var reward_icon := TextureRect.new()
+		reward_icon.custom_minimum_size = Vector2(38, 38)
+		reward_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		reward_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		reward_row.add_child(reward_icon)
+		if str(reward.get("reward_type", "")) == "diamonds":
+			_set_icons8_texture_rect_icon(reward_icon, "icons8_word_treasure_diamond", "https://img.icons8.com/3d-fluency/96/diamond.png")
+		else:
+			_set_icons8_texture_rect_icon(reward_icon, "icons8_word_treasure_coins", "https://img.icons8.com/3d-fluency/96/coins.png")
+		var reward_info := VBoxContainer.new()
+		reward_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		reward_info.add_theme_constant_override("separation", 3)
+		reward_row.add_child(reward_info)
+		var milestone_label := Label.new()
+		milestone_label.text = "با %s کلمه" % _format_coin_price(threshold)
+		milestone_label.add_theme_color_override("font_color", CREAM)
+		milestone_label.add_theme_font_size_override("font_size", 14)
+		reward_info.add_child(milestone_label)
+		var gift_label := Label.new()
+		gift_label.text = _word_treasure_reward_label(reward)
+		gift_label.add_theme_color_override("font_color", GOLD)
+		gift_label.add_theme_font_size_override("font_size", 15)
+		reward_info.add_child(gift_label)
+		var claim_button := _make_button("دریافت شد" if claimed.has(threshold) else ("برداشت جایزه" if word_count >= threshold else "کلمات بیشتر پیدا کن"), Color("#287c68") if word_count >= threshold and not claimed.has(threshold) else Color("#40564f"), CREAM)
+		claim_button.custom_minimum_size = Vector2(116, 42)
+		claim_button.add_theme_font_size_override("font_size", 12)
+		claim_button.disabled = claimed.has(threshold) or word_count < threshold or word_treasure_busy
+		claim_button.pressed.connect(_claim_word_treasure_reward.bind(threshold))
+		reward_row.add_child(claim_button)
+
+	var list_title := Label.new()
+	list_title.text = "فهرست کلمات پیدا شده  ·  %s" % _format_coin_price(words.size())
+	list_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	list_title.add_theme_font_size_override("font_size", 18)
+	list_title.add_theme_color_override("font_color", GOLD)
+	content_box.add_child(list_title)
+	if words.is_empty():
+		var empty_label := Label.new()
+		empty_label.text = "هنوز کلمه‌ای در گنجینه ثبت نشده است. با حل مرحله‌ها و پیدا کردن واژه‌های جایزه‌ای، مجموعه‌ات را کامل کن."
+		empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_label.add_theme_color_override("font_color", MUTED)
+		content_box.add_child(empty_label)
+	else:
+		for index in range(words.size()):
+			var item = words[index]
+			if not item is Dictionary:
+				continue
+			var word_panel := _panel(Color("#477b69"))
+			content_box.add_child(word_panel)
+			var word_row := HBoxContainer.new()
+			word_row.add_theme_constant_override("separation", 8)
+			word_panel.add_child(word_row)
+			var number_label := Label.new()
+			number_label.text = "%s." % _format_coin_price(index + 1)
+			number_label.custom_minimum_size.x = 34
+			number_label.add_theme_color_override("font_color", TEAL)
+			word_row.add_child(number_label)
+			var found_word := Label.new()
+			found_word.text = str(item.get("word", ""))
+			found_word.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			found_word.add_theme_color_override("font_color", CREAM)
+			found_word.add_theme_font_size_override("font_size", 16)
+			word_row.add_child(found_word)
+			var type_label := Label.new()
+			type_label.text = "جایزه‌ای" if str(item.get("word_type", "")) == "bonus" else "جواب مرحله"
+			type_label.add_theme_font_size_override("font_size", 10)
+			type_label.add_theme_color_override("font_color", GOLD if str(item.get("word_type", "")) == "bonus" else MUTED)
+			word_row.add_child(type_label)
+
+func _claim_word_treasure_reward(threshold: int) -> void:
+	if word_treasure_busy or current_page != "word_treasure":
+		return
+	word_treasure_busy = true
+	var result: Dictionary = await CloudAccount.claim_word_treasure_reward(threshold)
+	word_treasure_busy = false
+	if current_page != "word_treasure":
+		return
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "دریافت جایزه انجام نشد.")), RED)
+		return
+	if bool(result.get("already_claimed", false)):
+		_set_status("این جایزه قبلاً دریافت شده است.", GOLD)
+	else:
+		_apply_cloud_profile(result.get("profile", {}))
+		var reward_type := str(result.get("reward_type", "coins"))
+		var amount := int(result.get("reward_amount", 0))
+		var reward_text := "%d الماس" % amount if reward_type == "diamonds" else "%s سکه" % _format_coin_price(amount)
+		_set_status("جایزهٔ %s با موفقیت به حسابت اضافه شد." % reward_text, GREEN)
+		_play_sfx("complete")
+	_show_word_treasure()
