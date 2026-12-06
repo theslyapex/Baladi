@@ -1264,6 +1264,21 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, profile: unchangedProfile, word_type: isAnswer ? "answer" : "bonus", coins_awarded: 0, already_found: true }, 200, origin);
     }
 
+    if (action === "meaning_match_create") {
+      const opponentId = String(body?.opponent_id || "");
+      if (!uuid(opponentId) || opponentId === user.id) {
+        return out({ error: "شناسه حریف معتبر نیست." }, 400, origin);
+      }
+      const { data, error } = await db.rpc("baladi_meaning_create_match", {
+        p_user_id: user.id,
+        p_opponent_id: opponentId
+      });
+      if (error) {
+        return out({ error: error.message || "ساخت مسابقه انجام نشد." }, 409, origin);
+      }
+      return out({ ok: true, match: data }, 201, origin);
+    }
+
     return out({ error: "عملیات ناشناخته است." }, 400, origin);
   } catch (error) {
     console.error("baladi-game error", error);
