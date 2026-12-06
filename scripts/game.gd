@@ -1919,6 +1919,15 @@ func _show_map() -> void:
 	content_box.add_child(word_treasure_home)
 	_set_icons8_home_button_icon(word_treasure_home, "icons8_word_treasure_chest", "https://img.icons8.com/3d-fluency/96/book.png")
 
+	var friends_home := _make_button("دوستان  ·  درخواست‌ها، گفت‌وگو و دعوت به مسابقه", Color("#234f49"), CREAM)
+	friends_home.custom_minimum_size = Vector2(0, 58)
+	friends_home.add_theme_font_size_override("font_size", 16)
+	friends_home.add_theme_constant_override("icon_max_width", 48)
+	_style_home_action_button(friends_home, Color("#79c7a6"))
+	friends_home.pressed.connect(_show_friends)
+	content_box.add_child(friends_home)
+	_set_icons8_home_button_icon(friends_home, "icons8_friends_hub", "https://img.icons8.com/3d-fluency/96/add-user-group-man-man.png")
+
 	if CloudAccount.user_id == "20e3df23-9f5a-4d88-8adc-093f75feb5df" and CloudAccount.user_email.to_lower() == "theslyapex@gmail.com":
 		var admin_rewards_home := _make_button("🛡️  مدیریت پاداش‌های سکه", Color("#574b2b"), CREAM)
 		admin_rewards_home.custom_minimum_size = Vector2(0, 48)
@@ -3088,6 +3097,12 @@ func _show_profile() -> void:
 	_set_icons8_home_button_icon(duel_hub_button, "icons8_profile_duel_hub_fluent", "https://img.icons8.com/fluent/96/battle.png")
 	duel_hub_button.pressed.connect(_show_duel_hub)
 	content_box.add_child(duel_hub_button)
+
+	var friends_profile_button := _make_button("دوستان و گفت‌وگوهای خصوصی", Color("#234f49"), CREAM)
+	friends_profile_button.custom_minimum_size.y = 56
+	_set_icons8_home_button_icon(friends_profile_button, "icons8_profile_friends", "https://img.icons8.com/3d-fluency/96/add-user-group-man-man.png")
+	friends_profile_button.pressed.connect(_show_friends)
+	content_box.add_child(friends_profile_button)
 
 	profile_status_label = Label.new()
 	profile_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
