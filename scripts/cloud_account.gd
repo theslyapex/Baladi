@@ -581,6 +581,11 @@ func get_leaderboard() -> Dictionary:
 func get_public_profile(target_user_id: String) -> Dictionary:
 	return await api("public_profile", {"user_id": target_user_id})
 
+func create_meaning_match(opponent_id: String) -> Dictionary:
+	if opponent_id.strip_edges().is_empty() or opponent_id == user_id:
+		return {"ok": false, "error": "شناسه حریف معتبر نیست."}
+	return await api("meaning_match_create", {"opponent_id": opponent_id})
+
 func sign_out() -> void:
 	await unregister_push_token()
 	await end_session()
