@@ -595,13 +595,23 @@ func start_meaning_turn(match_id: String) -> Dictionary:
 func get_meaning_turn_state(match_id: String) -> Dictionary:
 	return await api("meaning_turn_state", {"match_id": match_id})
 
-func submit_meaning_answer(match_id: String, question_id: int, option: int) -> Dictionary:
-	if question_id <= 0 or option < 0 or option > 3:
+func submit_meaning_answer(match_id: String, question_id: int, option: int, option2: int = -1) -> Dictionary:
+	if question_id <= 0 or option < 0 or option > 3 or (option2 >= 0 and (option2 > 3 or option2 == option)):
 		return {"ok": false, "error": "پاسخ انتخاب‌شده معتبر نیست."}
 	return await api("meaning_turn_answer", {
 		"match_id": match_id,
 		"question_id": question_id,
-		"option": option
+		"option": option,
+		"option2": option2 if option2 >= 0 else null
+	})
+
+func use_meaning_hint(match_id: String, question_id: int, hint_type: String) -> Dictionary:
+	if question_id <= 0 or not ["remove_two", "double", "skip"].has(hint_type):
+		return {"ok": false, "error": "درخواست راهنما معتبر نیست."}
+	return await api("meaning_hint_use", {
+		"match_id": match_id,
+		"question_id": question_id,
+		"hint_type": hint_type
 	})
 
 func sign_out() -> void:
