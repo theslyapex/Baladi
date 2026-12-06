@@ -1920,14 +1920,6 @@ func _show_map() -> void:
 	experience_progress.custom_minimum_size.y = 9
 	experience_box.add_child(experience_progress)
 
-	var guide_button := _make_button("آموزش کامل بازی  ·  ۱۸ درس", Color("#7b6334"), CREAM)
-	guide_button.custom_minimum_size = Vector2(0, 56)
-	guide_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	guide_button.add_theme_font_size_override("font_size", 16)
-	_set_icons8_home_button_icon(guide_button, "icons8_map_game_guide", "https://img.icons8.com/3d-fluency/96/book.png")
-	guide_button.pressed.connect(_open_game_guide)
-	content_box.add_child(guide_button)
-
 	var utility_row := HBoxContainer.new()
 	utility_row.add_theme_constant_override("separation", 9)
 	content_box.add_child(utility_row)
