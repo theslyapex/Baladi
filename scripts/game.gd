@@ -209,7 +209,7 @@ var back_confirm: ConfirmationDialog
 var back_navigation := {
 	"profile": "map", "global_chat": "map", "groups": "map", "group_info": "group_chat", "settings": "map", "privacy": "settings", "faq": "settings",
 	"group_chat": "groups", "sticker_picker": "global_chat",
-	"cosmetic_shop": "profile", "free_coins": "map", "admin_coin_rewards": "map", "leaderboard": "map",
+	"cosmetic_shop": "profile", "free_coins": "map", "word_treasure": "map", "admin_coin_rewards": "map", "leaderboard": "map",
 	"duel_invites": "duel_hub", "duel_hub": "profile", "duel_game": "duel_hub",
 	"matchmaking": "map", "matchmaking_tag": "matchmaking", "matchmaking_wait": "matchmaking",
 	"duel_result": "duel_invites", "public_profile": "leaderboard",
