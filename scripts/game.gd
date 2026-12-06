@@ -131,6 +131,7 @@ var chat_unlocked := true
 var chat_poll_timer: Timer
 var friends_poll_timer: Timer
 var friend_chat_poll_timer: Timer
+var friend_presence_timer: Timer
 var friend_chat_poll_busy := false
 var friends_poll_busy := false
 var active_friendship_id := ""
@@ -908,6 +909,7 @@ func _enter_game() -> void:
 	if not response.get("ok", false):
 		_show_auth(str(response.get("error", "ورود به بازی انجام نشد.")))
 		return
+	_start_friend_presence_heartbeat()
 	var profile: Dictionary = response.get("profile", {})
 	is_verified = bool(profile.get("is_verified", false))
 	_load_save()
@@ -9841,6 +9843,23 @@ func _add_meaning_match_card(match_data: Dictionary, finished: bool) -> void:
 	open_button.custom_minimum_size.y = 50
 	open_button.pressed.connect(func(): _show_meaning_match(match_id))
 	stack.add_child(open_button)
+
+
+
+func _start_friend_presence_heartbeat() -> void:
+	if friend_presence_timer == null:
+		friend_presence_timer = Timer.new()
+		friend_presence_timer.wait_time = 45.0
+		friend_presence_timer.one_shot = false
+		friend_presence_timer.timeout.connect(_ping_friend_presence)
+		add_child(friend_presence_timer)
+	friend_presence_timer.start()
+	_ping_friend_presence()
+
+func _ping_friend_presence() -> void:
+	if guest_mode or not CloudAccount.is_authenticated():
+		return
+	await CloudAccount.ping_friend_presence()
 
 
 func _show_friends() -> void:
