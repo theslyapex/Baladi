@@ -1264,6 +1264,57 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, profile: unchangedProfile, word_type: isAnswer ? "answer" : "bonus", coins_awarded: 0, already_found: true }, 200, origin);
     }
 
+    if (action === "meaning_matches_list") {
+      const { data: matches, error: matchesError } = await db.from("baladi_meaning_matches")
+        .select("id,player_one,player_two,status,current_round,active_player_id,turn_deadline_at,player_one_score,player_two_score,player_one_missed_turns,player_two_missed_turns,winner_ids,created_at,completed_at")
+        .or(`player_one.eq.${user.id},player_two.eq.${user.id}`)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (matchesError) throw matchesError;
+      const matchRows = matches || [];
+      if (matchRows.length === 0) return out({ ok: true, matches: [] }, 200, origin);
+
+      const matchIds = matchRows.map((match: any) => match.id);
+      const opponentIds = [...new Set(matchRows.map((match: any) =>
+        match.player_one === user.id ? match.player_two : match.player_one
+      ))];
+      const [{ data: turns, error: turnsError }, { data: opponents, error: opponentsError }] = await Promise.all([
+        db.from("baladi_meaning_turns")
+          .select("match_id,round_no,user_id,status,score,missed_turns,deadline_at,entered_at,completed_at")
+          .eq("user_id", user.id)
+          .in("match_id", matchIds),
+        db.from("baladi_game_profiles")
+          .select("user_id,display_name,player_tag,avatar_path,equipped_frame_id,equipped_avatar_id,is_verified,has_gold_star")
+          .in("user_id", opponentIds)
+      ]);
+      if (turnsError) throw turnsError;
+      if (opponentsError) throw opponentsError;
+
+      const turnsByKey = new Map((turns || []).map((turn: any) => [`${turn.match_id}:${turn.round_no}`, turn]));
+      const opponentsById = new Map((opponents || []).map((profile: any) => [profile.user_id, profile]));
+      const result = matchRows.map((match: any) => {
+        const opponentId = match.player_one === user.id ? match.player_two : match.player_one;
+        const myTurn = turnsByKey.get(`${match.id}:${match.current_round}`) || null;
+        const opponent = opponentsById.get(opponentId) || null;
+        return {
+          ...match,
+          opponent_id: opponentId,
+          opponent_name: opponent?.display_name || "بازیکن بلدی",
+          opponent_tag: opponent?.player_tag || "",
+          opponent_avatar_path: opponent?.avatar_path || null,
+          opponent_frame_id: opponent?.equipped_frame_id || null,
+          opponent_avatar_id: opponent?.equipped_avatar_id || null,
+          opponent_is_verified: !!opponent?.is_verified,
+          opponent_has_gold_star: !!opponent?.has_gold_star,
+          my_turn_status: myTurn?.status || "waiting",
+          my_turn_score: Number(myTurn?.score || 0),
+          my_missed_turns: Number(myTurn?.missed_turns || 0),
+          is_my_turn: match.status === "active" && match.active_player_id === user.id
+        };
+      });
+      return out({ ok: true, matches: result }, 200, origin);
+    }
+
     if (action === "meaning_turn_start" || action === "meaning_turn_state" || action === "meaning_turn_answer") {
       const matchId = String(body?.match_id || "");
       if (!uuid(matchId)) return out({ error: "شناسه مسابقه معتبر نیست." }, 400, origin);
