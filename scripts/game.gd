@@ -10340,14 +10340,18 @@ func _open_friend_chat(friendship_id: String, friend_id: String, profile: Dictio
 	tag.add_theme_font_size_override("font_size", 11)
 	tag.add_theme_color_override("font_color", MUTED)
 	title_stack.add_child(tag)
-	var refresh := _make_button("↻", PANEL_ALT, CREAM)
-	refresh.custom_minimum_size = Vector2(36, 36)
+	var refresh := _make_button("تازه‌سازی", PANEL_ALT, CREAM)
+	refresh.custom_minimum_size = Vector2(76, 40)
 	refresh.size_flags_horizontal = Control.SIZE_SHRINK_END
+	refresh.add_theme_font_size_override("font_size", 10)
+	refresh.clip_text = false
 	refresh.pressed.connect(_refresh_friend_chat)
 	header.add_child(refresh)
-	var sticker_button := _make_button("☺", Color("#765a31"), GOLD)
-	sticker_button.custom_minimum_size = Vector2(36, 36)
+	var sticker_button := _make_button("استیکر", Color("#765a31"), GOLD)
+	sticker_button.custom_minimum_size = Vector2(64, 40)
 	sticker_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	sticker_button.add_theme_font_size_override("font_size", 11)
+	sticker_button.clip_text = false
 	sticker_button.pressed.connect(_show_friend_sticker_picker)
 	header.add_child(sticker_button)
 
@@ -10464,7 +10468,11 @@ func _refresh_friend_chat() -> void:
 		bubble_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bubble_stack.add_theme_constant_override("separation", 4)
 		bubble.add_child(bubble_stack)
-		var body := str(message.get("body", ""))
+		var body_value: Variant = message.get("body", "")
+		var body := str(body_value) if body_value is String else ""
+		# Sticker-only messages store body as SQL NULL; never render that null as text.
+		if not str(message.get("sticker_id", "")).is_empty() and body.strip_edges().to_lower() == "null":
+			body = ""
 		if not body.is_empty():
 			var body_label := Label.new()
 			body_label.text = body
