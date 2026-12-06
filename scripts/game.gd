@@ -9951,9 +9951,10 @@ func _add_friend_list_card(item: Dictionary, mode: String) -> void:
 	name_label.add_theme_color_override("font_color", CREAM)
 	info.add_child(name_label)
 	var detail := Label.new()
-	detail.text = "سطح %s  ·  %s" % [
+	detail.text = "سطح %s  ·  %s  ·  %s" % [
 		_format_number(int(profile.get("experience_level", 1))),
-		str(profile.get("player_tag", "بدون تگ"))
+		str(profile.get("player_tag", "بدون تگ")),
+		"آنلاین" if bool(item.get("is_online", false)) else "آفلاین"
 	]
 	detail.add_theme_font_size_override("font_size", 11)
 	detail.add_theme_color_override("font_color", GOLD)
@@ -10216,6 +10217,8 @@ func _refresh_friend_chat() -> void:
 			bubble_stack.add_child(art)
 		var stamp := Label.new()
 		stamp.text = _format_chat_timestamp(str(message.get("created_at", "")))
+		if own and not str(message.get("read_at", "")).is_empty():
+			stamp.text += "  ·  خوانده‌شده"
 		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		stamp.add_theme_font_size_override("font_size", 9)
 		stamp.add_theme_color_override("font_color", Color("#c4d2c8"))
