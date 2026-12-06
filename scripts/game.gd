@@ -1043,7 +1043,7 @@ func _check_admin_notifications() -> void:
 		notification_items = notifications
 	notification_unread_count = int(response.get("unread_count", 0))
 	if notification_home_button != null and is_instance_valid(notification_home_button):
-		notification_home_button.text = "اعلان‌ها  ·  %d اعلان خوانده‌نشده" % notification_unread_count
+		notification_home_button.text = "اعلان‌ها  ·  %s اعلان خوانده‌نشده" % _format_number(notification_unread_count)
 
 func _show_notifications() -> void:
 	if guest_mode or not CloudAccount.is_authenticated():
@@ -1072,7 +1072,7 @@ func _show_notifications() -> void:
 	notification_items = response.get("notifications", [])
 	notification_unread_count = int(response.get("unread_count", 0))
 	var summary := Label.new()
-	summary.text = "%d اعلان خوانده‌نشده از %d اعلان" % [notification_unread_count, notification_items.size()]
+	summary.text = "%s اعلان خوانده‌نشده از %s اعلان" % [_format_number(notification_unread_count), _format_number(notification_items.size())]
 	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	summary.add_theme_color_override("font_color", TEAL)
 	content_box.add_child(summary)
