@@ -6923,6 +6923,41 @@ func _show_public_profile(target_user_id: String) -> void:
 	_add_profile_stat(stats, "باخت دونفره", str(player.get("losses", 0)), RED)
 	_add_profile_stat(stats, "برد معنی کلمات", str(player.get("meaning_wins", 0)), TEAL)
 	_add_profile_stat(stats, "باخت معنی کلمات", str(player.get("meaning_losses", 0)), RED)
+	if target_user_id != CloudAccount.user_id:
+		var friendship: Dictionary = result.get("friendship", {})
+		var friendship_id := str(friendship.get("id", ""))
+		var friendship_status := str(friendship.get("status", "none"))
+		match friendship_status:
+			"accepted":
+				var open_private_chat := _make_button("گفت‌وگوی خصوصی با این دوست", Color("#245d50"), CREAM)
+				open_private_chat.custom_minimum_size.y = 54
+				_set_icons8_home_button_icon(open_private_chat, "icons8_profile_private_chat", "https://img.icons8.com/3d-fluency/96/chat.png")
+				open_private_chat.pressed.connect(func(): _show_friend_chat(friendship_id, target_user_id, player))
+				content_box.add_child(open_private_chat)
+			"pending_sent":
+				var pending_friend := _make_button("درخواست دوستی ارسال شده", Color("#4b4938"), GOLD)
+				pending_friend.disabled = true
+				content_box.add_child(pending_friend)
+			"pending_received":
+				var accept_friend := _make_button("پذیرش درخواست دوستی", Color("#287c68"), CREAM)
+				accept_friend.pressed.connect(func(): _respond_friend_request_from_profile(friendship_id, true, target_user_id))
+				content_box.add_child(accept_friend)
+				var decline_friend := _make_button("رد درخواست دوستی", Color("#573b38"), CREAM)
+				decline_friend.pressed.connect(func(): _respond_friend_request_from_profile(friendship_id, false, target_user_id))
+				content_box.add_child(decline_friend)
+			"blocked":
+				var blocked_note := Label.new()
+				blocked_note.text = "امکان ارتباط با این بازیکن وجود ندارد."
+				blocked_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				blocked_note.add_theme_color_override("font_color", MUTED)
+				content_box.add_child(blocked_note)
+			_:
+				var add_friend := _make_button("افزودن به دوستان", Color("#287c68"), CREAM)
+				add_friend.custom_minimum_size.y = 54
+				_set_icons8_home_button_icon(add_friend, "icons8_add_friend", "https://img.icons8.com/3d-fluency/96/add-user-male.png")
+				add_friend.pressed.connect(func(): _send_friend_request_from_profile(target_user_id))
+				content_box.add_child(add_friend)
+
 	var challenge := _make_button("دعوت به مسابقهٔ دونفره", Color("#765a31"), CREAM)
 	challenge.pressed.connect(func(): _send_duel_invite_to(target_user_id))
 	content_box.add_child(challenge)
