@@ -57,7 +57,7 @@ function preferenceColumn(source: string, eventKey: string): string | null {
 }
 
 async function sendToDevice(projectId: string, accessToken: string, deviceToken: string, item: Record<string, string>, prefs: { sound_enabled: boolean; vibration_enabled: boolean }) {
-  const androidNotification: Record<string, unknown> = { channel_id: "baladi_updates", priority: "HIGH" };
+  const androidNotification: Record<string, unknown> = { channel_id: "baladi_updates" };
   if (prefs.sound_enabled) androidNotification.sound = "default";
   if (prefs.vibration_enabled) androidNotification.default_vibrate_timings = true;
   const response = await fetch("https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/messages:send", {
