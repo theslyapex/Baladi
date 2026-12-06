@@ -1385,7 +1385,7 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, hint: data }, 200, origin);
     }
 
-    if (action === "meaning_match_invite") {
+    if (action === "meaning_match_invite" || action === "meaning_match_create") {
       const opponentId = String(body?.opponent_id || "");
       if (!uuid(opponentId) || opponentId === user.id) {
         return out({ error: "شناسه حریف معتبر نیست." }, 400, origin);
