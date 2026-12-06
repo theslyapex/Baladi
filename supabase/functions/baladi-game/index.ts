@@ -505,7 +505,7 @@ Deno.serve(async (req: Request) => {
       const targetId = String(body?.user_id || "");
       if (!uuid(targetId)) return out({ error: "شناسه بازیکن معتبر نیست." }, 400, origin);
       const { data: profile, error } = await db.from("baladi_game_profiles")
-        .select("user_id,display_name,player_tag,current_level,levels_completed,total_play_seconds,sessions_count,words_found,bonus_words_found,wins,losses,avatar_path,equipped_frame_id,equipped_avatar_id,created_at,is_verified,has_gold_star")
+        .select("user_id,display_name,player_tag,current_level,xp_total,levels_completed,total_play_seconds,sessions_count,words_found,bonus_words_found,wins,losses,avatar_path,equipped_frame_id,equipped_avatar_id,created_at,is_verified,has_gold_star")
         .eq("user_id", targetId).maybeSingle();
       if (error) throw error;
       if (!profile) return out({ error: "پروفایل بازیکن پیدا نشد." }, 404, origin);
