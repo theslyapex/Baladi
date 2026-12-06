@@ -9138,7 +9138,7 @@ func _render_meaning_question(question: Dictionary) -> void:
 	content_box.add_child(hint_heading)
 	var hint_remove := _make_button("حذف دو گزینه  ·  ۱۵۰ سکه", Color("#315c55"), CREAM)
 	_set_icons8_home_button_icon(hint_remove, "icons8_meaning_hint_remove_action", "https://img.icons8.com/3d-fluency/96/eraser.png")
-	hint_remove.disabled = meaning_hint_busy or meaning_answer_busy or meaning_visible_option_indexes.size() == 2
+	hint_remove.disabled = meaning_hint_busy or meaning_answer_busy or meaning_double_choice_active or meaning_visible_option_indexes.size() == 2
 	hint_remove.pressed.connect(_use_meaning_hint.bind(question_id, "remove_two"))
 	content_box.add_child(hint_remove)
 	var hint_double := _make_button("انتخاب دو گزینه  ·  ۲۵۰ سکه", Color("#315c55"), CREAM)
@@ -9148,7 +9148,7 @@ func _render_meaning_question(question: Dictionary) -> void:
 	content_box.add_child(hint_double)
 	var hint_skip := _make_button("عبور از سؤال  ·  ۱ الماس", Color("#57462a"), CREAM)
 	_set_icons8_home_button_icon(hint_skip, "icons8_meaning_hint_skip_action", "https://img.icons8.com/3d-fluency/96/diamond.png")
-	hint_skip.disabled = meaning_hint_busy or meaning_answer_busy
+	hint_skip.disabled = meaning_hint_busy or meaning_answer_busy or meaning_double_choice_active
 	hint_skip.pressed.connect(_use_meaning_hint.bind(question_id, "skip"))
 	content_box.add_child(hint_skip)
 
