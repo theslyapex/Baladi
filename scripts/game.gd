@@ -183,6 +183,7 @@ var meaning_last_render_key := ""
 var meaning_timer_label: Label
 var meaning_list_poll_ticks := 0
 var meaning_list_loading := false
+var meaning_list_render_key := ""
 var crop_source_image: Image
 var crop_viewport: Control
 var crop_texture_rect: TextureRect
@@ -9111,6 +9112,7 @@ func _show_meaning_matches() -> void:
 	current_page = "meaning_hub"
 	meaning_match_id = ""
 	meaning_list_poll_ticks = 0
+	meaning_list_render_key = ""
 	if meaning_poll_timer != null:
 		meaning_poll_timer.start()
 	await _refresh_meaning_matches(true)
@@ -9130,7 +9132,10 @@ func _refresh_meaning_matches(force_render: bool = true) -> void:
 		return
 	var matches_value: Variant = result.get("matches", [])
 	var matches: Array = matches_value if matches_value is Array else []
-	_render_meaning_matches(matches)
+	var render_key := JSON.stringify(matches)
+	if force_render or render_key != meaning_list_render_key:
+		meaning_list_render_key = render_key
+		_render_meaning_matches(matches)
 
 
 func _render_meaning_matches_error(message: String) -> void:
