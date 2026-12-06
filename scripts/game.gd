@@ -9207,6 +9207,8 @@ func _use_meaning_hint(question_id: int, hint_type: String) -> void:
 		return
 	coins = int(hint_value.get("coins", coins))
 	diamonds = int(hint_value.get("diamonds", diamonds))
+	_save()
+	_update_controls()
 	if hint_type == "remove_two":
 		var allowed: Variant = hint_value.get("available_option_indexes", [0, 1])
 		if allowed is Array and allowed.size() == 2:
