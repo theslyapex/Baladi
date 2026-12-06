@@ -111,7 +111,7 @@ Deno.serve(async (req: Request) => {
         .upsert({ user_id: user.id }, { onConflict: "user_id", ignoreDuplicates: true });
       if (ensureError) throw ensureError;
       const { data: profile, error } = await db.from("baladi_game_profiles")
-        .select("coins,current_level,completed_levels,levels_completed,total_play_seconds,sessions_count,words_found,bonus_words_found,hints_used,last_played_at,created_at,display_name,daily_streak,last_checkin_date,avatar_path,avatar_unlocked,equipped_frame_id,equipped_avatar_id,wins,losses,chat_unlocked_at,diamonds,name_change_count,is_verified,has_gold_star")
+        .select("coins,current_level,completed_levels,levels_completed,total_play_seconds,sessions_count,words_found,bonus_words_found,hints_used,last_played_at,created_at,display_name,daily_streak,last_checkin_date,avatar_path,avatar_unlocked,equipped_frame_id,equipped_avatar_id,wins,losses,meaning_wins,meaning_losses,experience_level,chat_unlocked_at,diamonds,name_change_count,is_verified,has_gold_star")
         .eq("user_id", user.id).single();
       if (error) throw error;
 
