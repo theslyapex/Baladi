@@ -1264,6 +1264,28 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, profile: unchangedProfile, word_type: isAnswer ? "answer" : "bonus", coins_awarded: 0, already_found: true }, 200, origin);
     }
 
+    if (action === "meaning_turn_start" || action === "meaning_turn_state" || action === "meaning_turn_answer") {
+      const matchId = String(body?.match_id || "");
+      if (!uuid(matchId)) return out({ error: "شناسه مسابقه معتبر نیست." }, 400, origin);
+      const option = body?.option === undefined || body?.option === null ? null : Number(body.option);
+      const questionId = body?.question_id === undefined || body?.question_id === null ? null : Number(body.question_id);
+      if (action === "meaning_turn_answer" &&
+          (!Number.isInteger(questionId) || questionId <= 0 || !Number.isInteger(option) || option < 0 || option > 3)) {
+        return out({ error: "پاسخ انتخاب‌شده معتبر نیست." }, 400, origin);
+      }
+      const turnAction = action === "meaning_turn_start" ? "start" :
+        action === "meaning_turn_state" ? "state" : "answer";
+      const { data, error } = await db.rpc("baladi_meaning_turn_action", {
+        p_user_id: user.id,
+        p_match_id: matchId,
+        p_action: turnAction,
+        p_question_id: questionId,
+        p_option: option
+      });
+      if (error) return out({ error: error.message || "عملیات نوبت انجام نشد." }, 409, origin);
+      return out({ ok: true, turn: data }, 200, origin);
+    }
+
     if (action === "meaning_match_create") {
       const opponentId = String(body?.opponent_id || "");
       if (!uuid(opponentId) || opponentId === user.id) {
