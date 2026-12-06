@@ -9353,7 +9353,7 @@ func _render_meaning_matches(matches: Array) -> void:
 	_clear_content()
 	_add_page_heading("مسابقات معنی کلمات", "مسابقه‌های فعال و نتیجهٔ رقابت‌های اخیر")
 	var intro := Label.new()
-	intro.text = "هر مسابقه را باز کن تا وضعیت راند و نوبت خودت را ببینی. فهرست به‌صورت خودکار تازه می‌شود."
+	intro.text = "هر مسابقه ۵۰ سؤال یکتا دارد و واژه‌ای در همان مسابقه تکرار نمی‌شود. وضعیت راند و نوبت خودت را اینجا ببین؛ فهرست خودکار تازه می‌شود."
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	intro.add_theme_color_override("font_color", MUTED)
