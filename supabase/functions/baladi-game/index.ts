@@ -1121,6 +1121,67 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, profile: data }, 200, origin);
     }
 
+    if (action === "word_treasure_get") {
+      const collected = new Map<string, any>();
+      let offset = 0;
+      const pageSize = 1000;
+      while (true) {
+        const { data: events, error: eventsError } = await db.from("baladi_game_events")
+          .select("metadata,event_type,level_number,created_at")
+          .eq("user_id", user.id)
+          .in("event_type", ["word_found", "bonus_word_found"])
+          .order("created_at", { ascending: true })
+          .range(offset, offset + pageSize - 1);
+        if (eventsError) throw eventsError;
+        for (const event of (events || [])) {
+          const word = String(event.metadata?.word || "").trim();
+          if (!word) continue;
+          const key = word.toLocaleLowerCase("fa-IR");
+          if (!collected.has(key)) {
+            collected.set(key, {
+              word,
+              word_type: event.event_type === "bonus_word_found" ? "bonus" : "answer",
+              level: Number(event.level_number || 0),
+              found_at: event.created_at
+            });
+          }
+        }
+        if (!events || events.length < pageSize) break;
+        offset += pageSize;
+      }
+      const { data: claims, error: claimsError } = await db.from("baladi_word_treasure_claims")
+        .select("word_threshold,reward_type,reward_amount,claimed_at")
+        .eq("user_id", user.id)
+        .order("word_threshold", { ascending: true });
+      if (claimsError) throw claimsError;
+      const words = Array.from(collected.values());
+      return out({
+        ok: true,
+        word_count: words.length,
+        words,
+        claims: claims || [],
+        rewards: [
+          { threshold: 100, reward_type: "diamonds", reward_amount: 1 },
+          { threshold: 150, reward_type: "coins", reward_amount: 1000 },
+          { threshold: 200, reward_type: "diamonds", reward_amount: 1 },
+          { threshold: 300, reward_type: "diamonds", reward_amount: 2 },
+          { threshold: 500, reward_type: "coins", reward_amount: 4000 }
+        ]
+      }, 200, origin);
+    }
+
+    if (action === "word_treasure_claim") {
+      const threshold = Number(body?.threshold);
+      if (![100, 150, 200, 300, 500].includes(threshold))
+        return out({ error: "جایزهٔ انتخاب‌شده معتبر نیست." }, 400, origin);
+      const { data, error } = await db.rpc("baladi_claim_word_treasure_reward", {
+        p_user_id: user.id,
+        p_threshold: threshold
+      });
+      if (error) return out({ error: error.message || "دریافت جایزه انجام نشد." }, 409, origin);
+      return out({ ok: true, ...(data || {}) }, 200, origin);
+    }
+
     if (action === "word_found") {
       const word = String(body?.word || "").trim().normalize("NFC").replace(/[ي]/g, "ی").replace(/[ك]/g, "ک").replace(/[‌ـ]/g, "");
       const sessionId = body?.session_id;
