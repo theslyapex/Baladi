@@ -543,6 +543,13 @@ Deno.serve(async (req: Request) => {
       } : { status: "none" } }, 200, origin);
     }
 
+    if (action === "friend_presence_ping") {
+      const { error } = await db.from("baladi_meaning_online_presence")
+        .upsert({ user_id: user.id, last_seen_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (error) throw error;
+      return out({ ok: true }, 200, origin);
+    }
+
     if (action === "friends_data") {
       const presenceNow = new Date().toISOString();
       const { error: ownPresenceError } = await db.from("baladi_meaning_online_presence")
