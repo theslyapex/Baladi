@@ -27,15 +27,7 @@ begin
   set meaning_wins = p.meaning_wins + case when p.user_id = any(v_match.winner_ids) then 1 else 0 end,
       meaning_losses = p.meaning_losses + case when not (p.user_id = any(v_match.winner_ids)) then 1 else 0 end,
       xp_total = least(499000, p.xp_total + case when p.user_id = any(v_match.winner_ids) then 650 else 100 end),
-      experience_level = least(
-        500,
-        greatest(
-          1,
-          floor((
-            least(499000, p.xp_total + case when p.user_id = any(v_match.winner_ids) then 650 else 100 end)
-          )::numeric / 1000)::integer + 1
-        )
-      ),
+      experience_level = least(500,greatest(1,floor((least(499000,p.xp_total + case when p.user_id = any(v_match.winner_ids) then 650 else 100 end))::numeric / 1000)::integer + 1)),
       updated_at = pg_catalog.now()
   where p.user_id in (v_match.player_one, v_match.player_two);
 
@@ -44,11 +36,7 @@ begin
     raise exception 'پروفایل هر دو بازیکن برای ثبت پاداش پیدا نشد.';
   end if;
 
-  return pg_catalog.jsonb_build_object(
-    'granted',true,
-    'winner_ids',to_jsonb(v_match.winner_ids),
-    'draw',cardinality(v_match.winner_ids)=2
-  );
+  return pg_catalog.jsonb_build_object('granted',true,'winner_ids',to_jsonb(v_match.winner_ids),'draw',cardinality(v_match.winner_ids)=2);
 end;
 $function$;
 
@@ -225,6 +213,13 @@ begin
   select jsonb_build_object(
     'match_id',m.id,'status',m.status,'round_no',m.current_round,'active_player_id',m.active_player_id,
     'turn_status',t.status,'score',t.score,'answers',t.answers,
+    'player_one_score',m.player_one_score,'player_two_score',m.player_two_score,
+    'winner_ids',to_jsonb(m.winner_ids),'completed_at',m.completed_at,
+    'rewards_granted_at',m.rewards_granted_at,
+    'meaning_wins',(select p.meaning_wins from public.baladi_game_profiles p where p.user_id=p_user_id),
+    'meaning_losses',(select p.meaning_losses from public.baladi_game_profiles p where p.user_id=p_user_id),
+    'xp_total',(select p.xp_total from public.baladi_game_profiles p where p.user_id=p_user_id),
+    'experience_level',(select p.experience_level from public.baladi_game_profiles p where p.user_id=p_user_id),
     'turn_deadline_at',m.turn_deadline_at,
     'question',case when t.status='active' and pg_catalog.jsonb_array_length(t.answers)<5 then
       (select jsonb_build_object('id',q.id,'word',q.word,'options',q.options,
