@@ -1171,6 +1171,8 @@ func _show_notification_settings() -> void:
 	_add_notification_preference("پیام‌های مدیریتی گروه", "group_leadership", bool(prefs.get("group_leadership", true)))
 	_add_notification_preference("پاداش‌ها", "rewards", bool(prefs.get("rewards", true)))
 	_add_notification_preference("اعلان‌های مدیریتی", "admin_messages", bool(prefs.get("admin_messages", true)))
+	_add_notification_preference("صدای اعلان‌ها", "sound_enabled", bool(prefs.get("sound_enabled", true)))
+	_add_notification_preference("لرزش اعلان‌ها", "vibration_enabled", bool(prefs.get("vibration_enabled", true)))
 	var back_button := _make_button("بازگشت به اعلان‌ها", Color("#244b43"), CREAM)
 	back_button.pressed.connect(_show_notifications)
 	content_box.add_child(back_button)
