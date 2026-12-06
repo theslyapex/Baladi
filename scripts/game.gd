@@ -10069,6 +10069,7 @@ func _open_friend_chat(friendship_id: String, friend_id: String, profile: Dictio
 	friend_chat_return_page = return_page
 	current_page = "friend_chat"
 	_clear_content()
+	content_box.mouse_filter = Control.MOUSE_FILTER_PASS
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 9)
 	content_box.add_child(header)
