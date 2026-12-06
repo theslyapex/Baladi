@@ -10069,6 +10069,7 @@ func _open_friend_chat(friendship_id: String, friend_id: String, profile: Dictio
 	friend_chat_return_page = return_page
 	current_page = "friend_chat"
 	_clear_content()
+	content_box.mouse_filter = Control.MOUSE_FILTER_PASS
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 9)
 	content_box.add_child(header)
@@ -10116,6 +10117,7 @@ func _open_friend_chat(friendship_id: String, friend_id: String, profile: Dictio
 	# Use the page's main ScrollContainer to prevent nested touch-scroll conflicts.
 	friend_chat_scroll = null
 	friend_chat_messages_box = VBoxContainer.new()
+	friend_chat_messages_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	friend_chat_messages_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	friend_chat_messages_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	friend_chat_messages_box.add_theme_constant_override("separation", 8)
@@ -10200,18 +10202,22 @@ func _refresh_friend_chat() -> void:
 		var own := str(message.get("sender_id", "")) == CloudAccount.user_id
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_END if own else BoxContainer.ALIGNMENT_BEGIN
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		friend_chat_messages_box.add_child(row)
 		var bubble := _panel(Color("#287c68") if own else Color("#29443e"))
+		bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bubble.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		bubble.custom_minimum_size.x = 150
 		row.add_child(bubble)
 		var bubble_stack := VBoxContainer.new()
+		bubble_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bubble_stack.add_theme_constant_override("separation", 4)
 		bubble.add_child(bubble_stack)
 		var body := str(message.get("body", ""))
 		if not body.is_empty():
 			var body_label := Label.new()
 			body_label.text = body
+			body_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			body_label.add_theme_font_size_override("font_size", 14)
 			body_label.add_theme_color_override("font_color", CREAM)
@@ -10225,8 +10231,10 @@ func _refresh_friend_chat() -> void:
 				Vector2(0, 116)
 			)
 			art.custom_minimum_size = Vector2(0, 116)
+			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			bubble_stack.add_child(art)
 		var stamp := Label.new()
+		stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stamp.text = _format_chat_timestamp(str(message.get("created_at", "")))
 		if own and not str(message.get("read_at", "")).is_empty():
 			stamp.text += "  ·  خوانده‌شده"
@@ -10293,6 +10301,7 @@ func _show_friend_sticker_picker() -> void:
 	scroll.follow_focus = true
 	shell.add_child(scroll)
 	var grid := GridContainer.new()
+	grid.mouse_filter = Control.MOUSE_FILTER_STOP
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 8)
@@ -10303,6 +10312,34 @@ func _show_friend_sticker_picker() -> void:
 	loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	loading.add_theme_color_override("font_color", MUTED)
 	shell.add_child(loading)
+	var touch_state := {"start": Vector2(-1, -1), "dragging": false}
+	var sticker_tiles: Array[Button] = []
+	grid.gui_input.connect(func(event: InputEvent):
+		if event is InputEventScreenTouch:
+			var local_position: Vector2 = grid.get_global_transform_with_canvas().affine_inverse() * event.position
+			if event.pressed:
+				touch_state["start"] = local_position
+				touch_state["dragging"] = false
+			else:
+				if touch_state["start"].x >= 0 and not touch_state["dragging"]:
+					for sticker_tile in sticker_tiles:
+						if is_instance_valid(sticker_tile) and sticker_tile.get_rect().has_point(local_position):
+							var selected_id := str(sticker_tile.get_meta("sticker_id", ""))
+							if not selected_id.is_empty():
+								popup.hide()
+								popup.queue_free()
+								_send_friend_chat_sticker(selected_id)
+							break
+				touch_state["start"] = Vector2(-1, -1)
+				touch_state["dragging"] = false
+			grid.accept_event()
+		elif event is InputEventScreenDrag and touch_state["start"].x >= 0:
+			if not touch_state["dragging"] and touch_state["start"].distance_to(grid.get_global_transform_with_canvas().affine_inverse() * event.position) > 8.0:
+				touch_state["dragging"] = true
+			if touch_state["dragging"]:
+				scroll.scroll_vertical = clampi(scroll.scroll_vertical - roundi(event.relative.y), 0, int(scroll.get_v_scroll_bar().max_value))
+				grid.accept_event()
+	)
 	var close := _make_button("بستن", PANEL_ALT, CREAM)
 	close.pressed.connect(popup.hide)
 	shell.add_child(close)
@@ -10332,6 +10369,9 @@ func _show_friend_sticker_picker() -> void:
 		var tile := Button.new()
 		tile.custom_minimum_size = Vector2(132, 142)
 		tile.focus_mode = Control.FOCUS_NONE
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.set_meta("sticker_id", sticker_id)
+		sticker_tiles.append(tile)
 		var tile_style := StyleBoxFlat.new()
 		tile_style.bg_color = Color("#183b34")
 		tile_style.border_color = Color("#b99755")
@@ -10344,18 +10384,15 @@ func _show_friend_sticker_picker() -> void:
 		tile.add_child(tile_body)
 		var art := _create_sticker_art(sticker_id.trim_prefix("sticker_premium_"), _load_sticker_texture(str(item.get("asset_path", ""))), Vector2(0, 98))
 		art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile_body.add_child(art)
 		var label := Label.new()
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		label.text = str(item.get("display_name", "استیکر"))
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_font_size_override("font_size", 11)
 		label.add_theme_color_override("font_color", CREAM)
 		tile_body.add_child(label)
-		tile.pressed.connect(func():
-			popup.hide()
-			popup.queue_free()
-			_send_friend_chat_sticker(sticker_id)
-		)
 		grid.add_child(tile)
 	if count == 0:
 		var empty := Label.new()
