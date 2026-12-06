@@ -106,6 +106,7 @@ func _merge_completed_levels(values: Array) -> bool:
 
 func _sync_progress_from_cloud() -> void:
 	if not CloudAccount.is_authenticated():
+		push_warning("Proverb progress requires an authenticated account.")
 		return
 	var result: Dictionary = await CloudAccount.get_proverb_progress()
 	if not result.get("ok", false):
@@ -116,25 +117,6 @@ func _sync_progress_from_cloud() -> void:
 		_save_progress()
 	if showing_level_map:
 		_show_level_map()
-	_sync_progress_to_cloud()
-
-func _sync_progress_to_cloud() -> void:
-	if not CloudAccount.is_authenticated():
-		return
-	cloud_sync_pending = true
-	if cloud_sync_in_progress:
-		return
-	cloud_sync_in_progress = true
-	while cloud_sync_pending:
-		cloud_sync_pending = false
-		var result: Dictionary = await CloudAccount.save_proverb_progress(completed_levels.duplicate())
-		if not result.get("ok", false):
-			push_warning("Proverb cloud progress could not be saved: " + str(result.get("error", "unknown error")))
-			break
-		var server_levels: Array = result.get("completed_levels", [])
-		if _merge_completed_levels(server_levels):
-			_save_progress()
-	cloud_sync_in_progress = false
 
 func _unlocked_level() -> int:
 	# All 100 proverb puzzles are available from the beginning.
@@ -867,7 +849,6 @@ func _check_answer() -> void:
 			completed_levels.append(current_level)
 			completed_levels.sort()
 			_save_progress()
-			_sync_progress_to_cloud()
 			status_label.text = "آفرین! ضرب‌المثل را درست ساختی.  +%d XP" % reward_xp
 		else:
 			status_label.text = "این ضرب‌المثل قبلاً تکمیل شده است."
