@@ -19,17 +19,13 @@ class GameGuideActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_FULLSCREEN,
-            WindowManager.LayoutParams.FLAG_FULLSCREEN
-        )
+        // Keep the guide content inside the safe window area. LAYOUT_FULLSCREEN
+        // caused the first line of the WebView page to render underneath the top edge
+        // on some Android devices, making the introductory text appear vertically cut.
         window.decorView.systemUiVisibility = (
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 or View.SYSTEM_UI_FLAG_FULLSCREEN
-                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             )
 
         val root = LinearLayout(this).apply {
@@ -39,7 +35,8 @@ class GameGuideActivity : Activity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(20, 12, 20, 12)
+            minimumHeight = (64 * resources.displayMetrics.density).toInt()
+            setPadding(20, 8, 20, 8)
             setBackgroundColor(Color.rgb(16, 43, 38))
         }
         val back = TextView(this).apply {
@@ -57,8 +54,10 @@ class GameGuideActivity : Activity() {
         val title = TextView(this).apply {
             text = "راهنمای بازی بلدی؟"
             textSize = 18f
+            includeFontPadding = true
             setTextColor(Color.rgb(244, 212, 142))
             gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1
         }
         header.addView(title, LinearLayout.LayoutParams(0, 52, 1f))
         root.addView(header, LinearLayout.LayoutParams(
