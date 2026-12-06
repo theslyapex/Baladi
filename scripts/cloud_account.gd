@@ -586,6 +586,21 @@ func create_meaning_match(opponent_id: String) -> Dictionary:
 		return {"ok": false, "error": "شناسه حریف معتبر نیست."}
 	return await api("meaning_match_create", {"opponent_id": opponent_id})
 
+func start_meaning_turn(match_id: String) -> Dictionary:
+	return await api("meaning_turn_start", {"match_id": match_id})
+
+func get_meaning_turn_state(match_id: String) -> Dictionary:
+	return await api("meaning_turn_state", {"match_id": match_id})
+
+func submit_meaning_answer(match_id: String, question_id: int, option: int) -> Dictionary:
+	if question_id <= 0 or option < 0 or option > 3:
+		return {"ok": false, "error": "پاسخ انتخاب‌شده معتبر نیست."}
+	return await api("meaning_turn_answer", {
+		"match_id": match_id,
+		"question_id": question_id,
+		"option": option
+	})
+
 func sign_out() -> void:
 	await unregister_push_token()
 	await end_session()
