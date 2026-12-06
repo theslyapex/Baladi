@@ -148,6 +148,8 @@ var daily_wheel_busy := false
 var daily_wheel_claimed_today := false
 var chat_poll_busy := false
 var friend_chat_poll_timer: Timer
+var friend_presence_timer: Timer
+var friend_presence_ping_busy := false
 var friend_chat_poll_busy := false
 var friend_chat_friendship_id := ""
 var friend_chat_user_id := ""
@@ -247,6 +249,12 @@ var back_navigation := {
 }
 
 func _ready() -> void:
+	friend_presence_timer = Timer.new()
+	friend_presence_timer.wait_time = 45.0
+	friend_presence_timer.one_shot = false
+	friend_presence_timer.timeout.connect(_ping_friend_presence)
+	add_child(friend_presence_timer)
+	friend_presence_timer.start()
 	if OS.get_name() == "Android" and Engine.has_singleton("BaladiPushNotifications"):
 		push_notifications_plugin = Engine.get_singleton("BaladiPushNotifications")
 		if not push_notifications_plugin.notification_token_received.is_connected(_on_push_notification_token_received):
@@ -10363,3 +10371,11 @@ func _format_chat_timestamp(value: String) -> String:
 	if parsed.is_empty():
 		return ""
 	return "%02d:%02d" % [int(parsed.get("hour", 0)), int(parsed.get("minute", 0))]
+
+
+func _ping_friend_presence() -> void:
+	if friend_presence_ping_busy or not CloudAccount.is_authenticated():
+		return
+	friend_presence_ping_busy = true
+	await CloudAccount.ping_friend_presence()
+	friend_presence_ping_busy = false
