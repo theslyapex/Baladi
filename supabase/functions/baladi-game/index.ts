@@ -457,11 +457,21 @@ Deno.serve(async (req: Request) => {
       const monthlyRows = monthly.data?.leaderboard || [];
       const monthlyIds = monthlyRows.map((item: any) => item.user_id).filter((id: string) => uuid(id));
       const { data: monthlyProfiles, error: monthlyProfilesError } = monthlyIds.length
-        ? await db.from("baladi_game_profiles").select("user_id,xp_total,has_gold_star").in("user_id", monthlyIds)
+        ? await db.from("baladi_game_profiles")
+          .select("user_id,xp_total,has_gold_star,avatar_path,equipped_frame_id,equipped_avatar_id,is_verified,current_level")
+          .in("user_id", monthlyIds)
         : { data: [], error: null };
       if (monthlyProfilesError) throw monthlyProfilesError;
       const monthlyExperience = new Map((monthlyProfiles || []).map((profile: any) => [
-        profile.user_id, { experience_level: Math.min(500, Math.floor(Number(profile.xp_total || 0) / 1000) + 1), has_gold_star: Boolean(profile.has_gold_star) }
+        profile.user_id, {
+          experience_level: Math.min(500, Math.floor(Number(profile.xp_total || 0) / 1000) + 1),
+          has_gold_star: Boolean(profile.has_gold_star),
+          avatar_path: profile.avatar_path || "",
+          equipped_frame_id: profile.equipped_frame_id || "frame_default",
+          equipped_avatar_id: profile.equipped_avatar_id || "",
+          is_verified: Boolean(profile.is_verified),
+          current_level: Number(profile.current_level || 1)
+        }
       ]));
       const monthlyWithLevels = monthlyRows.map((item: any) => ({
         ...item, ...(monthlyExperience.get(item.user_id) || { experience_level: 1, has_gold_star: false })
