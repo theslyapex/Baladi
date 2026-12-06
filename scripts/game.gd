@@ -6305,12 +6305,12 @@ func _show_cosmetic_shop() -> void:
 	for owned in result.get("owned", []):
 		owned_ids[str(owned.get("cosmetic_id", ""))] = true
 	var shop_grid := GridContainer.new()
-	shop_grid.columns = 2
+	# A single full-width column avoids horizontal overflow on narrow Android screens.
+	shop_grid.columns = 1
 	shop_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	shop_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shop_grid.add_theme_constant_override("h_separation", 9)
-	shop_grid.add_theme_constant_override("v_separation", 9)
+	shop_grid.add_theme_constant_override("h_separation", 0)
+	shop_grid.add_theme_constant_override("v_separation", 12)
 	content_box.add_child(shop_grid)
 	for item in result.get("catalog", []):
 		var item_id := str(item.get("id", ""))
@@ -6448,7 +6448,7 @@ func _purchase_gold_name_star() -> void:
 	_apply_cloud_profile(result.get("profile", {}))
 	has_gold_star = true
 	_set_status("ستاره طلایی خریداری شد و کنار نامت در بازی نمایش داده می‌شود.", GREEN)
-	_show_cosmetic_shop()
+	_show_profile()
 
 
 func _purchase_cosmetic(cosmetic_id: String, price_coins: int) -> void:
