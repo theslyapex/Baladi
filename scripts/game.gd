@@ -6972,11 +6972,14 @@ func _show_public_profile(target_user_id: String) -> void:
 		_set_icons8_home_button_icon(meaning_challenge, "icons8_meaning_match", "https://img.icons8.com/3d-fluency/96/brain.png")
 		meaning_challenge.pressed.connect(func(): _start_meaning_match(target_user_id))
 		content_box.add_child(meaning_challenge)
-	var back := _make_button("بازگشت به رتبه‌بندی", PANEL_ALT, CREAM)
+	var back := _make_button("بازگشت به دوستان" if public_profile_return_page == "friends" else "بازگشت", PANEL_ALT, CREAM)
 	back.pressed.connect(_return_from_public_profile)
 	content_box.add_child(back)
 
 func _return_from_public_profile() -> void:
+	if public_profile_return_page == "friend_chat":
+		_show_friend_chat(active_friendship_id, active_friend_id, active_friend_profile)
+		return
 	_navigate_back_to(public_profile_return_page)
 
 func _add_profile_stat(parent: GridContainer, caption: String, value: String, accent: Color) -> void:
@@ -10087,6 +10090,12 @@ func _open_friend_profile(friend_id: String) -> void:
 	public_profile_return_page = "friends"
 	await _show_public_profile(friend_id)
 
+func _open_friend_profile_from_chat(friend_id: String) -> void:
+	if friend_id.is_empty():
+		return
+	public_profile_return_page = "friend_chat"
+	await _show_public_profile(friend_id)
+
 func _send_friend_request_from_profile(target_user_id: String) -> void:
 	var result: Dictionary = await CloudAccount.send_friend_request(target_user_id)
 	if not result.get("ok", false):
@@ -10163,7 +10172,8 @@ func _show_friend_chat(friendship_id: String, friend_id: String, friend_profile:
 	heading_box.add_child(friend_chat_status_label)
 	var profile_button := _make_button("پروفایل", PANEL_ALT, CREAM)
 	profile_button.custom_minimum_size.x = 78
-	profile_button.pressed.connect(_open_friend_profile.bind(active_friend_id))
+	profile_button.pressed.connect(_open_friend_profile_from_chat.bind(active_friend_id))
+	top.add_child(_build_avatar_widget(str(active_friend_profile.get("avatar_path", "")), str(active_friend_profile.get("equipped_frame_id", "frame_default")), 44, str(active_friend_profile.get("equipped_avatar_id", ""))))
 	top.add_child(profile_button)
 
 	var invite_row := HBoxContainer.new()
