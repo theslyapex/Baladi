@@ -584,6 +584,9 @@ func get_public_profile(target_user_id: String) -> Dictionary:
 func get_friends_data() -> Dictionary:
 	return await api("friends_data")
 
+func ping_friend_presence() -> Dictionary:
+	return await api("friend_presence_ping")
+
 func search_friend_by_tag(player_tag: String) -> Dictionary:
 	return await api("friend_search", {"player_tag": player_tag.strip_edges().to_upper()})
 
