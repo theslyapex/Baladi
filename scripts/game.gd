@@ -125,6 +125,8 @@ var equipped_avatar_id := ""
 var has_gold_star := false
 var wins := 0
 var losses := 0
+var meaning_wins := 0
+var meaning_losses := 0
 var chat_unlocked := true
 var chat_poll_timer: Timer
 var chat_messages_box: VBoxContainer
@@ -1669,6 +1671,8 @@ func _apply_cloud_profile(profile: Dictionary) -> void:
 	has_gold_star = bool(profile.get("has_gold_star", has_gold_star))
 	wins = int(profile.get("wins", wins))
 	losses = int(profile.get("losses", losses))
+	meaning_wins = int(profile.get("meaning_wins", meaning_wins))
+	meaning_losses = int(profile.get("meaning_losses", meaning_losses))
 	# Keep legacy profile flags from re-locking the public chat.
 	chat_unlocked = true
 	cloud_current_level = int(profile.get("current_level", cloud_current_level))
@@ -2968,6 +2972,8 @@ func _show_profile() -> void:
 	_add_profile_stat(stats_grid, "موجودی الماس", str(diamonds), TEAL)
 	_add_profile_stat(stats_grid, "برد دونفره", str(wins), GREEN)
 	_add_profile_stat(stats_grid, "باخت دونفره", str(losses), RED)
+	_add_profile_stat(stats_grid, "برد معنی کلمات", str(meaning_wins), TEAL)
+	_add_profile_stat(stats_grid, "باخت معنی کلمات", str(meaning_losses), RED)
 
 	var streak_panel := _panel(Color("#a77a35"))
 	content_box.add_child(streak_panel)
