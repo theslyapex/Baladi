@@ -5913,7 +5913,7 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	chat_input.placeholder_text = "پیامت را برای اعضای گروه بنویس..."
 	chat_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chat_input.size_flags_stretch_ratio = 4.0
-	chat_input.custom_minimum_size = Vector2(220, 56)
+	chat_input.custom_minimum_size = Vector2(0, 48)
 	chat_input.virtual_keyboard_enabled = true
 	chat_input.virtual_keyboard_type = DisplayServer.VIRTUAL_KEYBOARD_TYPE_DEFAULT
 	chat_input.select_all_on_focus = false
@@ -5926,7 +5926,7 @@ func _show_group_chat(group_id: String, group_name: String) -> void:
 	_set_icons8_home_button_icon(send, "icons8_group_chat_send", "https://img.icons8.com/3d-fluency/96/sent.png")
 	send.add_theme_constant_override("icon_max_width", 26)
 	send.size_flags_horizontal = Control.SIZE_SHRINK_END
-	send.custom_minimum_size = Vector2(112, 56)
+	send.custom_minimum_size = Vector2(72, 48)
 	send.pressed.connect(func(): _send_group_chat_message(group_id, chat_input.text.strip_edges()))
 	composer.add_child(send)
 
