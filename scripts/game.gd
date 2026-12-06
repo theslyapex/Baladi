@@ -10278,7 +10278,7 @@ func _open_friend_chat(friendship_id: String, friend_id: String, profile: Dictio
 	composer.add_theme_constant_override("separation", 6)
 	composer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content_box.add_child(composer)
-	chat_input := LineEdit.new()
+	chat_input = LineEdit.new()
 	chat_input.placeholder_text = "پیامت را بنویس..."
 	chat_input.custom_minimum_size.y = 48
 	chat_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
