@@ -10089,9 +10089,15 @@ func _open_friend_chat(friendship_id: String, friend_id: String, profile: Dictio
 	tag.add_theme_color_override("font_color", MUTED)
 	title_stack.add_child(tag)
 	var refresh := _make_button("↻", PANEL_ALT, CREAM)
-	refresh.custom_minimum_size = Vector2(48, 48)
+	refresh.custom_minimum_size = Vector2(36, 36)
+	refresh.size_flags_horizontal = Control.SIZE_SHRINK_END
 	refresh.pressed.connect(_refresh_friend_chat)
 	header.add_child(refresh)
+	var sticker_button := _make_button("☺", Color("#765a31"), GOLD)
+	sticker_button.custom_minimum_size = Vector2(36, 36)
+	sticker_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	sticker_button.pressed.connect(_show_friend_sticker_picker)
+	header.add_child(sticker_button)
 
 	var challenge_row := HBoxContainer.new()
 	challenge_row.add_theme_constant_override("separation", 7)
@@ -10107,17 +10113,13 @@ func _open_friend_chat(friendship_id: String, friend_id: String, profile: Dictio
 	meaning.pressed.connect(func(): _start_meaning_match(friend_chat_user_id))
 	challenge_row.add_child(meaning)
 
-	friend_chat_scroll = ScrollContainer.new()
-	friend_chat_scroll.custom_minimum_size = Vector2(0, 330)
-	friend_chat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	friend_chat_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	friend_chat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	friend_chat_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	content_box.add_child(friend_chat_scroll)
+	# Use the page's main ScrollContainer to prevent nested touch-scroll conflicts.
+	friend_chat_scroll = null
 	friend_chat_messages_box = VBoxContainer.new()
 	friend_chat_messages_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	friend_chat_messages_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	friend_chat_messages_box.add_theme_constant_override("separation", 8)
-	friend_chat_scroll.add_child(friend_chat_messages_box)
+	content_box.add_child(friend_chat_messages_box)
 
 	chat_status_label = Label.new()
 	chat_status_label.text = "پیام‌ها به‌صورت خصوصی بین شما و دوستت نمایش داده می‌شوند."
@@ -10127,12 +10129,9 @@ func _open_friend_chat(friendship_id: String, friend_id: String, profile: Dictio
 	content_box.add_child(chat_status_label)
 	var composer := HBoxContainer.new()
 	composer.add_theme_constant_override("separation", 6)
+	composer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content_box.add_child(composer)
-	var sticker_button := _make_button("☺", Color("#765a31"), GOLD)
-	sticker_button.custom_minimum_size = Vector2(48, 48)
-	sticker_button.pressed.connect(_show_friend_sticker_picker)
-	composer.add_child(sticker_button)
-	chat_input = LineEdit.new()
+	chat_input := LineEdit.new()
 	chat_input.placeholder_text = "پیامت را بنویس..."
 	chat_input.custom_minimum_size.y = 48
 	chat_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -10234,8 +10233,9 @@ func _refresh_friend_chat() -> void:
 	if chat_status_label != null and is_instance_valid(chat_status_label):
 		chat_status_label.text = "گفت‌وگوی خصوصی  ·  %d پیام" % messages.size()
 	await get_tree().process_frame
-	if friend_chat_scroll != null and is_instance_valid(friend_chat_scroll):
-		friend_chat_scroll.scroll_vertical = int(friend_chat_scroll.get_v_scroll_bar().max_value)
+	await get_tree().process_frame
+	if current_page == "friend_chat" and page_content_scroll != null and is_instance_valid(page_content_scroll):
+		page_content_scroll.scroll_vertical = int(page_content_scroll.get_v_scroll_bar().max_value)
 
 func _send_friend_chat_message() -> void:
 	if chat_input == null or not is_instance_valid(chat_input):
@@ -10264,9 +10264,14 @@ func _show_friend_sticker_picker() -> void:
 		return
 	var popup := PopupPanel.new()
 	popup.name = "FriendOwnedStickerPicker"
-	popup.size = Vector2i(340, 460)
+	var viewport_size := get_viewport_rect().size
+	var popup_width := int(clampf(viewport_size.x - 36.0, 280.0, 420.0))
+	var popup_height := int(clampf(viewport_size.y * 0.72, 320.0, 620.0))
+	popup.size = Vector2i(popup_width, popup_height)
 	var shell := VBoxContainer.new()
-	shell.custom_minimum_size = Vector2(320, 430)
+	shell.custom_minimum_size = Vector2(popup_width - 24, popup_height - 24)
+	shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.add_theme_constant_override("separation", 10)
 	popup.add_child(shell)
 	var title := Label.new()
@@ -10276,8 +10281,12 @@ func _show_friend_sticker_picker() -> void:
 	title.add_theme_color_override("font_color", GOLD)
 	shell.add_child(title)
 	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 220)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus = true
 	shell.add_child(scroll)
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -10317,7 +10326,7 @@ func _show_friend_sticker_picker() -> void:
 			continue
 		count += 1
 		var tile := Button.new()
-		tile.custom_minimum_size = Vector2(142, 150)
+		tile.custom_minimum_size = Vector2(132, 142)
 		tile.focus_mode = Control.FOCUS_NONE
 		var tile_style := StyleBoxFlat.new()
 		tile_style.bg_color = Color("#183b34")
@@ -10329,7 +10338,7 @@ func _show_friend_sticker_picker() -> void:
 		tile_body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		tile_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile.add_child(tile_body)
-		var art := _create_sticker_art(sticker_id.trim_prefix("sticker_premium_"), _load_sticker_texture(str(item.get("asset_path", ""))), Vector2(0, 105))
+		var art := _create_sticker_art(sticker_id.trim_prefix("sticker_premium_"), _load_sticker_texture(str(item.get("asset_path", ""))), Vector2(0, 98))
 		art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		tile_body.add_child(art)
 		var label := Label.new()
