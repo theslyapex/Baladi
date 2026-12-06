@@ -474,7 +474,12 @@ Deno.serve(async (req: Request) => {
         .order("wins", { ascending: false })
         .limit(100);
       if (error) throw error;
-      const rows = (data || []).map((item: any, index: number) => ({ rank: index + 1, ...item }));
+      const rows = (data || []).map((item: any, index: number) => ({
+        rank: index + 1,
+        ...item,
+        experience_level: Math.min(500, Math.floor(Number(item.xp_total || 0) / 1000) + 1),
+        has_gold_star: Boolean(item.has_gold_star)
+      }));
       return out({
         ok: true,
         leaderboard: rows,
