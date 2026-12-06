@@ -159,6 +159,75 @@ jobs:
           java -cp /tmp Download "https://raw.githubusercontent.com/aminabedi68/Estedad/master/fonts/variable/Estedad%5Bwght%5D.ttf" assets/fonts/Estedad.ttf
           test -s assets/fonts/Estedad.ttf
 
+      - name: Normalize launcher icon PNG
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/normalize_launcher_icon.gd <<'GDSCRIPT'
+          extends SceneTree
+
+          func _initialize() -> void:
+              var source_path := "res://assets/icons/app_icon.png"
+              var source_bytes := FileAccess.get_file_as_bytes(source_path)
+              if source_bytes.is_empty():
+                  push_error("Launcher icon source is missing or empty.")
+                  quit(1)
+                  return
+
+              var image := Image.new()
+              var error := image.load_jpg_from_buffer(source_bytes)
+              if error != OK:
+                  image = Image.new()
+                  error = image.load_png_from_buffer(source_bytes)
+              if error != OK or image.is_empty():
+                  push_error("Launcher icon is neither a readable JPEG nor PNG.")
+                  quit(1)
+                  return
+
+              print("Launcher icon decoded: ", image.get_width(), "x", image.get_height())
+              image.convert(Image.FORMAT_RGBA8)
+              image.resize(512, 512, Image.INTERPOLATE_LANCZOS)
+              var output_path := ProjectSettings.globalize_path(source_path)
+              error = image.save_png(output_path)
+              if error != OK:
+                  push_error("Could not save normalized launcher PNG: " + str(error))
+                  quit(1)
+                  return
+
+              # Android adaptive icons and Android 12 splash icons crop the foreground.
+              # Keep the complete artwork inside the platform's safe central area.
+              var safe_canvas := Image.create(512, 512, false, Image.FORMAT_RGBA8)
+              safe_canvas.fill(Color(0, 0, 0, 0))
+              var foreground := image.duplicate()
+              foreground.resize(336, 336, Image.INTERPOLATE_LANCZOS)
+              safe_canvas.blit_rect(foreground, Rect2i(0, 0, 336, 336), Vector2i(88, 88))
+              var safe_path := ProjectSettings.globalize_path("res://assets/icons/app_icon_safe.png")
+              error = safe_canvas.save_png(safe_path)
+              if error != OK:
+                  push_error("Could not save adaptive-safe launcher icon: " + str(error))
+                  quit(1)
+                  return
+
+              var check_bytes := FileAccess.get_file_as_bytes(source_path)
+              var check_image := Image.new()
+              error = check_image.load_png_from_buffer(check_bytes)
+              var safe_check := Image.new()
+              var safe_bytes := FileAccess.get_file_as_bytes("res://assets/icons/app_icon_safe.png")
+              var safe_error := safe_check.load_png_from_buffer(safe_bytes)
+              if error != OK or check_image.get_width() != 512 or check_image.get_height() != 512:
+                  push_error("Normalized launcher icon failed PNG/512x512 validation.")
+                  quit(1)
+                  return
+              if safe_error != OK or safe_check.get_width() != 512 or safe_check.get_height() != 512:
+                  push_error("Adaptive-safe launcher icon failed PNG/512x512 validation.")
+                  quit(1)
+                  return
+              print("Launcher icon normalized; adaptive-safe foreground verified at 512x512.")
+              quit(0)
+          GDSCRIPT
+          godot --headless --path . --script /tmp/normalize_launcher_icon.gd
+          echo "Launcher icon is normalized in the build workspace; repository source remains unchanged."
+
       - name: Import project
         run: godot --headless --editor --path . --quit
 
