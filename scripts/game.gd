@@ -448,9 +448,9 @@ func _animate_offer_art(target: TextureRect) -> void:
 func _set_icons8_coin_shop_button_icon(button: Button, cache_name: String, icon_url: String) -> void:
 	if not is_instance_valid(button):
 		return
-	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.expand_icon = false
-	button.add_theme_constant_override("icon_max_width", 28)
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	button.expand_icon = true
+	button.add_theme_constant_override("icon_max_width", 38)
 	var cache_path := "user://%s.png" % cache_name
 	if FileAccess.file_exists(cache_path):
 		var cached_image := Image.new()
@@ -458,16 +458,14 @@ func _set_icons8_coin_shop_button_icon(button: Button, cache_name: String, icon_
 			button.icon = ImageTexture.create_from_image(cached_image)
 			return
 	var request := HTTPRequest.new()
-	request.timeout = 15.0
+	request.timeout = 20.0
 	add_child(request)
 	request.request_completed.connect(func(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray):
 		if response_code == 200 and is_instance_valid(button):
 			var image := Image.new()
-			if image.load_png_from_buffer(body) == OK:
+			if image.load_from_buffer(body) == OK:
 				button.icon = ImageTexture.create_from_image(image)
-				var cache_file := FileAccess.open(cache_path, FileAccess.WRITE)
-				if cache_file != null:
-					cache_file.store_buffer(body)
+				image.save_png(cache_path)
 		request.queue_free()
 	)
 	var request_error := request.request(icon_url)
@@ -3057,9 +3055,9 @@ func _show_experience_level_up(new_level: int) -> void:
 func _set_icons8_home_button_icon(button: Button, cache_name: String, icon_url: String) -> void:
 	if not is_instance_valid(button):
 		return
-	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	button.expand_icon = true
-	button.add_theme_constant_override("icon_max_width", 40)
+	button.add_theme_constant_override("icon_max_width", 42)
 	var cache_path := "user://%s.png" % cache_name
 	if FileAccess.file_exists(cache_path):
 		var cached_image := Image.new()
@@ -3067,16 +3065,14 @@ func _set_icons8_home_button_icon(button: Button, cache_name: String, icon_url: 
 			button.icon = ImageTexture.create_from_image(cached_image)
 			return
 	var request := HTTPRequest.new()
-	request.timeout = 15.0
+	request.timeout = 20.0
 	add_child(request)
 	request.request_completed.connect(func(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray):
 		if response_code == 200 and is_instance_valid(button):
 			var image := Image.new()
-			if image.load_png_from_buffer(body) == OK:
+			if image.load_from_buffer(body) == OK:
 				button.icon = ImageTexture.create_from_image(image)
-				var cache_file := FileAccess.open(cache_path, FileAccess.WRITE)
-				if cache_file != null:
-					cache_file.store_buffer(body)
+				image.save_png(cache_path)
 		request.queue_free()
 	)
 	var request_error := request.request(icon_url)
