@@ -1165,6 +1165,7 @@ func _show_notification_settings() -> void:
 	_add_notification_preference("پیام‌های خصوصی و استیکرها", "private_messages", bool(prefs.get("private_messages", true)))
 	_add_notification_preference("دعوت مسابقهٔ دونفره", "duel_invites", bool(prefs.get("duel_invites", true)))
 	_add_notification_preference("دعوت معنی کلمات", "meaning_match_invites", bool(prefs.get("meaning_match_invites", true)))
+	_add_notification_preference("درخواست‌های بازی گروهی", "group_duel_requests", bool(prefs.get("group_duel_requests", true)))
 	_add_notification_preference("نوبت‌های معنی کلمات", "meaning_turns", bool(prefs.get("meaning_turns", true)))
 	_add_notification_preference("نتیجهٔ مسابقه‌ها", "game_results", bool(prefs.get("game_results", true)))
 	_add_notification_preference("پیام‌های مدیریتی گروه", "group_leadership", bool(prefs.get("group_leadership", true)))
