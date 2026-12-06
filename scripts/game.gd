@@ -2987,11 +2987,6 @@ func _show_profile() -> void:
 	streak_hint.add_theme_color_override("font_color", MUTED)
 	streak_box.add_child(streak_hint)
 
-	if avatar_unlocked:
-		var change_avatar := _make_button("انتخاب یا تغییر عکس پروفایل", Color("#765a31"), CREAM)
-		_set_icons8_home_button_icon(change_avatar, "icons8_profile_change_avatar", "https://img.icons8.com/3d-fluency/96/camera.png")
-		change_avatar.pressed.connect(_pick_avatar_from_gallery)
-		content_box.add_child(change_avatar)
 	var settings_button := _make_button("تنظیمات بازی", Color("#294c43"), GOLD)
 	_set_icons8_home_button_icon(settings_button, "icons8_profile_settings_fluency", "https://img.icons8.com/fluency/96/settings.png")
 	settings_button.pressed.connect(_show_settings)
