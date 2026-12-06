@@ -1763,9 +1763,9 @@ func _show_map() -> void:
 	var meaning_home := _make_button("معنی کلمات رو می‌دونی؟  ·  چالش آنلاین دونفره", Color("#385b75"), CREAM)
 	meaning_home.custom_minimum_size = Vector2(0, 54)
 	meaning_home.add_theme_font_size_override("font_size", 15)
-	_set_icons8_home_button_icon(meaning_home, "icons8_meaning_challenge", "https://img.icons8.com/3d-fluency/96/brain.png")
 	meaning_home.pressed.connect(_show_meaning_matches)
 	content_box.add_child(meaning_home)
+	_set_icons8_home_button_icon(meaning_home, "icons8_meaning_challenge", "https://img.icons8.com/3d-fluency/96/brain.png")
 
 	var diamond_row := HBoxContainer.new()
 	diamond_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1856,10 +1856,10 @@ func _show_map() -> void:
 	var word_treasure_home := _make_button("گنجینه کلمات پیدا شده  ·  ثبت واژه‌ها و دریافت هدایا", Color("#315c55"), CREAM)
 	word_treasure_home.custom_minimum_size = Vector2(0, 54)
 	word_treasure_home.add_theme_font_size_override("font_size", 14)
-	_set_icons8_home_button_icon(word_treasure_home, "icons8_word_treasure_chest", "https://img.icons8.com/3d-fluency/96/book.png")
 	word_treasure_home.add_theme_constant_override("icon_max_width", 48)
 	word_treasure_home.pressed.connect(_show_word_treasure)
 	content_box.add_child(word_treasure_home)
+	_set_icons8_home_button_icon(word_treasure_home, "icons8_word_treasure_chest", "https://img.icons8.com/3d-fluency/96/book.png")
 
 	if CloudAccount.user_id == "20e3df23-9f5a-4d88-8adc-093f75feb5df" and CloudAccount.user_email.to_lower() == "theslyapex@gmail.com":
 		var admin_rewards_home := _make_button("🛡️  مدیریت پاداش‌های سکه", Color("#574b2b"), CREAM)
