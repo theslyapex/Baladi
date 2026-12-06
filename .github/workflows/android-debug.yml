@@ -185,14 +185,7 @@ jobs:
               quit(0)
           GDSCRIPT
           godot --headless --path . --script /tmp/normalize_launcher_icon.gd
-          if ! git -C "$GITHUB_WORKSPACE" diff --quiet -- assets/icons/app_icon.png; then
-            git -C "$GITHUB_WORKSPACE" config user.name "github-actions[bot]"
-            git -C "$GITHUB_WORKSPACE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git -C "$GITHUB_WORKSPACE" add assets/icons/app_icon.png
-            git -C "$GITHUB_WORKSPACE" commit -m "Normalize launcher icon to a real PNG"
-            git -C "$GITHUB_WORKSPACE" pull --rebase origin main
-            git -C "$GITHUB_WORKSPACE" push origin HEAD:main
-          fi
+          echo "Launcher icon is normalized in the build workspace; repository source remains unchanged."
 
       - name: Import project
         run: godot --headless --editor --path . --quit
