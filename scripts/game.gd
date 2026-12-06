@@ -153,6 +153,9 @@ var daily_wheel_claimed_today := false
 var chat_poll_busy := false
 var friend_chat_poll_timer: Timer
 var friend_presence_timer: Timer
+var friend_unread_timer: Timer
+var friend_unread_poll_busy := false
+var friend_unread_badges: Dictionary = {}
 var friend_presence_ping_busy := false
 var friend_chat_poll_busy := false
 var friend_chat_friendship_id := ""
@@ -259,6 +262,12 @@ func _ready() -> void:
 	friend_presence_timer.timeout.connect(_ping_friend_presence)
 	add_child(friend_presence_timer)
 	friend_presence_timer.start()
+	friend_unread_timer = Timer.new()
+	friend_unread_timer.wait_time = 8.0
+	friend_unread_timer.one_shot = false
+	friend_unread_timer.timeout.connect(_refresh_friend_unread_badges)
+	add_child(friend_unread_timer)
+	friend_unread_timer.start()
 	if OS.get_name() == "Android" and Engine.has_singleton("BaladiPushNotifications"):
 		push_notifications_plugin = Engine.get_singleton("BaladiPushNotifications")
 		if not push_notifications_plugin.notification_token_received.is_connected(_on_push_notification_token_received):
@@ -10020,6 +10029,7 @@ func _show_friends(tab: String = "friends") -> void:
 		return
 	friends_active_tab = tab if tab in ["friends", "incoming", "outgoing"] else "friends"
 	current_page = "friends"
+	friend_unread_badges.clear()
 	_clear_content()
 	var heading := Label.new()
 	heading.text = "دوستان"
@@ -10126,6 +10136,52 @@ func _show_friends(tab: String = "friends") -> void:
 	back.pressed.connect(_show_map)
 	content_box.add_child(back)
 
+func _create_friend_unread_badge(unread_count: int) -> PanelContainer:
+	var badge := PanelContainer.new()
+	badge.custom_minimum_size = Vector2(32, 32)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var badge_style := StyleBoxFlat.new()
+	badge_style.bg_color = Color("#e53935")
+	badge_style.set_corner_radius_all(16)
+	badge.add_theme_stylebox_override("panel", badge_style)
+	var count_label := Label.new()
+	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	count_label.add_theme_font_size_override("font_size", 12)
+	count_label.add_theme_color_override("font_color", Color.WHITE)
+	count_label.add_theme_font_override("font", get_theme_default_font())
+	count_label.text = _format_number(unread_count)
+	badge.add_child(count_label)
+	badge.visible = unread_count > 0
+	return badge
+
+
+func _refresh_friend_unread_badges() -> void:
+	if current_page != "friends" or friends_active_tab != "friends" or friend_unread_poll_busy:
+		return
+	if friend_unread_badges.is_empty():
+		return
+	friend_unread_poll_busy = true
+	var result: Dictionary = await CloudAccount.get_friends_data()
+	friend_unread_poll_busy = false
+	if current_page != "friends" or friends_active_tab != "friends" or not result.get("ok", false):
+		return
+	var unread_by_friendship: Dictionary = {}
+	for item in result.get("friends", []):
+		if item is Dictionary:
+			unread_by_friendship[str(item.get("id", ""))] = int(item.get("unread_count", 0))
+	for friendship_id in friend_unread_badges.keys():
+		var badge: PanelContainer = friend_unread_badges[friendship_id]
+		if not is_instance_valid(badge):
+			friend_unread_badges.erase(friendship_id)
+			continue
+		var unread_count := int(unread_by_friendship.get(str(friendship_id), 0))
+		badge.visible = unread_count > 0
+		var count_label := badge.get_child(0) as Label
+		if count_label != null:
+			count_label.text = _format_number(unread_count)
+
+
 func _add_friend_list_card(item: Dictionary, mode: String) -> void:
 	var profile: Dictionary = item.get("profile", {})
 	var friend_id := str(item.get("friend_id", ""))
@@ -10158,6 +10214,10 @@ func _add_friend_list_card(item: Dictionary, mode: String) -> void:
 	detail.add_theme_font_size_override("font_size", 11)
 	detail.add_theme_color_override("font_color", GOLD)
 	info.add_child(detail)
+	if mode == "friends":
+		var unread_badge := _create_friend_unread_badge(int(item.get("unread_count", 0)))
+		identity_row.add_child(unread_badge)
+		friend_unread_badges[friendship_id] = unread_badge
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 6)
 	stack.add_child(actions)
