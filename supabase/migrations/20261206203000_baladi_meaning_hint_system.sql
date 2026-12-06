@@ -191,7 +191,7 @@ begin
         else
           select * into v_question from public.baladi_meaning_questions where id=v_question_id and is_active=true;
           if not found then raise exception 'سؤال مسابقه در دسترس نیست.'; end if;
-          v_correct := p_option = v_question.correct_option or p_option2 = v_question.correct_option;
+          v_correct := (p_option = v_question.correct_option) or coalesce(p_option2 = v_question.correct_option, false);
           v_points := case when v_correct then 1 else 0 end;
           v_answers := v_answers || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
             'question_id',v_question_id,'selected_option',p_option,'selected_option2',p_option2,'is_correct',v_correct,'timed_out',false,'answered_at',pg_catalog.now()));
