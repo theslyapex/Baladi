@@ -1765,12 +1765,45 @@ func _show_map() -> void:
 	_set_icons8_home_button_icon(matchmaking_home, "icons8_battle", "https://img.icons8.com/fluent/96/battle.png")
 	matchmaking_home.pressed.connect(_show_matchmaking)
 	action_row.add_child(matchmaking_home)
-	var meaning_home := _make_button("معنی کلمات رو می‌دونی؟  ·  چالش آنلاین دونفره", Color("#385b75"), CREAM)
-	meaning_home.custom_minimum_size = Vector2(0, 54)
-	meaning_home.add_theme_font_size_override("font_size", 15)
+	var meaning_home := _make_button("⚔  نبرد واژه‌ها\nچالش آنلاین معنی کلمات  ·  دونفره\nوارد میدان شو و مهارتت را ثابت کن", Color("#174b42"), CREAM)
+	meaning_home.custom_minimum_size = Vector2(0, 112)
+	meaning_home.add_theme_font_size_override("font_size", 17)
+	meaning_home.add_theme_constant_override("line_spacing", 5)
+	meaning_home.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meaning_home.clip_text = false
+	var meaning_home_style := StyleBoxFlat.new()
+	meaning_home_style.bg_color = Color("#123c35")
+	meaning_home_style.border_color = Color("#d6b66e")
+	meaning_home_style.set_border_width_all(2)
+	meaning_home_style.set_corner_radius_all(22)
+	meaning_home_style.shadow_color = Color(0.82, 0.62, 0.24, 0.30)
+	meaning_home_style.shadow_size = 13
+	meaning_home_style.shadow_offset = Vector2(0, 5)
+	meaning_home_style.content_margin_left = 18
+	meaning_home_style.content_margin_right = 18
+	meaning_home_style.content_margin_top = 12
+	meaning_home_style.content_margin_bottom = 12
+	meaning_home.add_theme_stylebox_override("normal", meaning_home_style)
+	var meaning_home_hover := meaning_home_style.duplicate()
+	meaning_home_hover.bg_color = Color("#1b584c")
+	meaning_home_hover.border_color = Color("#f3d994")
+	meaning_home_hover.shadow_size = 17
+	meaning_home.add_theme_stylebox_override("hover", meaning_home_hover)
+	var meaning_home_pressed := meaning_home_style.duplicate()
+	meaning_home_pressed.bg_color = Color("#0d302b")
+	meaning_home_pressed.shadow_size = 4
+	meaning_home.add_theme_stylebox_override("pressed", meaning_home_pressed)
 	meaning_home.pressed.connect(_show_meaning_matches)
 	content_box.add_child(meaning_home)
-	_set_icons8_home_button_icon(meaning_home, "icons8_meaning_challenge", "https://img.icons8.com/3d-fluency/96/brain.png")
+	_set_icons8_home_button_icon(meaning_home, "icons8_meaning_challenge", "https://img.icons8.com/3d-fluency/96/trophy.png")
+	var meaning_home_glow := ColorRect.new()
+	meaning_home_glow.color = Color(0.92, 0.75, 0.38, 0.18)
+	meaning_home_glow.custom_minimum_size = Vector2(0, 2)
+	meaning_home_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meaning_home.add_child(meaning_home_glow)
+	var meaning_home_tween := create_tween().set_loops()
+	meaning_home_tween.tween_property(meaning_home, "modulate", Color(1.0, 1.0, 1.0, 0.94), 1.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	meaning_home_tween.tween_property(meaning_home, "modulate", Color(1.0, 1.0, 1.0, 1.0), 1.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 	var diamond_row := HBoxContainer.new()
 	diamond_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -9351,13 +9384,7 @@ func _render_meaning_matches_error(message: String) -> void:
 
 func _render_meaning_matches(matches: Array) -> void:
 	_clear_content()
-	_add_page_heading("مسابقات معنی کلمات", "مسابقه‌های فعال و نتیجهٔ رقابت‌های اخیر")
-	var intro := Label.new()
-	intro.text = "هر مسابقه ۵۰ سؤال یکتا دارد و واژه‌ای در همان مسابقه تکرار نمی‌شود. وضعیت راند و نوبت خودت را اینجا ببین؛ فهرست خودکار تازه می‌شود."
-	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	intro.add_theme_color_override("font_color", MUTED)
-	content_box.add_child(intro)
+	_add_page_heading("میدان نبرد واژه‌ها", "دانشت را به چالش بکش، رقابت کن و در جدول بازیکنان بدرخش")
 
 	var active_matches: Array = []
 	var finished_matches: Array = []
@@ -9369,39 +9396,135 @@ func _render_meaning_matches(matches: Array) -> void:
 		else:
 			finished_matches.append(item)
 
+	var hero := PanelContainer.new()
+	hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var hero_style := StyleBoxFlat.new()
+	hero_style.bg_color = Color("#123b34")
+	hero_style.border_color = Color("#d7b86f")
+	hero_style.set_border_width_all(2)
+	hero_style.set_corner_radius_all(24)
+	hero_style.shadow_color = Color(0.75, 0.56, 0.20, 0.26)
+	hero_style.shadow_size = 14
+	hero_style.shadow_offset = Vector2(0, 5)
+	hero_style.content_margin_left = 16
+	hero_style.content_margin_right = 16
+	hero_style.content_margin_top = 17
+	hero_style.content_margin_bottom = 17
+	hero.add_theme_stylebox_override("panel", hero_style)
+	content_box.add_child(hero)
+
+	var hero_stack := VBoxContainer.new()
+	hero_stack.add_theme_constant_override("separation", 10)
+	hero.add_child(hero_stack)
+
+	var emblem := Label.new()
+	emblem.text = "⚔"
+	emblem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	emblem.add_theme_font_size_override("font_size", 42)
+	emblem.add_theme_color_override("font_color", GOLD)
+	hero_stack.add_child(emblem)
+
+	var hero_title := Label.new()
+	hero_title.text = "آماده‌ای قهرمان واژه‌ها بشی؟"
+	hero_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hero_title.add_theme_font_size_override("font_size", 21)
+	hero_title.add_theme_color_override("font_color", CREAM)
+	hero_stack.add_child(hero_title)
+
+	var hero_desc := Label.new()
+	hero_desc.text = "با یک بازیکن واقعی رقابت کن؛ معنی واژه‌ها را سریع‌تر و دقیق‌تر پیدا کن و امتیازت را بالا ببر."
+	hero_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hero_desc.add_theme_font_size_override("font_size", 13)
+	hero_desc.add_theme_color_override("font_color", MUTED)
+	hero_stack.add_child(hero_desc)
+
+	var feature_row := HBoxContainer.new()
+	feature_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	feature_row.add_theme_constant_override("separation", 7)
+	hero_stack.add_child(feature_row)
+	for feature_text in ["۱۰ راند", "۵۰ سؤال", "رقابت دونفره"]:
+		var feature := Label.new()
+		feature.text = "✦ " + feature_text
+		feature.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		feature.add_theme_font_size_override("font_size", 11)
+		feature.add_theme_color_override("font_color", GOLD)
+		feature.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		feature_row.add_child(feature)
+
+	var invite_button := _make_button("انتخاب حریف از رتبه‌بندی", Color("#9a773c"), Color("#fff5dc"))
+	invite_button.custom_minimum_size.y = 56
+	invite_button.add_theme_font_size_override("font_size", 16)
+	_set_icons8_home_button_icon(invite_button, "icons8_meaning_find_opponent", "https://img.icons8.com/3d-fluency/96/versus.png")
+	invite_button.pressed.connect(_show_leaderboard)
+	hero_stack.add_child(invite_button)
+
+	var active_panel := PanelContainer.new()
+	var active_style := StyleBoxFlat.new()
+	active_style.bg_color = Color("#15352f")
+	active_style.border_color = Color("#4c8f79")
+	active_style.set_border_width_all(1)
+	active_style.set_corner_radius_all(18)
+	active_style.content_margin_left = 13
+	active_style.content_margin_right = 13
+	active_style.content_margin_top = 12
+	active_style.content_margin_bottom = 12
+	active_panel.add_theme_stylebox_override("panel", active_style)
+	content_box.add_child(active_panel)
+	var active_stack := VBoxContainer.new()
+	active_stack.add_theme_constant_override("separation", 7)
+	active_panel.add_child(active_stack)
 	var active_heading := Label.new()
-	active_heading.text = "مسابقات فعال  ·  %s" % _format_number(active_matches.size())
-	active_heading.add_theme_font_size_override("font_size", 19)
+	active_heading.text = "در جریان رقابت  ·  %s" % _format_number(active_matches.size())
+	active_heading.add_theme_font_size_override("font_size", 18)
 	active_heading.add_theme_color_override("font_color", GOLD)
-	content_box.add_child(active_heading)
+	active_stack.add_child(active_heading)
 	if active_matches.is_empty():
 		var empty_active := Label.new()
-		empty_active.text = "در حال حاضر مسابقهٔ فعالی نداری. از پروفایل یک بازیکن، چالش معنی کلمات بفرست."
+		empty_active.text = "هنوز وارد مسابقه‌ای نشده‌ای. از رتبه‌بندی یک حریف انتخاب کن و اولین چالش را آغاز کن."
 		empty_active.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty_active.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_active.add_theme_font_size_override("font_size", 13)
 		empty_active.add_theme_color_override("font_color", MUTED)
-		content_box.add_child(empty_active)
+		active_stack.add_child(empty_active)
 	else:
 		for match_data in active_matches:
 			_add_meaning_match_card(match_data, false)
 
+	var finished_panel := PanelContainer.new()
+	var finished_style := StyleBoxFlat.new()
+	finished_style.bg_color = Color("#142f2b")
+	finished_style.border_color = Color("#397568")
+	finished_style.set_border_width_all(1)
+	finished_style.set_corner_radius_all(18)
+	finished_style.content_margin_left = 13
+	finished_style.content_margin_right = 13
+	finished_style.content_margin_top = 12
+	finished_style.content_margin_bottom = 12
+	finished_panel.add_theme_stylebox_override("panel", finished_style)
+	content_box.add_child(finished_panel)
+	var finished_stack := VBoxContainer.new()
+	finished_stack.add_theme_constant_override("separation", 7)
+	finished_panel.add_child(finished_stack)
 	var finished_heading := Label.new()
-	finished_heading.text = "نتایج اخیر  ·  %s" % _format_number(finished_matches.size())
+	finished_heading.text = "کارنامهٔ رقابت‌ها  ·  %s" % _format_number(finished_matches.size())
 	finished_heading.add_theme_font_size_override("font_size", 18)
 	finished_heading.add_theme_color_override("font_color", TEAL)
-	content_box.add_child(finished_heading)
+	finished_stack.add_child(finished_heading)
 	if finished_matches.is_empty():
 		var empty_finished := Label.new()
-		empty_finished.text = "هنوز مسابقهٔ پایان‌یافته‌ای ثبت نشده است."
+		empty_finished.text = "نتیجه‌ای برای نمایش وجود ندارد. اولین مسابقه‌ات را شروع کن!"
 		empty_finished.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_finished.add_theme_font_size_override("font_size", 13)
 		empty_finished.add_theme_color_override("font_color", MUTED)
-		content_box.add_child(empty_finished)
+		finished_stack.add_child(empty_finished)
 	else:
 		for match_data in finished_matches:
 			_add_meaning_match_card(match_data, true)
 
-	var refresh := _make_button("تازه‌سازی فهرست", PANEL_ALT, CREAM)
-	refresh.custom_minimum_size.y = 52
+	var refresh := _make_button("تازه‌سازی مسابقات", Color("#244c43"), CREAM)
+	refresh.custom_minimum_size.y = 50
 	_set_icons8_home_button_icon(refresh, "icons8_meaning_list_refresh", "https://img.icons8.com/3d-fluency/96/refresh.png")
 	refresh.pressed.connect(func(): _refresh_meaning_matches(true))
 	content_box.add_child(refresh)
