@@ -1331,9 +1331,11 @@ Deno.serve(async (req: Request) => {
       const matchId = String(body?.match_id || "");
       if (!uuid(matchId)) return out({ error: "شناسه مسابقه معتبر نیست." }, 400, origin);
       const option = body?.option === undefined || body?.option === null ? null : Number(body.option);
+      const option2 = body?.option2 === undefined || body?.option2 === null ? null : Number(body.option2);
       const questionId = body?.question_id === undefined || body?.question_id === null ? null : Number(body.question_id);
       if (action === "meaning_turn_answer" &&
-          (!Number.isInteger(questionId) || questionId <= 0 || !Number.isInteger(option) || option < 0 || option > 3)) {
+          (!Number.isInteger(questionId) || questionId <= 0 || !Number.isInteger(option) || option < 0 || option > 3 ||
+           (option2 !== null && (!Number.isInteger(option2) || option2 < 0 || option2 > 3 || option2 === option)))) {
         return out({ error: "پاسخ انتخاب‌شده معتبر نیست." }, 400, origin);
       }
       const turnAction = action === "meaning_turn_start" ? "start" :
@@ -1343,10 +1345,37 @@ Deno.serve(async (req: Request) => {
         p_match_id: matchId,
         p_action: turnAction,
         p_question_id: questionId,
-        p_option: option
+        p_option: option,
+        p_option2: option2
       });
       if (error) return out({ error: error.message || "عملیات نوبت انجام نشد." }, 409, origin);
-      return out({ ok: true, turn: data }, 200, origin);
+      let turn = data;
+      if (data?.status === "completed" || data?.status === "forfeit") {
+        const { data: profile, error: profileError } = await db.from("baladi_game_profiles")
+          .select("coins,diamonds,meaning_wins,meaning_losses,xp_total,experience_level")
+          .eq("user_id", user.id).single();
+        if (profileError) throw profileError;
+        turn = { ...data, profile };
+      }
+      return out({ ok: true, turn }, 200, origin);
+    }
+
+    if (action === "meaning_hint_use") {
+      const matchId = String(body?.match_id || "");
+      const questionId = body?.question_id === undefined || body?.question_id === null ? null : Number(body.question_id);
+      const hintType = String(body?.hint_type || "");
+      if (!uuid(matchId) || !Number.isInteger(questionId) || questionId <= 0 ||
+          !["remove_two", "double", "skip"].includes(hintType)) {
+        return out({ error: "درخواست راهنمای مسابقه معتبر نیست." }, 400, origin);
+      }
+      const { data, error } = await db.rpc("baladi_meaning_use_hint", {
+        p_user_id: user.id,
+        p_match_id: matchId,
+        p_question_id: questionId,
+        p_hint_type: hintType
+      });
+      if (error) return out({ error: error.message || "استفاده از راهنما انجام نشد." }, 409, origin);
+      return out({ ok: true, hint: data }, 200, origin);
     }
 
     if (action === "meaning_match_create") {
