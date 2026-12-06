@@ -9168,7 +9168,7 @@ func _render_meaning_waiting() -> void:
 	waiting_title.add_theme_color_override("font_color", GOLD)
 	waiting_stack.add_child(waiting_title)
 	var waiting_note := Label.new()
-	waiting_note.text = "نوبت تو فعال شده است؛ ۵ سؤال این راند را پاسخ بده." if is_my_turn else "حریف حداکثر ۲ ساعت فرصت دارد وارد نوبت خود شود و به ۵ سؤال پاسخ دهد. پس از پایان نوبت او، نوبت تو در همین صفحه فعال می‌شود."
+	waiting_note.text = "نوبت تو فعال شده است؛ ۵ سؤال این راند را پاسخ بده." if is_my_turn else "اگر حریف هنوز نوبتش را شروع نکرده باشد، حداکثر ۲ ساعت برای ورود فرصت دارد. پس از ورود، برای هر سؤال ۲۰ ثانیه زمان دارد و بعد از پایان نوبتش، نوبت تو در همین صفحه فعال می‌شود."
 	waiting_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	waiting_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	waiting_note.add_theme_color_override("font_color", CREAM)
