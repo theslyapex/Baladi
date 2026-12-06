@@ -9062,23 +9062,53 @@ func _render_meaning_match() -> void:
 	footer_row.add_child(inbox)
 
 func _show_meaning_guide() -> void:
+	# Keep the guide in its own viewport-level layer so it is not affected
+	# by the current page containers or their clipping/scroll transforms.
+	var guide_layer := CanvasLayer.new()
+	guide_layer.name = "MeaningGuideLayer"
+	guide_layer.layer = 100
+	add_child(guide_layer)
+
 	var overlay := ColorRect.new()
-	overlay.color = Color(0.01, 0.04, 0.035, 0.82)
+	overlay.name = "MeaningGuideOverlay"
+	overlay.color = Color(0.01, 0.04, 0.035, 0.86)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.z_index = 190
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(overlay)
+	guide_layer.add_child(overlay)
+
+	# The guide can exceed the available height on smaller phones.
+	# A ScrollContainer keeps the entire card reachable without changing
+	# the viewport scale or leaving the page stuck in a clipped state.
+	var margins := MarginContainer.new()
+	margins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margins.add_theme_constant_override("margin_left", 14)
+	margins.add_theme_constant_override("margin_right", 14)
+	margins.add_theme_constant_override("margin_top", 20)
+	margins.add_theme_constant_override("margin_bottom", 20)
+	overlay.add_child(margins)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	margins.add_child(scroll)
+
 	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.offset_left = 14
-	center.offset_right = -14
-	overlay.add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
+
 	var card := _panel(GOLD)
-	card.custom_minimum_size = Vector2(300, 0)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(0, 0)
 	center.add_child(card)
+
 	var stack := VBoxContainer.new()
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack.add_theme_constant_override("separation", 12)
 	card.add_child(stack)
+
 	var heading := Label.new()
 	heading.text = "راهنمای مسابقهٔ معنی کلمات"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -9086,12 +9116,14 @@ func _show_meaning_guide() -> void:
 	heading.add_theme_font_size_override("font_size", 19)
 	heading.add_theme_color_override("font_color", GOLD)
 	stack.add_child(heading)
+
 	var intro := Label.new()
 	intro.text = "در هر راند، هر دو بازیکن به ۵ سؤال یکسان پاسخ می‌دهند. برای هر سؤال ۲۰ ثانیه فرصت داری."
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	intro.add_theme_color_override("font_color", CREAM)
 	stack.add_child(intro)
+
 	var hints := [
 		["حذف دو گزینه", "۱۵۰ سکه · دو گزینهٔ نادرست حذف می‌شوند و از میان دو گزینهٔ باقی‌مانده پاسخ می‌دهی.", "https://img.icons8.com/3d-fluency/96/eraser.png"],
 		["انتخاب دو گزینه", "۲۵۰ سکه · می‌توانی دو گزینه را انتخاب کنی؛ اگر یکی درست باشد امتیاز سؤال را می‌گیری.", "https://img.icons8.com/3d-fluency/96/checked-checkbox.png"],
@@ -9101,26 +9133,31 @@ func _show_meaning_guide() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 9)
 		stack.add_child(row)
+
 		var art := TextureRect.new()
 		art.custom_minimum_size = Vector2(42, 42)
 		art.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		row.add_child(art)
 		_set_icons8_texture_rect_icon(art, "icons8_meaning_hint_%d" % i, str(hints[i][2]))
+
 		var detail := Label.new()
 		detail.text = "%s\n%s" % [str(hints[i][0]), str(hints[i][1])]
 		detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		detail.add_theme_color_override("font_color", CREAM)
 		row.add_child(detail)
+
 	var note := Label.new()
 	note.text = "مهلت دو ساعتهٔ ورود به نوبت و ثبت امتیازها توسط سرور کنترل می‌شود."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.add_theme_color_override("font_color", MUTED)
 	stack.add_child(note)
+
 	var close := _make_button("متوجه شدم", Color("#287c68"), CREAM)
-	close.pressed.connect(overlay.queue_free)
+	close.custom_minimum_size.y = 50
+	close.pressed.connect(guide_layer.queue_free)
 	stack.add_child(close)
 
 
