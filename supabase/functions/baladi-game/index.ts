@@ -1265,13 +1265,25 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "meaning_matches_list") {
-      const { data: matches, error: matchesError } = await db.from("baladi_meaning_matches")
-        .select("id,player_one,player_two,status,current_round,active_player_id,turn_deadline_at,player_one_score,player_two_score,player_one_missed_turns,player_two_missed_turns,winner_ids,created_at,completed_at")
-        .or(`player_one.eq.${user.id},player_two.eq.${user.id}`)
-        .order("created_at", { ascending: false })
-        .limit(50);
-      if (matchesError) throw matchesError;
-      const matchRows = matches || [];
+      const matchSelect = "id,player_one,player_two,status,current_round,active_player_id,turn_deadline_at,player_one_score,player_two_score,player_one_missed_turns,player_two_missed_turns,winner_ids,created_at,completed_at";
+      const participantFilter = `player_one.eq.${user.id},player_two.eq.${user.id}`;
+      const [{ data: activeMatches, error: activeMatchesError }, { data: finishedMatches, error: finishedMatchesError }] = await Promise.all([
+        db.from("baladi_meaning_matches")
+          .select(matchSelect)
+          .or(participantFilter)
+          .eq("status", "active")
+          .order("created_at", { ascending: false })
+          .limit(10),
+        db.from("baladi_meaning_matches")
+          .select(matchSelect)
+          .or(participantFilter)
+          .in("status", ["completed", "forfeit"])
+          .order("created_at", { ascending: false })
+          .limit(20)
+      ]);
+      if (activeMatchesError) throw activeMatchesError;
+      if (finishedMatchesError) throw finishedMatchesError;
+      const matchRows = [...(activeMatches || []), ...(finishedMatches || [])];
       if (matchRows.length === 0) return out({ ok: true, matches: [] }, 200, origin);
 
       const matchIds = matchRows.map((match: any) => match.id);
