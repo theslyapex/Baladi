@@ -37,8 +37,7 @@ var current_proverb: Dictionary = {}
 var current_letter_pool: Array[String] = []
 var hint_visible := false
 var showing_level_map := true
-var cloud_sync_in_progress := false
-var cloud_sync_pending := false
+var cloud_progress_verified := false
 var coin_balance_label: Label
 var proverb_hint_button: Button
 var proverb_hint_in_progress := false
@@ -58,8 +57,8 @@ func _ready() -> void:
 	_load_proverbs()
 	_load_progress()
 	_build_shell()
+	await _sync_progress_from_cloud()
 	_show_level_map()
-	_sync_progress_from_cloud()
 
 func _load_proverbs() -> void:
 	if not FileAccess.file_exists(DATA_PATH):
@@ -112,6 +111,7 @@ func _sync_progress_from_cloud() -> void:
 	if not result.get("ok", false):
 		push_warning("Proverb cloud progress could not be loaded: " + str(result.get("error", "unknown error")))
 		return
+	cloud_progress_verified = true
 	var changed := _merge_completed_levels(result.get("completed_levels", []))
 	if changed:
 		_save_progress()
@@ -354,8 +354,10 @@ func _show_level_map() -> void:
 			stage.text = "%02d" % level_id
 			stage.add_theme_font_size_override("font_size", 14)
 			stage.add_theme_color_override("font_color", GOLD if is_done else CREAM)
-			stage.disabled = is_done
-			if is_done:
+			stage.disabled = is_done or not cloud_progress_verified
+			if not cloud_progress_verified:
+				stage.tooltip_text = "برای دریافت وضعیت تکمیل مراحل، اتصال اینترنت را بررسی کن"
+			elif is_done:
 				stage.tooltip_text = "این ضرب‌المثل را قبلاً پیدا کرده‌ای"
 				_set_icon(stage, "icons8_proverb_completed_medal", "https://img.icons8.com/3d-fluency/96/medal.png", 25)
 				stage.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -370,7 +372,7 @@ func _show_level_map() -> void:
 			var stage_hover := stage_style.duplicate()
 			stage_hover.bg_color = stage_style.bg_color.lightened(0.12)
 			stage.add_theme_stylebox_override("hover", stage_hover)
-			if not is_done:
+			if not is_done and cloud_progress_verified:
 				stage.pressed.connect(_show_puzzle.bind(level_id))
 			chapter_grid.add_child(stage)
 
@@ -422,6 +424,8 @@ func _clean_proverb(text_value: String) -> String:
 	return text_value.replace("‌", "").strip_edges()
 
 func _show_puzzle(level_id: int) -> void:
+	if not cloud_progress_verified:
+		return
 	if level_id < 1 or level_id > proverbs.size() or completed_levels.has(level_id):
 		return
 	showing_level_map = false
