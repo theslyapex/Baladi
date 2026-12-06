@@ -575,6 +575,34 @@ func unregister_push_token() -> Dictionary:
 func fetch_admin_notifications() -> Dictionary:
 	return await api("notifications_inbox")
 
+func get_friends_data() -> Dictionary:
+	return await api("friends_data")
+
+func search_friend_by_tag(player_tag: String) -> Dictionary:
+	return await api("friend_search", {"player_tag": player_tag.strip_edges().to_upper()})
+
+func send_friend_request(target_id: String) -> Dictionary:
+	return await api("friend_request_send", {"target_id": target_id})
+
+func respond_friend_request(friendship_id: String, accept: bool) -> Dictionary:
+	return await api("friend_request_respond", {"friendship_id": friendship_id, "accept": accept})
+
+func remove_friend(friendship_id: String) -> Dictionary:
+	return await api("friend_remove", {"friendship_id": friendship_id})
+
+func get_friend_messages(friendship_id: String) -> Dictionary:
+	return await api("friend_messages_list", {"friendship_id": friendship_id})
+
+func send_friend_message(friendship_id: String, body: String = "", sticker_id: String = "") -> Dictionary:
+	return await api("friend_message_send", {
+		"friendship_id": friendship_id,
+		"body": body,
+		"sticker_id": sticker_id
+	})
+
+func ping_friend_presence() -> Dictionary:
+	return await api("friend_presence_ping")
+
 func get_leaderboard() -> Dictionary:
 	return await api("leaderboard")
 
