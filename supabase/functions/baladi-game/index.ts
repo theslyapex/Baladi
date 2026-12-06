@@ -1267,7 +1267,13 @@ Deno.serve(async (req: Request) => {
     if (action === "meaning_matches_list") {
       const matchSelect = "id,player_one,player_two,status,current_round,active_player_id,turn_deadline_at,player_one_score,player_two_score,player_one_missed_turns,player_two_missed_turns,winner_ids,created_at,completed_at";
       const participantFilter = `player_one.eq.${user.id},player_two.eq.${user.id}`;
-      const [{ data: activeMatches, error: activeMatchesError }, { data: finishedMatches, error: finishedMatchesError }] = await Promise.all([
+      const [{ data: pendingMatches, error: pendingMatchesError }, { data: activeMatches, error: activeMatchesError }, { data: finishedMatches, error: finishedMatchesError }] = await Promise.all([
+        db.from("baladi_meaning_matches")
+          .select(matchSelect)
+          .or(participantFilter)
+          .eq("status", "pending")
+          .order("created_at", { ascending: false })
+          .limit(20),
         db.from("baladi_meaning_matches")
           .select(matchSelect)
           .or(participantFilter)
@@ -1277,13 +1283,14 @@ Deno.serve(async (req: Request) => {
         db.from("baladi_meaning_matches")
           .select(matchSelect)
           .or(participantFilter)
-          .in("status", ["completed", "forfeit"])
+          .in("status", ["completed", "forfeit", "declined", "expired"])
           .order("created_at", { ascending: false })
           .limit(20)
       ]);
+      if (pendingMatchesError) throw pendingMatchesError;
       if (activeMatchesError) throw activeMatchesError;
       if (finishedMatchesError) throw finishedMatchesError;
-      const matchRows = [...(activeMatches || []), ...(finishedMatches || [])];
+      const matchRows = [...(pendingMatches || []), ...(activeMatches || []), ...(finishedMatches || [])];
       if (matchRows.length === 0) return out({ ok: true, matches: [] }, 200, origin);
 
       const matchIds = matchRows.map((match: any) => match.id);
@@ -1378,19 +1385,34 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, hint: data }, 200, origin);
     }
 
-    if (action === "meaning_match_create") {
+    if (action === "meaning_match_invite" || action === "meaning_match_create") {
       const opponentId = String(body?.opponent_id || "");
       if (!uuid(opponentId) || opponentId === user.id) {
         return out({ error: "شناسه حریف معتبر نیست." }, 400, origin);
       }
-      const { data, error } = await db.rpc("baladi_meaning_create_match", {
+      const { data, error } = await db.rpc("baladi_meaning_send_invite", {
         p_user_id: user.id,
         p_opponent_id: opponentId
       });
       if (error) {
-        return out({ error: error.message || "ساخت مسابقه انجام نشد." }, 409, origin);
+        return out({ error: error.message || "ارسال درخواست بازی انجام نشد." }, 409, origin);
       }
       return out({ ok: true, match: data }, 201, origin);
+    }
+
+    if (action === "meaning_match_invite_accept" || action === "meaning_match_invite_decline") {
+      const matchId = String(body?.match_id || "");
+      if (!uuid(matchId)) return out({ error: "شناسه درخواست معتبر نیست." }, 400, origin);
+      const rpcName = action === "meaning_match_invite_accept"
+        ? "baladi_meaning_accept_invite"
+        : "baladi_meaning_decline_invite";
+      const { data, error } = await db.rpc(rpcName, {
+        p_user_id: user.id,
+        p_match_id: matchId
+      });
+      if (error) return out({ error: error.message || "پاسخ به درخواست بازی انجام نشد." }, 409, origin);
+      if (data?.ok === false) return out({ ok: false, error: data.error || "این درخواست دیگر معتبر نیست." }, 409, origin);
+      return out({ ok: true, match: data }, 200, origin);
     }
 
     return out({ error: "عملیات ناشناخته است." }, 400, origin);

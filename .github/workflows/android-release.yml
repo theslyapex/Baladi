@@ -3,11 +3,13 @@ name: Build Android Release APK
 on:
   workflow_dispatch:
   push:
-    branches: [iap-bazaar-328]
+    branches: [iap-bazaar-328, feature/meaning-duel-redesign]
     paths:
       - '**.gd'
       - '**.kt'
       - '**.kts'
+      - '**.ts'
+      - '**.sql'
       - '**.xml'
       - '**.gradle'
       - 'gradle.properties'
@@ -159,6 +161,75 @@ jobs:
           java -cp /tmp Download "https://raw.githubusercontent.com/aminabedi68/Estedad/master/fonts/variable/Estedad%5Bwght%5D.ttf" assets/fonts/Estedad.ttf
           test -s assets/fonts/Estedad.ttf
 
+      - name: Normalize launcher icon PNG
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/normalize_launcher_icon.gd <<'GDSCRIPT'
+          extends SceneTree
+
+          func _initialize() -> void:
+              var source_path := "res://assets/icons/app_icon.png"
+              var source_bytes := FileAccess.get_file_as_bytes(source_path)
+              if source_bytes.is_empty():
+                  push_error("Launcher icon source is missing or empty.")
+                  quit(1)
+                  return
+
+              var image := Image.new()
+              var error := image.load_jpg_from_buffer(source_bytes)
+              if error != OK:
+                  image = Image.new()
+                  error = image.load_png_from_buffer(source_bytes)
+              if error != OK or image.is_empty():
+                  push_error("Launcher icon is neither a readable JPEG nor PNG.")
+                  quit(1)
+                  return
+
+              print("Launcher icon decoded: ", image.get_width(), "x", image.get_height())
+              image.convert(Image.FORMAT_RGBA8)
+              image.resize(512, 512, Image.INTERPOLATE_LANCZOS)
+              var output_path := ProjectSettings.globalize_path(source_path)
+              error = image.save_png(output_path)
+              if error != OK:
+                  push_error("Could not save normalized launcher PNG: " + str(error))
+                  quit(1)
+                  return
+
+              # Android adaptive icons and Android 12 splash icons crop the foreground.
+              # Keep the complete artwork inside the platform's safe central area.
+              var safe_canvas := Image.create(512, 512, false, Image.FORMAT_RGBA8)
+              safe_canvas.fill(Color(0, 0, 0, 0))
+              var foreground := image.duplicate()
+              foreground.resize(336, 336, Image.INTERPOLATE_LANCZOS)
+              safe_canvas.blit_rect(foreground, Rect2i(0, 0, 336, 336), Vector2i(88, 88))
+              var safe_path := ProjectSettings.globalize_path("res://assets/icons/app_icon_safe.png")
+              error = safe_canvas.save_png(safe_path)
+              if error != OK:
+                  push_error("Could not save adaptive-safe launcher icon: " + str(error))
+                  quit(1)
+                  return
+
+              var check_bytes := FileAccess.get_file_as_bytes(source_path)
+              var check_image := Image.new()
+              error = check_image.load_png_from_buffer(check_bytes)
+              var safe_check := Image.new()
+              var safe_bytes := FileAccess.get_file_as_bytes("res://assets/icons/app_icon_safe.png")
+              var safe_error := safe_check.load_png_from_buffer(safe_bytes)
+              if error != OK or check_image.get_width() != 512 or check_image.get_height() != 512:
+                  push_error("Normalized launcher icon failed PNG/512x512 validation.")
+                  quit(1)
+                  return
+              if safe_error != OK or safe_check.get_width() != 512 or safe_check.get_height() != 512:
+                  push_error("Adaptive-safe launcher icon failed PNG/512x512 validation.")
+                  quit(1)
+                  return
+              print("Launcher icon normalized; adaptive-safe foreground verified at 512x512.")
+              quit(0)
+          GDSCRIPT
+          godot --headless --path . --script /tmp/normalize_launcher_icon.gd
+          echo "Launcher icon is normalized in the build workspace; repository source remains unchanged."
+
       - name: Import project
         run: godot --headless --editor --path . --quit
 
@@ -182,41 +253,41 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_CODE=329
+          VERSION_CODE=332
           sed -i "s#^version/code=.*#version/code=${VERSION_CODE}#" export_presets.cfg
-          sed -i 's#^version/name=.*#version/name="1.0.1"#' export_presets.cfg
-          godot --headless --path . --install-android-build-template --export-release "Android" build/baladi-1.0.1-release.apk
-          test -s build/baladi-1.0.1-release.apk
+          sed -i 's#^version/name=.*#version/name="1.0.4"#' export_presets.cfg
+          godot --headless --path . --install-android-build-template --export-release "Android" build/baladi-1.0.4-release.apk
+          test -s build/baladi-1.0.4-release.apk
           SDK_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          "$SDK_BUILD_TOOLS/aapt" dump badging build/baladi-1.0.1-release.apk | tee /tmp/baladi-badging.txt
-          grep -Fq "package: name='ir.alishams.baladi' versionCode='329' versionName='1.0.1'" /tmp/baladi-badging.txt
-          "$SDK_BUILD_TOOLS/aapt" dump permissions build/baladi-1.0.1-release.apk | tee /tmp/baladi-permissions.txt
+          "$SDK_BUILD_TOOLS/aapt" dump badging build/baladi-1.0.4-release.apk | tee /tmp/baladi-badging.txt
+          grep -Fq "package: name='ir.alishams.baladi' versionCode='332' versionName='1.0.4'" /tmp/baladi-badging.txt
+          "$SDK_BUILD_TOOLS/aapt" dump permissions build/baladi-1.0.4-release.apk | tee /tmp/baladi-permissions.txt
           grep -q 'android.permission.INTERNET' /tmp/baladi-permissions.txt
-          "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs build/baladi-1.0.1-release.apk
+          "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs build/baladi-1.0.4-release.apk
 
       - name: Upload signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: baladi-1.0.1-bazaar-release
-          path: build/baladi-1.0.1-release.apk
+          name: baladi-1.0.4-bazaar-release
+          path: build/baladi-1.0.4-release.apk
           if-no-files-found: error
 
       - name: Export Bazaar-signed compatibility APK using working Debug template
         shell: bash
         run: |
           set -euo pipefail
-          sed -i 's#^version/code=.*#version/code=330#' export_presets.cfg
-          sed -i 's#^version/name=.*#version/name="1.0.2"#' export_presets.cfg
-          godot --headless --path . --install-android-build-template --export-debug "Android" build/baladi-1.0.2-compatibility.apk
-          test -s build/baladi-1.0.2-compatibility.apk
+          sed -i 's#^version/code=.*#version/code=332#' export_presets.cfg
+          sed -i 's#^version/name=.*#version/name="1.0.4"#' export_presets.cfg
+          godot --headless --path . --install-android-build-template --export-debug "Android" build/baladi-1.0.4-bazaar-signed-compatibility.apk
+          test -s build/baladi-1.0.4-bazaar-signed-compatibility.apk
           SDK_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          "$SDK_BUILD_TOOLS/aapt" dump badging build/baladi-1.0.2-compatibility.apk | tee /tmp/baladi-compatibility-badging.txt
-          grep -Fq "package: name='ir.alishams.baladi' versionCode='330' versionName='1.0.2'" /tmp/baladi-compatibility-badging.txt
-          "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs build/baladi-1.0.2-compatibility.apk
+          "$SDK_BUILD_TOOLS/aapt" dump badging build/baladi-1.0.4-bazaar-signed-compatibility.apk | tee /tmp/baladi-compatibility-badging.txt
+          grep -Fq "package: name='ir.alishams.baladi' versionCode='332' versionName='1.0.4'" /tmp/baladi-compatibility-badging.txt
+          "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs build/baladi-1.0.4-bazaar-signed-compatibility.apk
 
       - name: Upload Bazaar-signed compatibility APK
         uses: actions/upload-artifact@v4
         with:
-          name: baladi-1.0.2-bazaar-signed-debug-template
-          path: build/baladi-1.0.2-compatibility.apk
+          name: baladi-1.0.4-bazaar-signed-debug-template
+          path: build/baladi-1.0.4-bazaar-signed-compatibility.apk
           if-no-files-found: error
