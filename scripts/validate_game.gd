@@ -12,6 +12,13 @@ func _initialize() -> void:
 			push_error("GDScript failed to load: " + path)
 			quit(1)
 			return
+	var safe_icon := Image.new()
+	var safe_icon_error := safe_icon.load("res://assets/icons/app_icon_safe.png")
+	if safe_icon_error != OK or safe_icon.get_width() != 512 or safe_icon.get_height() != 512:
+		push_error("Adaptive-safe Android launcher icon is missing or invalid.")
+		quit(1)
+		return
+
 	var bundle_file := FileAccess.open("res://assets/stickers/premium_stickers.json", FileAccess.READ)
 	if bundle_file == null:
 		push_error("Premium sticker catalog is missing.")
