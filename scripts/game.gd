@@ -184,6 +184,11 @@ var meaning_timer_label: Label
 var meaning_list_poll_ticks := 0
 var meaning_list_loading := false
 var meaning_list_render_key := ""
+var meaning_hint_busy := false
+var meaning_hint_question_id := 0
+var meaning_visible_option_indexes: Array = [0, 1, 2, 3]
+var meaning_double_choice_active := false
+var meaning_double_first_option := -1
 var crop_source_image: Image
 var crop_viewport: Control
 var crop_texture_rect: TextureRect
@@ -8891,7 +8896,9 @@ func _refresh_meaning_match(force_render: bool = false) -> void:
 		_render_meaning_match_error("پاسخ وضعیت مسابقه معتبر نیست.")
 		return
 	meaning_match_state = state_value
-	_apply_cloud_profile(meaning_match_state)
+	var current_profile: Variant = meaning_match_state.get("profile", meaning_match_state)
+	if current_profile is Dictionary:
+		_apply_cloud_profile(current_profile)
 	if str(meaning_match_state.get("status", "")) == "active" and str(meaning_match_state.get("active_player_id", "")) == CloudAccount.user_id and str(meaning_match_state.get("turn_status", "")) == "waiting":
 		var start_result: Dictionary = await CloudAccount.start_meaning_turn(meaning_match_id)
 		if start_result.get("ok", false):
@@ -9087,6 +9094,12 @@ func _render_meaning_question(question: Dictionary) -> void:
 	question_no.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	question_no.add_theme_color_override("font_color", MUTED)
 	content_box.add_child(question_no)
+	var question_id := int(question.get("id", 0))
+	if meaning_hint_question_id != question_id:
+		meaning_hint_question_id = question_id
+		meaning_visible_option_indexes = [0, 1, 2, 3]
+		meaning_double_choice_active = false
+		meaning_double_first_option = -1
 	var options_value: Variant = question.get("options", [])
 	if not options_value is Array or options_value.size() != 4:
 		var invalid := Label.new()
@@ -9094,14 +9107,50 @@ func _render_meaning_question(question: Dictionary) -> void:
 		invalid.add_theme_color_override("font_color", RED)
 		content_box.add_child(invalid)
 		return
-	for i in range(4):
-		var option_index := i
-		var option_button := _make_button("%d  ·  %s" % [option_index + 1, str(options_value[option_index])], Color("#1d4b41"), CREAM)
+	for option_value in meaning_visible_option_indexes:
+		var option_index := int(option_value)
+		if option_index < 0 or option_index > 3:
+			continue
+		var option_text := "%d  ·  %s" % [option_index + 1, str(options_value[option_index])]
+		if meaning_double_choice_active and option_index == meaning_double_first_option:
+			option_text = "✓  " + option_text
+		var option_button := _make_button(option_text, Color("#1d4b41"), CREAM)
 		option_button.custom_minimum_size.y = 58
 		option_button.add_theme_font_size_override("font_size", 16)
-		option_button.disabled = meaning_answer_busy or meaning_question_remaining <= 0
-		option_button.pressed.connect(func(): _submit_meaning_answer(int(question.get("id", 0)), option_index))
+		option_button.disabled = meaning_answer_busy or meaning_hint_busy or meaning_question_remaining <= 0
+		if meaning_double_choice_active:
+			option_button.pressed.connect(_select_meaning_double_option.bind(question_id, option_index))
+		else:
+			option_button.pressed.connect(_submit_meaning_answer.bind(question_id, option_index))
 		content_box.add_child(option_button)
+	if meaning_double_choice_active:
+		var double_note := Label.new()
+		double_note.text = "دو گزینه را انتخاب کن. انتخاب اول: %s" % (str(options_value[meaning_double_first_option]) if meaning_double_first_option >= 0 else "هنوز انتخاب نشده")
+		double_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		double_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		double_note.add_theme_color_override("font_color", GOLD)
+		content_box.add_child(double_note)
+	var hint_heading := Label.new()
+	hint_heading.text = "راهنماهای کمکی"
+	hint_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_heading.add_theme_color_override("font_color", GOLD)
+	hint_heading.add_theme_font_size_override("font_size", 16)
+	content_box.add_child(hint_heading)
+	var hint_remove := _make_button("حذف دو گزینه  ·  ۱۵۰ سکه", Color("#315c55"), CREAM)
+	_set_icons8_home_button_icon(hint_remove, "icons8_meaning_hint_remove_action", "https://img.icons8.com/3d-fluency/96/eraser.png")
+	hint_remove.disabled = meaning_hint_busy or meaning_answer_busy or meaning_visible_option_indexes.size() == 2
+	hint_remove.pressed.connect(_use_meaning_hint.bind(question_id, "remove_two"))
+	content_box.add_child(hint_remove)
+	var hint_double := _make_button("انتخاب دو گزینه  ·  ۲۵۰ سکه", Color("#315c55"), CREAM)
+	_set_icons8_home_button_icon(hint_double, "icons8_meaning_hint_double_action", "https://img.icons8.com/3d-fluency/96/checked-checkbox.png")
+	hint_double.disabled = meaning_hint_busy or meaning_answer_busy or meaning_double_choice_active
+	hint_double.pressed.connect(_use_meaning_hint.bind(question_id, "double"))
+	content_box.add_child(hint_double)
+	var hint_skip := _make_button("عبور از سؤال  ·  ۱ الماس", Color("#57462a"), CREAM)
+	_set_icons8_home_button_icon(hint_skip, "icons8_meaning_hint_skip_action", "https://img.icons8.com/3d-fluency/96/diamond.png")
+	hint_skip.disabled = meaning_hint_busy or meaning_answer_busy
+	hint_skip.pressed.connect(_use_meaning_hint.bind(question_id, "skip"))
+	content_box.add_child(hint_skip)
 
 
 func _render_meaning_waiting() -> void:
@@ -9132,14 +9181,53 @@ func _render_meaning_waiting() -> void:
 	waiting_stack.add_child(deadline)
 
 
-func _submit_meaning_answer(question_id: int, option_index: int) -> void:
-	if meaning_answer_busy or question_id <= 0 or option_index < 0 or option_index > 3:
+func _select_meaning_double_option(question_id: int, option_index: int) -> void:
+	if not meaning_double_choice_active or meaning_answer_busy or option_index < 0 or option_index > 3:
+		return
+	if meaning_double_first_option < 0:
+		meaning_double_first_option = option_index
+		_render_meaning_match()
+		return
+	if meaning_double_first_option == option_index:
+		return
+	await _submit_meaning_answer(question_id, meaning_double_first_option, option_index)
+
+
+func _use_meaning_hint(question_id: int, hint_type: String) -> void:
+	if meaning_hint_busy or meaning_answer_busy or question_id <= 0:
+		return
+	meaning_hint_busy = true
+	var result: Dictionary = await CloudAccount.use_meaning_hint(meaning_match_id, question_id, hint_type)
+	meaning_hint_busy = false
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "استفاده از راهنما انجام نشد.")), RED)
+		return
+	var hint_value: Variant = result.get("hint", {})
+	if not hint_value is Dictionary:
+		return
+	coins = int(hint_value.get("coins", coins))
+	diamonds = int(hint_value.get("diamonds", diamonds))
+	if hint_type == "remove_two":
+		var allowed: Variant = hint_value.get("available_option_indexes", [0, 1])
+		if allowed is Array and allowed.size() == 2:
+			meaning_visible_option_indexes = allowed.duplicate()
+		_render_meaning_match()
+	elif hint_type == "double":
+		meaning_double_choice_active = true
+		meaning_double_first_option = -1
+		_render_meaning_match()
+	elif hint_type == "skip":
+		await _submit_meaning_answer(question_id, int(hint_value.get("correct_option", -1)))
+
+
+func _submit_meaning_answer(question_id: int, option_index: int, option2: int = -1) -> void:
+	if meaning_answer_busy or question_id <= 0 or option_index < 0 or option_index > 3 or (option2 >= 0 and (option2 > 3 or option2 == option_index)):
 		return
 	meaning_answer_busy = true
 	for child in content_box.get_children():
 		if child is Button and child.text.contains("  ·  "):
 			child.disabled = true
-	var result: Dictionary = await CloudAccount.submit_meaning_answer(meaning_match_id, question_id, option_index)
+	var result: Dictionary = await CloudAccount.submit_meaning_answer(meaning_match_id, question_id, option_index, option2)
 	meaning_answer_busy = false
 	if not result.get("ok", false):
 		_set_status(str(result.get("error", "ثبت پاسخ انجام نشد.")), RED)
@@ -9148,7 +9236,11 @@ func _submit_meaning_answer(question_id: int, option_index: int) -> void:
 	var state_value: Variant = result.get("turn", {})
 	if state_value is Dictionary:
 		meaning_match_state = state_value
-		_apply_cloud_profile(meaning_match_state)
+		var current_profile: Variant = meaning_match_state.get("profile", meaning_match_state)
+		if current_profile is Dictionary:
+			_apply_cloud_profile(current_profile)
+		meaning_double_choice_active = false
+		meaning_double_first_option = -1
 		meaning_last_render_key = ""
 		meaning_question_remaining = 20
 		_render_meaning_match()
