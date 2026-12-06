@@ -8850,8 +8850,8 @@ func _meaning_match_tick() -> void:
 	if current_page != "meaning_match" or meaning_match_id.is_empty() or meaning_poll_busy:
 		return
 	meaning_poll_ticks += 1
-	var question: Dictionary = meaning_match_state.get("question", {})
-	if str(meaning_match_state.get("turn_status", "")) == "active" and not question.is_empty():
+	var question_value: Variant = meaning_match_state.get("question", null)
+	if str(meaning_match_state.get("turn_status", "")) == "active" and question_value is Dictionary and not question_value.is_empty():
 		meaning_question_remaining = maxi(0, meaning_question_remaining - 1)
 		if is_instance_valid(meaning_timer_label):
 			meaning_timer_label.text = "زمان پاسخ: %d ثانیه" % meaning_question_remaining
@@ -8889,11 +8889,13 @@ func _refresh_meaning_match(force_render: bool = false) -> void:
 			# The server remains authoritative if the turn deadline has elapsed.
 			if force_render:
 				meaning_match_state["ui_notice"] = str(start_result.get("error", "شروع نوبت انجام نشد."))
+	var key_question: Variant = meaning_match_state.get("question", null)
+	var key_question_id := int(key_question.get("id", 0)) if key_question is Dictionary else 0
 	var render_key := "%s|%s|%s|%s|%s|%s" % [
 		str(meaning_match_state.get("status", "")),
 		str(meaning_match_state.get("round_no", 0)),
 		str(meaning_match_state.get("turn_status", "")),
-		str((meaning_match_state.get("question", {}) as Dictionary).get("id", 0)),
+		str(key_question_id),
 		str(meaning_match_state.get("score", 0)),
 		str(meaning_match_state.get("answers", []).size())
 	]
