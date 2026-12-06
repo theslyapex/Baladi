@@ -1402,6 +1402,9 @@ func _clear_content() -> void:
 	friend_chat_scroll = null
 	friend_chat_input = null
 	friend_chat_status_label = null
+	friends_sections_box = null
+	friends_summary_label = null
+	friend_search_result_box = null
 	chat_messages_box = null
 	chat_scroll_container = null
 	chat_input = null
@@ -9835,3 +9838,580 @@ func _add_meaning_match_card(match_data: Dictionary, finished: bool) -> void:
 	open_button.custom_minimum_size.y = 50
 	open_button.pressed.connect(func(): _show_meaning_match(match_id))
 	stack.add_child(open_button)
+
+
+func _show_friends() -> void:
+	if guest_mode or not CloudAccount.is_authenticated():
+		current_page = "friends"
+		_clear_content()
+		_add_page_heading("دوستان", "برای ساخت فهرست دوستان و گفت‌وگوی خصوصی وارد حساب کاربری شو")
+		var login_button := _make_button("ورود به حساب کاربری", Color("#287c68"), CREAM)
+		login_button.pressed.connect(_show_auth)
+		content_box.add_child(login_button)
+		return
+	current_page = "friends"
+	_clear_content()
+	_add_page_heading("دوستان", "ارتباط با بازیکنان، گفت‌وگوی خصوصی و دعوت به رقابت")
+	var hero := _panel(Color("#79c7a6"))
+	hero.custom_minimum_size.y = 96
+	content_box.add_child(hero)
+	var hero_body := VBoxContainer.new()
+	hero_body.add_theme_constant_override("separation", 5)
+	hero.add_child(hero_body)
+	var hero_title := Label.new()
+	hero_title.text = "باشگاه ارتباطات بلدی؟"
+	hero_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero_title.add_theme_font_size_override("font_size", 20)
+	hero_title.add_theme_color_override("font_color", GOLD)
+	hero_body.add_child(hero_title)
+	friends_summary_label = Label.new()
+	friends_summary_label.text = "در حال دریافت فهرست دوستان..."
+	friends_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	friends_summary_label.add_theme_color_override("font_color", CREAM)
+	hero_body.add_child(friends_summary_label)
+
+	var search_panel := _panel(Color("#5e947e"))
+	content_box.add_child(search_panel)
+	var search_body := VBoxContainer.new()
+	search_body.add_theme_constant_override("separation", 8)
+	search_panel.add_child(search_body)
+	var search_title := Label.new()
+	search_title.text = "پیدا کردن بازیکن"
+	search_title.add_theme_color_override("font_color", GOLD)
+	search_title.add_theme_font_size_override("font_size", 17)
+	search_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	search_body.add_child(search_title)
+	var search_hint := Label.new()
+	search_hint.text = "تگ بازیکن را وارد کن، مثل BLD-12345678"
+	search_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	search_hint.add_theme_color_override("font_color", MUTED)
+	search_hint.add_theme_font_size_override("font_size", 11)
+	search_body.add_child(search_hint)
+	var search_row := HBoxContainer.new()
+	search_row.add_theme_constant_override("separation", 7)
+	search_body.add_child(search_row)
+	var search_input := LineEdit.new()
+	search_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search_input.placeholder_text = "BLD-12345678"
+	search_input.max_length = 12
+	search_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	search_input.text_direction = Control.TEXT_DIRECTION_LTR
+	search_row.add_child(search_input)
+	var search_button := _make_button("جست‌وجو", Color("#287c68"), CREAM)
+	search_button.custom_minimum_size.x = 100
+	search_button.pressed.connect(_search_friend_by_tag.bind(search_input))
+	search_row.add_child(search_button)
+	friend_search_result_box = VBoxContainer.new()
+	friend_search_result_box.add_theme_constant_override("separation", 8)
+	search_body.add_child(friend_search_result_box)
+
+	friends_sections_box = VBoxContainer.new()
+	friends_sections_box.add_theme_constant_override("separation", 12)
+	content_box.add_child(friends_sections_box)
+	var refresh_button := _make_button("به‌روزرسانی دوستان و درخواست‌ها", PANEL_ALT, CREAM)
+	refresh_button.custom_minimum_size.y = 44
+	refresh_button.pressed.connect(_refresh_friends)
+	content_box.add_child(refresh_button)
+	await _refresh_friends()
+	if friends_poll_timer == null:
+		friends_poll_timer = Timer.new()
+		friends_poll_timer.wait_time = 15.0
+		friends_poll_timer.one_shot = false
+		friends_poll_timer.timeout.connect(_refresh_friends)
+		add_child(friends_poll_timer)
+	friends_poll_timer.start()
+
+func _refresh_friends() -> void:
+	if current_page != "friends" or friends_poll_busy or guest_mode:
+		return
+	friends_poll_busy = true
+	var result: Dictionary = await CloudAccount.get_friends_data()
+	friends_poll_busy = false
+	if current_page != "friends" or not is_instance_valid(friends_sections_box):
+		return
+	if not result.get("ok", false):
+		if is_instance_valid(friends_summary_label):
+			friends_summary_label.text = str(result.get("error", "دریافت اطلاعات دوستان ناموفق بود."))
+		return
+	var counts: Dictionary = result.get("counts", {})
+	if is_instance_valid(friends_summary_label):
+		friends_summary_label.text = "دوستان: %s   ·   درخواست‌های دریافتی: %s   ·   ارسالی: %s" % [
+			str(counts.get("friends", 0)), str(counts.get("incoming", 0)), str(counts.get("outgoing", 0))
+		]
+	for child in friends_sections_box.get_children():
+		child.queue_free()
+	_add_friend_section("درخواست‌های دوستی دریافتی", result.get("incoming", []), "incoming")
+	_add_friend_section("دوستان من", result.get("friends", []), "friends")
+	_add_friend_section("درخواست‌های ارسال‌شده", result.get("outgoing", []), "outgoing")
+	if result.get("incoming", []).is_empty() and result.get("friends", []).is_empty() and result.get("outgoing", []).is_empty():
+		var empty := Label.new()
+		empty.text = "هنوز دوستی نداری. با جست‌وجوی تگ بازیکن، اولین درخواستت را بفرست."
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty.add_theme_color_override("font_color", MUTED)
+		friends_sections_box.add_child(empty)
+
+func _add_friend_section(title_text: String, rows: Array, section_kind: String) -> void:
+	if rows.is_empty() or not is_instance_valid(friends_sections_box):
+		return
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override("separation", 8)
+	friends_sections_box.add_child(section)
+	var title := Label.new()
+	title.text = title_text + "  ·  " + str(rows.size())
+	title.add_theme_font_size_override("font_size", 17)
+	title.add_theme_color_override("font_color", GOLD)
+	section.add_child(title)
+	for row_value in rows:
+		if not row_value is Dictionary:
+			continue
+		var row: Dictionary = row_value
+		var profile: Dictionary = row.get("profile", {})
+		var friend_id := str(row.get("friend_id", profile.get("user_id", "")))
+		var friendship_id := str(row.get("id", ""))
+		var card := _panel(Color("#79c7a6") if section_kind == "incoming" else Color("#527f70"))
+		card.custom_minimum_size.y = 86
+		section.add_child(card)
+		var card_body := HBoxContainer.new()
+		card_body.add_theme_constant_override("separation", 9)
+		card.add_child(card_body)
+		var avatar := _build_avatar_widget(str(profile.get("avatar_path", "")), str(profile.get("equipped_frame_id", "frame_default")), 58, str(profile.get("equipped_avatar_id", "")))
+		avatar.custom_minimum_size = Vector2(58, 58)
+		card_body.add_child(avatar)
+		var details := VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		details.add_theme_constant_override("separation", 2)
+		card_body.add_child(details)
+		var name := Label.new()
+		name.text = _player_name_with_badges(profile)
+		name.add_theme_color_override("font_color", CREAM)
+		name.add_theme_font_size_override("font_size", 14)
+		details.add_child(name)
+		var level := int(profile.get("current_level", 1))
+		var online_text := "آنلاین" if bool(row.get("is_online", false)) else "آفلاین"
+		var meta := Label.new()
+		meta.text = "%s  ·  سطح %d" % [str(profile.get("player_tag", "بدون تگ")), level]
+		meta.add_theme_font_size_override("font_size", 10)
+		meta.add_theme_color_override("font_color", MUTED)
+		details.add_child(meta)
+		var status := Label.new()
+		status.text = online_text + ("  ·  پیام خوانده‌نشده: " + str(row.get("unread_count", 0)) if int(row.get("unread_count", 0)) > 0 else "")
+		status.add_theme_font_size_override("font_size", 10)
+		status.add_theme_color_override("font_color", Color("#8ee0ad") if bool(row.get("is_online", false)) else MUTED)
+		details.add_child(status)
+		var actions := VBoxContainer.new()
+		actions.add_theme_constant_override("separation", 4)
+		card_body.add_child(actions)
+		if section_kind == "incoming":
+			var accept := _make_button("پذیرش", Color("#287c68"), CREAM)
+			accept.custom_minimum_size = Vector2(84, 34)
+			accept.add_theme_font_size_override("font_size", 11)
+			accept.pressed.connect(_respond_friend_request.bind(friendship_id, true))
+			actions.add_child(accept)
+			var decline := _make_button("رد", Color("#593d3a"), CREAM)
+			decline.custom_minimum_size = Vector2(84, 30)
+			decline.add_theme_font_size_override("font_size", 11)
+			decline.pressed.connect(_respond_friend_request.bind(friendship_id, false))
+			actions.add_child(decline)
+		elif section_kind == "outgoing":
+			var pending := Label.new()
+			pending.text = "در انتظار پاسخ"
+			pending.add_theme_font_size_override("font_size", 10)
+			pending.add_theme_color_override("font_color", GOLD)
+			actions.add_child(pending)
+		else:
+			var chat := _make_button("گفت‌وگو", Color("#287c68"), CREAM)
+			chat.custom_minimum_size = Vector2(84, 34)
+			chat.add_theme_font_size_override("font_size", 11)
+			chat.pressed.connect(_show_friend_chat.bind(friendship_id, friend_id, profile))
+			actions.add_child(chat)
+			var profile_button := _make_button("پروفایل", PANEL_ALT, CREAM)
+			profile_button.custom_minimum_size = Vector2(84, 30)
+			profile_button.add_theme_font_size_override("font_size", 11)
+			profile_button.pressed.connect(_open_friend_profile.bind(friend_id))
+			actions.add_child(profile_button)
+			var remove := _make_button("حذف دوست", Color("#593d3a"), CREAM)
+			remove.custom_minimum_size = Vector2(84, 28)
+			remove.add_theme_font_size_override("font_size", 10)
+			remove.pressed.connect(_confirm_remove_friend.bind(friendship_id))
+			actions.add_child(remove)
+
+func _search_friend_by_tag(search_input: LineEdit) -> void:
+	if guest_mode or not is_instance_valid(search_input) or not is_instance_valid(friend_search_result_box):
+		return
+	var tag := search_input.text.strip_edges().to_upper().replace(" ", "")
+	if tag.is_empty():
+		return
+	for child in friend_search_result_box.get_children():
+		child.queue_free()
+	var result: Dictionary = await CloudAccount.search_friend_by_tag(tag)
+	if current_page != "friends" or not is_instance_valid(friend_search_result_box):
+		return
+	if not result.get("ok", false):
+		var error_label := Label.new()
+		error_label.text = str(result.get("error", "بازیکنی با این تگ پیدا نشد."))
+		error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		error_label.add_theme_color_override("font_color", RED)
+		friend_search_result_box.add_child(error_label)
+		return
+	var profile: Dictionary = result.get("profile", {})
+	var result_panel := _panel(Color("#79c7a6"))
+	friend_search_result_box.add_child(result_panel)
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	result_panel.add_child(body)
+	body.add_child(_build_avatar_widget(str(profile.get("avatar_path", "")), str(profile.get("equipped_frame_id", "frame_default")), 58, str(profile.get("equipped_avatar_id", ""))))
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(info)
+	var player_name := Label.new()
+	player_name.text = _player_name_with_badges(profile)
+	player_name.add_theme_color_override("font_color", GOLD)
+	info.add_child(player_name)
+	var player_meta := Label.new()
+	player_meta.text = str(profile.get("player_tag", "")) + "  ·  سطح " + str(profile.get("current_level", 1))
+	player_meta.add_theme_color_override("font_color", MUTED)
+	player_meta.add_theme_font_size_override("font_size", 11)
+	info.add_child(player_meta)
+	var open_profile := _make_button("مشاهده پروفایل و ارسال درخواست", Color("#287c68"), CREAM)
+	open_profile.pressed.connect(_open_friend_profile.bind(str(profile.get("user_id", ""))))
+	info.add_child(open_profile)
+
+func _open_friend_profile(friend_id: String) -> void:
+	if friend_id.is_empty():
+		return
+	public_profile_return_page = "friends"
+	await _show_public_profile(friend_id)
+
+func _send_friend_request_from_profile(target_user_id: String) -> void:
+	var result: Dictionary = await CloudAccount.send_friend_request(target_user_id)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "ارسال درخواست دوستی ناموفق بود.")), RED)
+		return
+	_set_status("درخواست دوستی ارسال شد.", GREEN)
+	await _show_public_profile(target_user_id)
+
+func _respond_friend_request_from_profile(friendship_id: String, accept: bool, target_user_id: String) -> void:
+	var result: Dictionary = await CloudAccount.respond_friend_request(friendship_id, accept)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "ثبت پاسخ درخواست دوستی ناموفق بود.")), RED)
+		return
+	_set_status("درخواست دوستی پذیرفته شد." if accept else "درخواست دوستی رد شد.", GREEN)
+	await _show_public_profile(target_user_id)
+
+func _respond_friend_request(friendship_id: String, accept: bool) -> void:
+	var result: Dictionary = await CloudAccount.respond_friend_request(friendship_id, accept)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "ثبت پاسخ درخواست دوستی ناموفق بود.")), RED)
+		return
+	_set_status("دوستی جدید اضافه شد." if accept else "درخواست رد شد.", GREEN)
+	await _refresh_friends()
+
+func _confirm_remove_friend(friendship_id: String) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "حذف دوست"
+	dialog.dialog_text = "این بازیکن از فهرست دوستانت حذف شود؟ گفت‌وگوی قبلی نیز دیگر در دسترس نخواهد بود."
+	dialog.ok_button_text = "حذف دوست"
+	dialog.cancel_button_text = "انصراف"
+	dialog.confirmed.connect(_remove_friend.bind(friendship_id))
+	add_child(dialog)
+	dialog.popup_centered()
+
+func _remove_friend(friendship_id: String) -> void:
+	var result: Dictionary = await CloudAccount.remove_friend(friendship_id)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "حذف دوست انجام نشد.")), RED)
+		return
+	_set_status("بازیکن از فهرست دوستان حذف شد.", GREEN)
+	await _refresh_friends()
+
+func _show_friend_chat(friendship_id: String, friend_id: String, friend_profile: Dictionary = {}) -> void:
+	if guest_mode or friendship_id.is_empty() or friend_id.is_empty():
+		return
+	active_friendship_id = friendship_id
+	active_friend_id = friend_id
+	active_friend_profile = friend_profile.duplicate(true)
+	current_page = "friend_chat"
+	_clear_content()
+	current_page = "friend_chat"
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	content_box.add_child(top)
+	var back := _make_button("بازگشت", PANEL_ALT, CREAM)
+	back.custom_minimum_size.x = 82
+	back.pressed.connect(_show_friends)
+	top.add_child(back)
+	var heading_box := VBoxContainer.new()
+	heading_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(heading_box)
+	var title := Label.new()
+	title.text = str(active_friend_profile.get("display_name", "گفت‌وگوی خصوصی"))
+	title.add_theme_font_size_override("font_size", 19)
+	title.add_theme_color_override("font_color", GOLD)
+	heading_box.add_child(title)
+	friend_chat_status_label = Label.new()
+	friend_chat_status_label.text = str(active_friend_profile.get("player_tag", "گفت‌وگوی دونفره"))
+	friend_chat_status_label.add_theme_font_size_override("font_size", 10)
+	friend_chat_status_label.add_theme_color_override("font_color", MUTED)
+	heading_box.add_child(friend_chat_status_label)
+	var profile_button := _make_button("پروفایل", PANEL_ALT, CREAM)
+	profile_button.custom_minimum_size.x = 78
+	profile_button.pressed.connect(_open_friend_profile.bind(active_friend_id))
+	top.add_child(profile_button)
+
+	var invite_row := HBoxContainer.new()
+	invite_row.add_theme_constant_override("separation", 8)
+	content_box.add_child(invite_row)
+	var duel_invite := _make_button("دعوت به بازی دونفره", Color("#765a31"), CREAM)
+	duel_invite.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	duel_invite.pressed.connect(_send_friend_duel_invite)
+	invite_row.add_child(duel_invite)
+	var meaning_invite := _make_button("چالش معنی کلمات", Color("#4c477d"), CREAM)
+	meaning_invite.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	meaning_invite.pressed.connect(func(): _start_meaning_match(active_friend_id))
+	invite_row.add_child(meaning_invite)
+
+	friend_chat_scroll = ScrollContainer.new()
+	friend_chat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	friend_chat_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	friend_chat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	friend_chat_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	content_box.add_child(friend_chat_scroll)
+	friend_chat_messages_box = VBoxContainer.new()
+	friend_chat_messages_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	friend_chat_messages_box.add_theme_constant_override("separation", 8)
+	friend_chat_scroll.add_child(friend_chat_messages_box)
+
+	var composer := HBoxContainer.new()
+	composer.add_theme_constant_override("separation", 7)
+	content_box.add_child(composer)
+	var sticker_button := _make_button("استیکر", Color("#765a31"), GOLD)
+	sticker_button.custom_minimum_size.x = 78
+	sticker_button.pressed.connect(_show_friend_sticker_picker)
+	composer.add_child(sticker_button)
+	friend_chat_input = LineEdit.new()
+	friend_chat_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	friend_chat_input.placeholder_text = "پیامت را بنویس..."
+	friend_chat_input.max_length = 1000
+	friend_chat_input.text_submitted.connect(func(_value: String): _send_friend_chat_message())
+	composer.add_child(friend_chat_input)
+	var send_button := _make_button("ارسال", Color("#287c68"), CREAM)
+	send_button.custom_minimum_size.x = 76
+	send_button.pressed.connect(_send_friend_chat_message)
+	composer.add_child(send_button)
+
+	await _refresh_friend_chat(true)
+	if current_page != "friend_chat":
+		return
+	if friend_chat_poll_timer == null:
+		friend_chat_poll_timer = Timer.new()
+		friend_chat_poll_timer.wait_time = 3.0
+		friend_chat_poll_timer.one_shot = false
+		friend_chat_poll_timer.timeout.connect(_refresh_friend_chat)
+		add_child(friend_chat_poll_timer)
+	friend_chat_poll_timer.start()
+
+func _send_friend_duel_invite() -> void:
+	if active_friend_id.is_empty():
+		return
+	var result: Dictionary = await CloudAccount.send_duel_invite(active_friend_id)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "ارسال دعوت بازی ناموفق بود.")), RED)
+		return
+	_set_status("درخواست بازی دونفره ارسال شد. حریف باید آن را بپذیرد.", GREEN)
+
+func _refresh_friend_chat(force_scroll: bool = false) -> void:
+	if current_page != "friend_chat" or active_friendship_id.is_empty() or friend_chat_poll_busy:
+		return
+	friend_chat_poll_busy = true
+	var result: Dictionary = await CloudAccount.get_friend_messages(active_friendship_id)
+	friend_chat_poll_busy = false
+	if current_page != "friend_chat" or not is_instance_valid(friend_chat_messages_box):
+		return
+	if not result.get("ok", false):
+		if is_instance_valid(friend_chat_status_label):
+			friend_chat_status_label.text = str(result.get("error", "اتصال گفت‌وگو برقرار نشد."))
+		return
+	var was_near_bottom := true
+	if is_instance_valid(friend_chat_scroll):
+		var scroll_bar := friend_chat_scroll.get_v_scroll_bar()
+		was_near_bottom = scroll_bar.value >= scroll_bar.max_value - 48.0
+	for child in friend_chat_messages_box.get_children():
+		child.queue_free()
+	var messages: Array = result.get("messages", [])
+	if messages.is_empty():
+		var empty := Label.new()
+		empty.text = "گفت‌وگو را با یک پیام یا استیکر شروع کن."
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_theme_color_override("font_color", MUTED)
+		friend_chat_messages_box.add_child(empty)
+	for message_value in messages:
+		if not message_value is Dictionary:
+			continue
+		var message: Dictionary = message_value
+		var own_message := str(message.get("sender_id", "")) == CloudAccount.user_id
+		var message_row := HBoxContainer.new()
+		message_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		message_row.alignment = BoxContainer.ALIGNMENT_END if own_message else BoxContainer.ALIGNMENT_BEGIN
+		friend_chat_messages_box.add_child(message_row)
+		var bubble := PanelContainer.new()
+		bubble.size_flags_horizontal = Control.SIZE_SHRINK_END
+		bubble.custom_minimum_size.x = 176
+		var bubble_style := StyleBoxFlat.new()
+		bubble_style.bg_color = Color("#245747") if own_message else Color("#263b48")
+		bubble_style.border_color = Color("#6fbd99") if own_message else Color("#66859a")
+		bubble_style.set_border_width_all(1)
+		bubble_style.set_corner_radius_all(14)
+		bubble_style.content_margin_left = 10
+		bubble_style.content_margin_right = 10
+		bubble_style.content_margin_top = 8
+		bubble_style.content_margin_bottom = 8
+		bubble.add_theme_stylebox_override("panel", bubble_style)
+		message_row.add_child(bubble)
+		var bubble_body := VBoxContainer.new()
+		bubble_body.add_theme_constant_override("separation", 4)
+		bubble.add_child(bubble_body)
+		var sticker: Dictionary = message.get("sticker", {})
+		if not sticker.is_empty():
+			var sticker_id := str(message.get("sticker_id", ""))
+			var asset_path := str(sticker.get("asset_path", ""))
+			var sticker_key := sticker_id.trim_prefix("sticker_premium_") if sticker_id.begins_with("sticker_premium_") else ""
+			var art := _create_sticker_art(sticker_key, _load_sticker_texture(asset_path), Vector2(132, 132))
+			art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			bubble_body.add_child(art)
+		var body_text := str(message.get("body", ""))
+		if not body_text.is_empty():
+			var text_label := Label.new()
+			text_label.text = body_text
+			text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			text_label.add_theme_color_override("font_color", CREAM)
+			text_label.add_theme_font_size_override("font_size", 13)
+			bubble_body.add_child(text_label)
+		var stamp := Label.new()
+		var created_at := str(message.get("created_at", ""))
+		stamp.text = created_at.substr(11, 5) if created_at.length() >= 16 else ""
+		if own_message and not str(message.get("read_at", "")).is_empty():
+			stamp.text += "  ✓✓"
+		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_END
+		stamp.add_theme_font_size_override("font_size", 9)
+		stamp.add_theme_color_override("font_color", Color("#b7d8c8") if own_message else MUTED)
+		bubble_body.add_child(stamp)
+	if force_scroll or was_near_bottom:
+		_scroll_friend_chat_to_bottom()
+
+func _scroll_friend_chat_to_bottom() -> void:
+	await get_tree().process_frame
+	if current_page == "friend_chat" and is_instance_valid(friend_chat_scroll):
+		friend_chat_scroll.scroll_vertical = int(friend_chat_scroll.get_v_scroll_bar().max_value)
+
+func _send_friend_chat_message() -> void:
+	if current_page != "friend_chat" or not is_instance_valid(friend_chat_input) or active_friendship_id.is_empty():
+		return
+	var body := friend_chat_input.text.strip_edges()
+	if body.is_empty():
+		return
+	friend_chat_input.editable = false
+	var result: Dictionary = await CloudAccount.send_friend_message(active_friendship_id, body)
+	if is_instance_valid(friend_chat_input):
+		friend_chat_input.editable = true
+		if result.get("ok", false):
+			friend_chat_input.text = ""
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "ارسال پیام ناموفق بود.")), RED)
+		return
+	await _refresh_friend_chat(true)
+
+func _show_friend_sticker_picker() -> void:
+	if current_page != "friend_chat" or active_friendship_id.is_empty():
+		return
+	var popup := PopupPanel.new()
+	popup.name = "FriendOwnedStickerPicker"
+	popup.size = Vector2i(340, 460)
+	var shell := VBoxContainer.new()
+	shell.custom_minimum_size = Vector2(320, 430)
+	shell.add_theme_constant_override("separation", 9)
+	popup.add_child(shell)
+	var title := Label.new()
+	title.text = "استیکرهای خریداری‌شده"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", GOLD)
+	shell.add_child(title)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	shell.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(grid)
+	var loading := Label.new()
+	loading.text = "در حال دریافت استیکرها..."
+	loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shell.add_child(loading)
+	var close := _make_button("بستن", PANEL_ALT, CREAM)
+	close.pressed.connect(popup.hide)
+	shell.add_child(close)
+	add_child(popup)
+	popup.popup_centered()
+	var result: Dictionary = await CloudAccount.get_cosmetics_catalog()
+	if not is_instance_valid(popup):
+		return
+	loading.queue_free()
+	if not result.get("ok", false):
+		var error_label := Label.new()
+		error_label.text = str(result.get("error", "دریافت استیکرها ناموفق بود."))
+		error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		grid.add_child(error_label)
+		return
+	var owned: Dictionary = {}
+	for entry in result.get("owned", []):
+		owned[str(entry.get("cosmetic_id", ""))] = true
+	var count := 0
+	for item in result.get("catalog", []):
+		if str(item.get("kind", "")) != "sticker":
+			continue
+		var sticker_id := str(item.get("id", ""))
+		if not owned.has(sticker_id):
+			continue
+		count += 1
+		var tile := Button.new()
+		tile.custom_minimum_size = Vector2(142, 150)
+		tile.focus_mode = Control.FOCUS_NONE
+		var tile_body := VBoxContainer.new()
+		tile_body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tile_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(tile_body)
+		var asset_path := str(item.get("asset_path", ""))
+		var sticker_key := sticker_id.trim_prefix("sticker_premium_") if sticker_id.begins_with("sticker_premium_") else ""
+		var art := _create_sticker_art(sticker_key, _load_sticker_texture(asset_path), Vector2(0, 112))
+		art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tile_body.add_child(art)
+		var name_label := Label.new()
+		name_label.text = str(item.get("display_name", "استیکر"))
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.add_theme_font_size_override("font_size", 11)
+		name_label.add_theme_color_override("font_color", CREAM)
+		tile_body.add_child(name_label)
+		tile.pressed.connect(_on_friend_sticker_selected.bind(sticker_id, popup))
+		grid.add_child(tile)
+	if count == 0:
+		var empty := Label.new()
+		empty.text = "هنوز استیکری خریداری نکرده‌ای."
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_theme_color_override("font_color", MUTED)
+		grid.add_child(empty)
+
+func _on_friend_sticker_selected(sticker_id: String, popup: PopupPanel) -> void:
+	if is_instance_valid(popup):
+		popup.hide()
+		popup.queue_free()
+	if current_page != "friend_chat" or active_friendship_id.is_empty():
+		return
+	var result: Dictionary = await CloudAccount.send_friend_message(active_friendship_id, "", sticker_id)
+	if not result.get("ok", false):
+		_set_status(str(result.get("error", "ارسال استیکر ناموفق بود.")), RED)
+		return
+	await _refresh_friend_chat(true)
