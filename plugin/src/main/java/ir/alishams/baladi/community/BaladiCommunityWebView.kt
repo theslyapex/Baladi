@@ -19,6 +19,18 @@ class BaladiCommunityWebView(godot: Godot) : GodotPlugin(godot) {
     )
 
     @UsedByGodot
+    fun openGameGuide() {
+        runOnHostThread {
+            val host = activity ?: return@runOnHostThread
+            try {
+                host.startActivity(Intent(host, GameGuideActivity::class.java))
+            } catch (error: Throwable) {
+                Log.e("BaladiGameGuide", "Failed to launch game guide", error)
+            }
+        }
+    }
+
+    @UsedByGodot
     fun openCommunityChat(accessToken: String, refreshToken: String, expiresAt: Double, userJson: String) {
         runOnHostThread {
             val host = activity ?: return@runOnHostThread
