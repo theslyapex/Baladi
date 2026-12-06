@@ -575,6 +575,15 @@ func unregister_push_token() -> Dictionary:
 func fetch_admin_notifications() -> Dictionary:
 	return await api("notifications_inbox")
 
+func mark_game_notifications_read(notification_id: String = "") -> Dictionary:
+	return await api("notifications_mark_read", {"notification_id": notification_id})
+
+func get_notification_preferences() -> Dictionary:
+	return await api("notifications_preferences")
+
+func update_notification_preferences(preferences: Dictionary) -> Dictionary:
+	return await api("notifications_preferences_update", {"preferences": preferences})
+
 func get_leaderboard() -> Dictionary:
 	return await api("leaderboard")
 
