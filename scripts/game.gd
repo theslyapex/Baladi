@@ -6601,26 +6601,8 @@ func _show_leaderboard(view: String = "monthly") -> void:
 							continue
 						if player_id != "":
 							seen_monthly_players[player_id] = true
-						var rank := int(player.get("rank", 0))
-						var player_name := _player_name_with_badges(player)
-						var player_experience_level := int(player.get("experience_level", 1))
-						var row_text := "#%d  %s  ·  سطح %d\nواژه: %s  ·  مرحله: %s\nسکه: %s  ·  برد: %s" % [
-							rank, player_name, player_experience_level,
-							_format_coin_price(int(player.get("valid_words", 0))),
-							_format_coin_price(int(player.get("highest_level", 0))),
-							_format_coin_price(int(player.get("coins_earned", 0))),
-							_format_coin_price(int(player.get("duel_wins", 0)))
-						]
-						var row_color := Color("#5A4828") if rank == 1 else (Color("#39434C") if rank == 2 else (Color("#59402F") if rank == 3 else PANEL_ALT))
-						var row := _make_button(row_text, row_color, CREAM)
-						row.custom_minimum_size = Vector2(0, 82)
-						var rank_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if rank == 2 else ("https://img.icons8.com/3d-fluency/96/prize.png" if rank == 3 else "https://img.icons8.com/3d-fluency/96/profile.png"))
-						_set_icons8_leaderboard_button_icon(row, "icons8_leaderboard_monthly_rank_%d" % rank if rank <= 3 and rank > 0 else "icons8_leaderboard_monthly_player", rank_icon)
-						row.add_theme_font_size_override("font_size", 12)
-						row.custom_minimum_size = Vector2(0, 76)
-						row.pressed.connect(func(): _show_public_profile(player_id))
-						content_box.add_child(row)
-	
+						content_box.add_child(_make_leaderboard_player_card(player, "monthly"))
+
 				_add_leaderboard_icon_text(content_box, "برندگان ماه گذشته", "icons8_leaderboard_previous_winners", "https://img.icons8.com/3d-fluency/96/medal.png", 18, GOLD)
 				var previous_winners: Array = result.get("previous_month_winners", [])
 				if previous_winners.is_empty():
@@ -6643,24 +6625,83 @@ func _show_leaderboard(view: String = "monthly") -> void:
 						continue
 					if player_id != "":
 						seen_alltime_players[player_id] = true
-					var rank := int(player.get("rank", 0))
-					var player_name := _player_name_with_badges(player)
-					var player_experience_level := int(player.get("experience_level", 1))
-					var row := _make_button("#%d   %s   ·   سطح %d   ·   مرحله %d   ·   %s سکه" % [
-						rank, player_name, player_experience_level, int(player.get("current_level", 1)),
-						_format_coin_price(int(player.get("coins", 0)))
-					], PANEL_ALT, CREAM)
-					var alltime_icon := "https://img.icons8.com/3d-fluency/96/trophy.png" if rank == 1 else ("https://img.icons8.com/3d-fluency/96/medal.png" if rank == 2 else ("https://img.icons8.com/3d-fluency/96/prize.png" if rank == 3 else "https://img.icons8.com/3d-fluency/96/profile.png"))
-					_set_icons8_leaderboard_button_icon(row, "icons8_leaderboard_alltime_rank_%d" % rank if rank <= 3 and rank > 0 else "icons8_leaderboard_alltime_player", alltime_icon)
-					row.add_theme_font_size_override("font_size", 12)
-					row.custom_minimum_size = Vector2(0, 58)
-					row.pressed.connect(func(): _show_public_profile(player_id))
-					content_box.add_child(row)
-	
+					content_box.add_child(_make_leaderboard_player_card(player, "alltime"))
+
 	var back := _make_button("بازگشت به پروفایل", PANEL, CREAM)
 	_set_icons8_leaderboard_button_icon(back, "icons8_leaderboard_back_profile", "https://img.icons8.com/3d-fluency/96/profile.png")
 	back.pressed.connect(_show_profile)
 	content_box.add_child(back)
+
+func _make_leaderboard_player_card(player: Dictionary, board_type: String) -> Button:
+	var rank := int(player.get("rank", 0))
+	var player_id := str(player.get("user_id", ""))
+	var player_name := _player_name_with_badges(player)
+	var level := int(player.get("experience_level", 1))
+	var current_stage := int(player.get("highest_level", player.get("current_level", 1)))
+	var primary_stat := "سطح %d  ·  مرحله %d" % [level, current_stage]
+	var secondary_stat := ""
+	if board_type == "monthly":
+		secondary_stat = "واژه %s  ·  سکه %s  ·  برد %s" % [
+			_format_coin_price(int(player.get("valid_words", 0))),
+			_format_coin_price(int(player.get("coins_earned", 0))),
+			_format_coin_price(int(player.get("duel_wins", 0)))
+		]
+	else:
+		secondary_stat = "سکه %s  ·  برد %s  ·  باخت %s" % [
+			_format_coin_price(int(player.get("coins", 0))),
+			_format_coin_price(int(player.get("wins", 0))),
+			_format_coin_price(int(player.get("losses", 0)))
+		]
+	var card_color := Color("#5A4828") if rank == 1 else (Color("#39434C") if rank == 2 else (Color("#59402F") if rank == 3 else PANEL_ALT))
+	var card := _make_button("", card_color, CREAM)
+	card.custom_minimum_size = Vector2(0, 94)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.add_theme_constant_override("separation", 10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(row)
+	var avatar := _build_avatar_widget(
+		str(player.get("avatar_path", "")),
+		str(player.get("equipped_frame_id", "")),
+		54,
+		str(player.get("equipped_avatar_id", ""))
+	)
+	row.add_child(avatar)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details.alignment = BoxContainer.ALIGNMENT_CENTER
+	details.add_theme_constant_override("separation", 4)
+	details.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(details)
+	var title := Label.new()
+	var rank_mark := "🏆" if rank == 1 else ("🥈" if rank == 2 else ("🥉" if rank == 3 else "#%d" % rank))
+	title.text = "%s  %s" % [rank_mark, player_name]
+	title.add_theme_font_size_override("font_size", 15)
+	title.add_theme_color_override("font_color", GOLD if rank <= 3 else CREAM)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	details.add_child(title)
+	var stats := Label.new()
+	stats.text = primary_stat
+	stats.add_theme_font_size_override("font_size", 12)
+	stats.add_theme_color_override("font_color", CREAM)
+	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	details.add_child(stats)
+	var extra := Label.new()
+	extra.text = secondary_stat
+	extra.add_theme_font_size_override("font_size", 10)
+	extra.add_theme_color_override("font_color", MUTED)
+	extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	extra.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	extra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	details.add_child(extra)
+	card.pressed.connect(func(): _show_public_profile(player_id))
+	return card
 
 func _open_chat_public_profile(target_user_id: String) -> void:
 	public_profile_return_page = current_page if current_page in ["global_chat", "group_chat"] else "leaderboard"
