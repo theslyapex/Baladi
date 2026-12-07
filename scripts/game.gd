@@ -223,10 +223,6 @@ var page_content_scroll: ScrollContainer
 var sticker_picker_scroll: ScrollContainer
 var current_stage_button: Button
 var stage_jump_button: Button
-var proverb_floating_button: Button
-var proverb_floating_tween: Tween
-var proverb_floating_hint: PanelContainer
-var proverb_hint_tween: Tween
 var active_proverb_game: Node
 var stage_jump_tween: Tween
 var stage_touch_active := false
@@ -1587,14 +1583,6 @@ func _clear_content() -> void:
 		stage_jump_tween.kill()
 	if stage_jump_button != null and is_instance_valid(stage_jump_button):
 		stage_jump_button.visible = false
-	if proverb_floating_button != null and is_instance_valid(proverb_floating_button):
-		proverb_floating_button.visible = false
-	if proverb_floating_hint != null and is_instance_valid(proverb_floating_hint):
-		proverb_floating_hint.visible = false
-	if proverb_hint_tween != null and proverb_hint_tween.is_valid():
-		proverb_hint_tween.kill()
-	if proverb_floating_tween != null and proverb_floating_tween.is_valid():
-		proverb_floating_tween.kill()
 	if bottom_nav_panel != null and is_instance_valid(bottom_nav_panel):
 		bottom_nav_panel.visible = current_page != "auth"
 		_refresh_bottom_nav()
@@ -2079,6 +2067,8 @@ func _show_map() -> void:
 	meaning_home_tween.tween_property(meaning_home, "modulate", Color(1.0, 1.0, 1.0, 0.94), 1.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	meaning_home_tween.tween_property(meaning_home, "modulate", Color(1.0, 1.0, 1.0, 1.0), 1.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
+	_add_proverb_home_card()
+
 	var diamond_row := HBoxContainer.new()
 	diamond_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	diamond_row.add_theme_constant_override("separation", 7)
@@ -2406,7 +2396,6 @@ func _show_map() -> void:
 				current_stage_button = stage_button
 
 	_add_stage_jump_button()
-	_add_proverb_floating_button()
 
 func _add_stage_jump_button() -> void:
 	if current_stage_button == null or not is_instance_valid(current_stage_button):
@@ -2464,106 +2453,102 @@ func _add_stage_jump_button() -> void:
 	stage_jump_tween.tween_property(stage_jump_button, "scale", Vector2(1.035, 1.035), 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	stage_jump_tween.tween_property(stage_jump_button, "scale", Vector2.ONE, 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
-func _add_proverb_floating_button() -> void:
-	if proverb_floating_button != null and is_instance_valid(proverb_floating_button):
-		proverb_floating_button.queue_free()
-	proverb_floating_button = Button.new()
-	proverb_floating_button.name = "FloatingProverbGameButton"
-	proverb_floating_button.text = "بازی ضرب‌المثل ها"
-	proverb_floating_button.tooltip_text = "ورود به بازی ضرب‌المثل ها"
-	proverb_floating_button.custom_minimum_size = Vector2(196, 56)
-	proverb_floating_button.size = Vector2(196, 56)
-	proverb_floating_button.anchor_left = 1.0
-	proverb_floating_button.anchor_right = 1.0
-	proverb_floating_button.anchor_top = 1.0
-	proverb_floating_button.anchor_bottom = 1.0
-	proverb_floating_button.offset_left = -214
-	proverb_floating_button.offset_right = -18
-	proverb_floating_button.offset_top = -216
-	proverb_floating_button.offset_bottom = -160
-	proverb_floating_button.z_index = 91
-	proverb_floating_button.focus_mode = Control.FOCUS_NONE
-	proverb_floating_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	proverb_floating_button.clip_text = false
-	proverb_floating_button.add_theme_font_size_override("font_size", 14)
-	proverb_floating_button.add_theme_color_override("font_color", Color("#fff4d8"))
-	proverb_floating_button.add_theme_color_override("font_hover_color", Color("#fff4d8"))
-	proverb_floating_button.add_theme_color_override("font_pressed_color", Color("#fff4d8"))
-	var bubble_style := StyleBoxFlat.new()
-	bubble_style.bg_color = Color("#236b58")
-	bubble_style.border_color = Color("#e8c879")
-	bubble_style.set_border_width_all(2)
-	bubble_style.set_corner_radius_all(34)
-	bubble_style.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
-	bubble_style.shadow_size = 12
-	bubble_style.shadow_offset = Vector2(0, 4)
-	proverb_floating_button.add_theme_stylebox_override("normal", bubble_style)
-	var bubble_hover := bubble_style.duplicate()
-	bubble_hover.bg_color = Color("#2d8068")
-	bubble_hover.shadow_size = 16
-	proverb_floating_button.add_theme_stylebox_override("hover", bubble_hover)
-	var bubble_pressed := bubble_style.duplicate()
-	bubble_pressed.bg_color = Color("#174f43")
-	bubble_pressed.shadow_size = 4
-	proverb_floating_button.add_theme_stylebox_override("pressed", bubble_pressed)
-	proverb_floating_button.pressed.connect(_open_proverb_game)
-	add_child(proverb_floating_button)
-	# Keep this shortcut text-only so a missing remote icon cannot leave it blank.
+func _add_proverb_home_card() -> void:
+	var card := Button.new()
+	card.name = "ProverbGameHomeCard"
+	card.custom_minimum_size = Vector2(0, 166)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.focus_mode = Control.FOCUS_NONE
+	card.clip_contents = true
+	card.tooltip_text = "ورود به بازی ضرب‌المثل‌ها"
+	var card_style := StyleBoxFlat.new()
+	card_style.bg_color = Color("#102b26")
+	card_style.border_color = Color("#e3bd70")
+	card_style.set_border_width_all(2)
+	card_style.set_corner_radius_all(22)
+	card_style.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
+	card_style.shadow_size = 12
+	card_style.shadow_offset = Vector2(0, 5)
+	card.add_theme_stylebox_override("normal", card_style)
+	var card_hover := card_style.duplicate()
+	card_hover.border_color = Color("#fff0b2")
+	card_hover.shadow_size = 17
+	card.add_theme_stylebox_override("hover", card_hover)
+	var card_pressed := card_style.duplicate()
+	card_pressed.bg_color = Color("#172b29")
+	card_pressed.shadow_size = 3
+	card.add_theme_stylebox_override("pressed", card_pressed)
 
-	# A short, clear label explains that this floating shortcut opens the proverb game.
-	if proverb_floating_hint != null and is_instance_valid(proverb_floating_hint):
-		proverb_floating_hint.queue_free()
-	proverb_floating_hint = PanelContainer.new()
-	proverb_floating_hint.name = "FloatingProverbGameHint"
-	proverb_floating_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	proverb_floating_hint.anchor_left = 1.0
-	proverb_floating_hint.anchor_right = 1.0
-	proverb_floating_hint.anchor_top = 1.0
-	proverb_floating_hint.anchor_bottom = 1.0
-	proverb_floating_hint.offset_left = -258
-	proverb_floating_hint.offset_right = -94
-	proverb_floating_hint.offset_top = -208
-	proverb_floating_hint.offset_bottom = -176
-	proverb_floating_hint.z_index = 92
-	var hint_style := StyleBoxFlat.new()
-	hint_style.bg_color = Color("#174f43")
-	hint_style.border_color = Color("#e8c879")
-	hint_style.set_border_width_all(1)
-	hint_style.set_corner_radius_all(16)
-	hint_style.shadow_color = Color(0.0, 0.0, 0.0, 0.32)
-	hint_style.shadow_size = 7
-	hint_style.shadow_offset = Vector2(0, 3)
-	proverb_floating_hint.add_theme_stylebox_override("panel", hint_style)
-	add_child(proverb_floating_hint)
-	var hint_label := Label.new()
-	hint_label.text = "بازی ضرب‌المثل‌ها"
-	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint_label.add_theme_font_size_override("font_size", 13)
-	hint_label.add_theme_color_override("font_color", Color("#f3d994"))
-	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	proverb_floating_hint.add_child(hint_label)
-	proverb_hint_tween = create_tween()
-	proverb_hint_tween.tween_interval(5.0)
-	proverb_hint_tween.tween_property(proverb_floating_hint, "modulate:a", 0.0, 0.8).set_trans(Tween.TRANS_SINE)
-	proverb_hint_tween.tween_callback(func():
-		if is_instance_valid(proverb_floating_hint):
-			proverb_floating_hint.visible = false
-	)
+	var artwork := TextureRect.new()
+	artwork.texture = load("res://assets/images/proverb-game-card.svg")
+	artwork.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(artwork)
 
-	proverb_floating_tween = create_tween().set_loops()
-	proverb_floating_tween.tween_property(proverb_floating_button, "scale", Vector2(1.06, 1.06), 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	proverb_floating_tween.tween_property(proverb_floating_button, "scale", Vector2.ONE, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var text_panel := PanelContainer.new()
+	text_panel.anchor_left = 0.52
+	text_panel.anchor_right = 0.965
+	text_panel.anchor_top = 0.11
+	text_panel.anchor_bottom = 0.89
+	text_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var text_style := StyleBoxFlat.new()
+	text_style.bg_color = Color(0.035, 0.105, 0.09, 0.84)
+	text_style.border_color = Color("#cba65d")
+	text_style.set_border_width_all(1)
+	text_style.set_corner_radius_all(16)
+	text_style.content_margin_left = 12
+	text_style.content_margin_right = 12
+	text_style.content_margin_top = 8
+	text_style.content_margin_bottom = 8
+	text_panel.add_theme_stylebox_override("panel", text_style)
+	card.add_child(text_panel)
+
+	var text_stack := VBoxContainer.new()
+	text_stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	text_stack.add_theme_constant_override("separation", 3)
+	text_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_panel.add_child(text_stack)
+
+	var card_badge := Label.new()
+	card_badge.text = "✦  چالش هوش و دانایی"
+	card_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	card_badge.add_theme_font_size_override("font_size", 10)
+	card_badge.add_theme_color_override("font_color", Color("#e8c879"))
+	card_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_stack.add_child(card_badge)
+
+	var card_title := Label.new()
+	card_title.text = "بازی ضرب‌المثل‌ها"
+	card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	card_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card_title.add_theme_font_size_override("font_size", 20)
+	card_title.add_theme_color_override("font_color", Color("#fff0c7"))
+	card_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_stack.add_child(card_title)
+
+	var card_subtitle := Label.new()
+	card_subtitle.text = "معنی و مفهوم ضرب‌المثل‌های فارسی را کشف کن"
+	card_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	card_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card_subtitle.add_theme_font_size_override("font_size", 10)
+	card_subtitle.add_theme_color_override("font_color", Color("#d8e5d7"))
+	card_subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_stack.add_child(card_subtitle)
+
+	var card_action := Label.new()
+	card_action.text = "ورود به بازی   ←"
+	card_action.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	card_action.add_theme_font_size_override("font_size", 13)
+	card_action.add_theme_color_override("font_color", Color("#f4d48e"))
+	card_action.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_stack.add_child(card_action)
+
+	card.pressed.connect(_open_proverb_game)
+	content_box.add_child(card)
 
 func _open_proverb_game() -> void:
-	if proverb_floating_tween != null and proverb_floating_tween.is_valid():
-		proverb_floating_tween.kill()
-	if proverb_floating_button != null and is_instance_valid(proverb_floating_button):
-		proverb_floating_button.visible = false
-	if proverb_floating_hint != null and is_instance_valid(proverb_floating_hint):
-		proverb_floating_hint.visible = false
-	if proverb_hint_tween != null and proverb_hint_tween.is_valid():
-		proverb_hint_tween.kill()
 	if stage_jump_button != null and is_instance_valid(stage_jump_button):
 		stage_jump_button.visible = false
 	var proverb_script = load("res://scripts/proverb_game.gd")
