@@ -323,18 +323,25 @@ func _ready() -> void:
 	meaning_poll_timer.one_shot = false
 	meaning_poll_timer.timeout.connect(_meaning_match_tick)
 	add_child(meaning_poll_timer)
-	startup_restore_in_progress = true
-	_show_auth("در حال بررسی حساب ذخیره‌شده…")
-	print("[Baladi] UI initialized; checking saved account in background.")
-	var restored: bool = await CloudAccount.restore_session()
-	startup_restore_in_progress = false
-	if startup_action_taken or guest_mode:
-		return
-	if restored:
-		print("[Baladi] Saved account restored; starting game session.")
-		await _enter_game()
+	if CloudAccount.has_saved_session():
+		startup_restore_in_progress = true
+		_show_auth("در حال ورود خودکار به حساب ذخیره‌شده…")
+		print("[Baladi] UI initialized; restoring saved account.")
+		var restored: bool = await CloudAccount.restore_session()
+		startup_restore_in_progress = false
+		if startup_action_taken or guest_mode:
+			return
+		if restored:
+			print("[Baladi] Saved account restored; starting game session.")
+			await _enter_game()
+		else:
+			print("[Baladi] Saved account could not be restored; preserving credentials when recoverable.")
+			if CloudAccount.has_saved_session():
+				_show_auth("اتصال به سرور برقرار نشد. حساب ذخیره‌شده محفوظ است؛ دوباره تلاش کن.")
+			else:
+				_show_auth("نشست قبلی معتبر نیست. برای ادامه دوباره وارد حساب شو.")
 	else:
-		print("[Baladi] No saved account; showing sign-in screen.")
+		startup_restore_in_progress = false
 		_show_auth()
 
 func _on_push_notification_token_received(token: String) -> void:
@@ -1641,6 +1648,44 @@ func _show_auth(message: String = "") -> void:
 	if profile_button != null:
 		profile_button.visible = false
 	coin_panel.visible = false
+	if CloudAccount.has_saved_session():
+		var saved_mascot := TextureRect.new()
+		saved_mascot.texture = load("res://assets/characters/mascot.svg")
+		saved_mascot.custom_minimum_size = Vector2(112, 112)
+		saved_mascot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		saved_mascot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		saved_mascot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		saved_mascot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content_box.add_child(saved_mascot)
+		var saved_heading := Label.new()
+		saved_heading.text = "خوش برگشتی!"
+		saved_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		saved_heading.add_theme_font_size_override("font_size", 27)
+		saved_heading.add_theme_color_override("font_color", GOLD)
+		content_box.add_child(saved_heading)
+		var saved_panel := _panel(Color("#8e7544"))
+		content_box.add_child(saved_panel)
+		var saved_intro := Label.new()
+		saved_intro.text = "حساب قبلی روی این گوشی ذخیره شده است. نیازی به وارد کردن دوباره ایمیل و رمز عبور نیست."
+		saved_intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		saved_intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		saved_intro.add_theme_font_size_override("font_size", 13)
+		saved_intro.add_theme_color_override("font_color", CREAM)
+		saved_panel.add_child(saved_intro)
+		var retry_saved_button := _make_button("تلاش دوباره برای ورود خودکار", Color("#385b75"), CREAM)
+		retry_saved_button.disabled = startup_restore_in_progress
+		retry_saved_button.pressed.connect(_retry_saved_login)
+		content_box.add_child(retry_saved_button)
+		var saved_guest_button := _make_button("ورود مهمان", Color("#294c43"), GOLD)
+		saved_guest_button.pressed.connect(_show_guest_warning)
+		content_box.add_child(saved_guest_button)
+		auth_status_label = Label.new()
+		auth_status_label.text = message
+		auth_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		auth_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		auth_status_label.add_theme_color_override("font_color", RED if not message.is_empty() and not startup_restore_in_progress else GOLD)
+		content_box.add_child(auth_status_label)
+		return
 	var auth_mascot := TextureRect.new()
 	auth_mascot.texture = load("res://assets/characters/mascot.svg")
 	auth_mascot.custom_minimum_size = Vector2(104, 104)
