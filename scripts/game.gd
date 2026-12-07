@@ -1571,6 +1571,10 @@ func _play_page_entry() -> void:
 	tween.tween_property(content_box, "modulate:a", 1.0, 0.22)
 
 func _clear_content() -> void:
+	if page_content_scroll != null and is_instance_valid(page_content_scroll):
+		page_content_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	if content_box != null and is_instance_valid(content_box):
+		content_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	current_stage_button = null
 	if stage_jump_tween != null and stage_jump_tween.is_valid():
 		stage_jump_tween.kill()
@@ -10324,6 +10328,8 @@ func _open_friend_chat(friendship_id: String, friend_id: String, profile: Dictio
 	current_page = "friend_chat"
 	_clear_content()
 	content_box.mouse_filter = Control.MOUSE_FILTER_PASS
+	content_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page_content_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 9)
 	content_box.add_child(header)
@@ -10372,14 +10378,23 @@ func _open_friend_chat(friendship_id: String, friend_id: String, profile: Dictio
 	meaning.pressed.connect(func(): _start_meaning_match(friend_chat_user_id))
 	challenge_row.add_child(meaning)
 
-	# Use the page's main ScrollContainer to prevent nested touch-scroll conflicts.
-	friend_chat_scroll = null
+	# Keep the profile/header and composer outside this dedicated message scroller.
+	friend_chat_scroll = ScrollContainer.new()
+	friend_chat_scroll.name = "FriendChatMessagesScroll"
+	friend_chat_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	friend_chat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	friend_chat_scroll.custom_minimum_size = Vector2(0, 120)
+	friend_chat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	friend_chat_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	friend_chat_scroll.follow_focus = false
+	friend_chat_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	content_box.add_child(friend_chat_scroll)
 	friend_chat_messages_box = VBoxContainer.new()
 	friend_chat_messages_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	friend_chat_messages_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	friend_chat_messages_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	friend_chat_messages_box.add_theme_constant_override("separation", 8)
-	content_box.add_child(friend_chat_messages_box)
+	friend_chat_scroll.add_child(friend_chat_messages_box)
 
 	chat_status_label = Label.new()
 	chat_status_label.text = "پیام‌ها به‌صورت خصوصی بین شما و دوستت نمایش داده می‌شوند."
@@ -10448,9 +10463,9 @@ func _refresh_friend_chat() -> void:
 			chat_status_label.text = str(result.get("error", "دریافت پیام‌ها انجام نشد."))
 		return
 	var should_follow_latest := true
-	if page_content_scroll != null and is_instance_valid(page_content_scroll):
-		var page_bar := page_content_scroll.get_v_scroll_bar()
-		should_follow_latest = page_bar.value >= page_bar.max_value - 48.0
+	if friend_chat_scroll != null and is_instance_valid(friend_chat_scroll):
+		var message_bar := friend_chat_scroll.get_v_scroll_bar()
+		should_follow_latest = message_bar.value >= message_bar.max_value - 48.0
 	for child in friend_chat_messages_box.get_children():
 		child.queue_free()
 	var messages: Array = result.get("messages", [])
@@ -10508,8 +10523,8 @@ func _refresh_friend_chat() -> void:
 		chat_status_label.text = "گفت‌وگوی خصوصی  ·  %d پیام" % messages.size()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	if should_follow_latest and current_page == "friend_chat" and page_content_scroll != null and is_instance_valid(page_content_scroll):
-		page_content_scroll.scroll_vertical = int(page_content_scroll.get_v_scroll_bar().max_value)
+	if should_follow_latest and current_page == "friend_chat" and friend_chat_scroll != null and is_instance_valid(friend_chat_scroll):
+		friend_chat_scroll.scroll_vertical = int(friend_chat_scroll.get_v_scroll_bar().max_value)
 
 func _send_friend_chat_message() -> void:
 	if chat_input == null or not is_instance_valid(chat_input):
@@ -10574,34 +10589,6 @@ func _show_friend_sticker_picker() -> void:
 	loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	loading.add_theme_color_override("font_color", MUTED)
 	shell.add_child(loading)
-	var touch_state := {"start": Vector2(-1, -1), "dragging": false}
-	var sticker_tiles: Array[Button] = []
-	grid.gui_input.connect(func(event: InputEvent):
-		if event is InputEventScreenTouch:
-			var local_position: Vector2 = grid.get_global_transform_with_canvas().affine_inverse() * event.position
-			if event.pressed:
-				touch_state["start"] = local_position
-				touch_state["dragging"] = false
-			else:
-				if touch_state["start"].x >= 0 and not touch_state["dragging"]:
-					for sticker_tile in sticker_tiles:
-						if is_instance_valid(sticker_tile) and sticker_tile.get_rect().has_point(local_position):
-							var selected_id := str(sticker_tile.get_meta("sticker_id", ""))
-							if not selected_id.is_empty():
-								popup.hide()
-								popup.queue_free()
-								_send_friend_chat_sticker(selected_id)
-							break
-				touch_state["start"] = Vector2(-1, -1)
-				touch_state["dragging"] = false
-			grid.accept_event()
-		elif event is InputEventScreenDrag and touch_state["start"].x >= 0:
-			if not touch_state["dragging"] and touch_state["start"].distance_to(grid.get_global_transform_with_canvas().affine_inverse() * event.position) > 8.0:
-				touch_state["dragging"] = true
-			if touch_state["dragging"]:
-				scroll.scroll_vertical = clampi(scroll.scroll_vertical - roundi(event.relative.y), 0, int(scroll.get_v_scroll_bar().max_value))
-				grid.accept_event()
-	)
 	var close := _make_button("بستن", PANEL_ALT, CREAM)
 	close.pressed.connect(popup.hide)
 	shell.add_child(close)
@@ -10631,9 +10618,31 @@ func _show_friend_sticker_picker() -> void:
 		var tile := Button.new()
 		tile.custom_minimum_size = Vector2(132, 142)
 		tile.focus_mode = Control.FOCUS_NONE
-		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.mouse_filter = Control.MOUSE_FILTER_STOP
 		tile.set_meta("sticker_id", sticker_id)
-		sticker_tiles.append(tile)
+		var selected_sticker_id := sticker_id
+		var tile_touch_state := {"start": Vector2(-1, -1), "dragging": false}
+		tile.gui_input.connect(func(event: InputEvent):
+			if event is InputEventScreenTouch and event.pressed:
+				tile_touch_state["start"] = event.position
+				tile_touch_state["dragging"] = false
+			elif event is InputEventScreenDrag and tile_touch_state["start"].x >= 0:
+				if not tile_touch_state["dragging"] and tile_touch_state["start"].distance_to(event.position) > 8.0:
+					tile_touch_state["dragging"] = true
+				if tile_touch_state["dragging"]:
+					scroll.scroll_vertical = clampi(scroll.scroll_vertical - roundi(event.relative.y), 0, int(scroll.get_v_scroll_bar().max_value))
+					tile.accept_event()
+		)
+		tile.pressed.connect(func():
+			if tile_touch_state["dragging"]:
+				tile_touch_state["start"] = Vector2(-1, -1)
+				tile_touch_state["dragging"] = false
+				return
+			if is_instance_valid(popup):
+				popup.hide()
+				popup.queue_free()
+			_send_friend_chat_sticker(selected_sticker_id)
+		)
 		var tile_style := StyleBoxFlat.new()
 		tile_style.bg_color = Color("#183b34")
 		tile_style.border_color = Color("#b99755")
