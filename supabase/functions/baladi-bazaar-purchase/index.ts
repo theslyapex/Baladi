@@ -63,6 +63,23 @@ async function validateBazaarPurchase(productId: string, purchaseToken: string) 
   return { response, data };
 }
 
+
+async function consumeBazaarPurchase(purchaseToken: string) {
+  const url = BAZAAR_BASE + "/consume/" +
+    encodeURIComponent(PACKAGE_NAME) + "/purchases/";
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "CAFEBAZAAR-PISHKHAN-API-SECRET": BAZAAR_PISHKHAN_API_SECRET,
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ token: purchaseToken }),
+  });
+  const data = safeJson(await response.text());
+  return { response, data };
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") || "";
   if (req.method === "OPTIONS") return new Response("ok", { headers: responseHeaders(origin) });
@@ -110,6 +127,15 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const reward = PRODUCT_REWARDS[productId];
+    const { data: price, error: priceError } = await db
+      .from("baladi_bazaar_product_prices")
+      .select("amount_toman,currency_code")
+      .eq("product_id", productId)
+      .maybeSingle();
+    if (priceError) throw priceError;
+    if (!price || !(Number(price.amount_toman) > 0)) {
+      return out({ ok: false, error: "قیمت معتبر این محصول در کاتالوگ بازار ثبت نشده است." }, 503, origin);
+    }
     const coins = reward.coins;
     const diamonds = reward.diamonds;
 
@@ -126,6 +152,9 @@ Deno.serve(async (req: Request) => {
         product_id: productId,
         coins,
         diamonds,
+        amount_toman: Number(price.amount_toman),
+        price_currency_code: String(price.currency_code || "IRR"),
+        price_source: "bazaar_catalog",
         purchase_token: purchaseToken,
         order_id: String(body?.order_id || "").slice(0, 160),
         developer_payload: clientPayload,
@@ -145,6 +174,15 @@ Deno.serve(async (req: Request) => {
 
     if (purchase.user_id !== user.id || purchase.product_id !== productId || Number(purchase.coins) !== coins || Number(purchase.diamonds || 0) !== diamonds) {
       return out({ ok: false, error: "این توکن قبلاً به خرید دیگری اختصاص یافته است." }, 409, origin);
+    }
+
+    // A pending verification attempt can be safely enriched from the server-side Bazaar SKU catalog.
+    if (purchase.status !== "credited" && !Number(purchase.amount_toman || 0)) {
+      const priceUpdate = await db.from("baladi_bazaar_purchases")
+        .update({ amount_toman: Number(price.amount_toman), price_currency_code: String(price.currency_code || "IRR"), price_source: "bazaar_catalog" })
+        .eq("id", purchase.id);
+      if (priceUpdate.error) throw priceUpdate.error;
+      purchase.amount_toman = Number(price.amount_toman);
     }
 
     let validationResponse: Response;
@@ -174,9 +212,71 @@ Deno.serve(async (req: Request) => {
       return out({ ok: false, error: "اطلاعات مالکیت خرید با حساب کاربری مطابقت ندارد." }, 403, origin);
     }
 
-    const consumptionState = Number(verification.consumptionState);
+    // Bazaar semantics: 0 = already consumed, 1 = not yet consumed.
+    let consumptionState = Number(verification.consumptionState);
     if (consumptionState !== 0 && consumptionState !== 1) {
       return out({ ok: false, error: "وضعیت مصرف خرید در بازار معتبر نیست." }, 409, origin);
+    }
+
+    const hadVerifiedRecord = Boolean(purchase.verified_at) &&
+      ["verified", "consuming", "consumed", "credited"].includes(String(purchase.status));
+    if (consumptionState === 0 && !hadVerifiedRecord && purchase.status !== "credited") {
+      return out({ ok: false, error: "این خرید پیش از ثبت تأیید در سرور مصرف شده است." }, 409, origin);
+    }
+
+    const now = new Date().toISOString();
+    if (purchase.status !== "credited") {
+      const saved = await db.from("baladi_bazaar_purchases").update({
+        status: consumptionState === 0 ? "consumed" : "verified",
+        validation_response: verification,
+        verified_at: purchase.verified_at || now,
+        last_error: "",
+        updated_at: now,
+      }).eq("id", purchase.id).select("*").single();
+      if (saved.error) throw saved.error;
+    }
+
+    // Consume on the trusted server before granting coins/diamonds.
+    // Bazaar documents consumptionState=1 as unconsumed and 0 as consumed.
+    if (consumptionState === 1) {
+      let consumeResult: { response: Response; data: Record<string, unknown> };
+      try {
+        consumeResult = await consumeBazaarPurchase(purchaseToken);
+      } catch (error) {
+        console.error("Bazaar purchase consumption request failed:", error);
+        return out({ ok: false, error: "خرید تأیید شد، اما تکمیل آن در بازار ناموفق بود. دوباره تلاش کن." }, 503, origin);
+      }
+
+      if (!consumeResult.response.ok) {
+        const consumeError = String(consumeResult.data.error || "");
+        if (consumeError === "already_consumed") {
+          // A previous attempt may have completed consumption before its response was received.
+          const retryValidation = await validateBazaarPurchase(productId, purchaseToken);
+          if (!retryValidation.response.ok ||
+              Number(retryValidation.data.consumptionState) !== 0 ||
+              Number(retryValidation.data.purchaseState) !== 0 ||
+              String(retryValidation.data.developerPayload || "") !== expectedPayload) {
+            console.error("Bazaar consume reported already_consumed but revalidation did not confirm ownership.");
+            return out({ ok: false, error: "وضعیت خرید در بازار قابل تأیید مجدد نیست. با پشتیبانی تماس بگیر." }, 409, origin);
+          }
+          verification = retryValidation.data;
+          consumptionState = 0;
+        } else {
+          console.error("Bazaar purchase consumption returned an error:", consumeResult.response.status, consumeError);
+          return out({ ok: false, error: "خرید تأیید شد، اما مصرف امن آن در بازار انجام نشد. دوباره تلاش کن." }, 503, origin);
+        }
+      } else {
+        consumptionState = 0;
+      }
+
+      const consumedUpdate = await db.from("baladi_bazaar_purchases").update({
+        status: "consumed",
+        validation_response: verification,
+        verified_at: purchase.verified_at || now,
+        last_error: "",
+        updated_at: new Date().toISOString(),
+      }).eq("id", purchase.id);
+      if (consumedUpdate.error) throw consumedUpdate.error;
     }
 
     if (purchase.status === "credited") {
@@ -190,32 +290,17 @@ Deno.serve(async (req: Request) => {
         diamonds_added: 0,
         coins: Number(profile?.coins || 0),
         diamonds: Number(profile?.diamonds || 0),
-        consume_required: consumptionState === 0,
+        consume_required: false,
       }, 200, origin);
     }
-
-    const hadVerifiedRecord = Boolean(purchase.verified_at) &&
-      ["verified", "consuming", "consumed"].includes(String(purchase.status));
-    if (consumptionState === 1 && !hadVerifiedRecord) {
-      return out({ ok: false, error: "این توکن قبلاً مصرف شده و سابقه تأیید معتبری در سرور ندارد." }, 409, origin);
-    }
-
-    const now = new Date().toISOString();
-    const saved = await db.from("baladi_bazaar_purchases").update({
-      status: consumptionState === 1 ? "consumed" : "verified",
-      validation_response: verification,
-      verified_at: purchase.verified_at || now,
-      last_error: "",
-      updated_at: now,
-    }).eq("id", purchase.id).select("*").single();
-    if (saved.error) throw saved.error;
 
     const { data: creditResult, error: creditError } = await db.rpc(
       "baladi_credit_bazaar_purchase",
       { p_purchase_id: purchase.id },
     );
     if (creditError) {
-      return out({ ok: false, error: "خرید تأیید شد، اما ثبت اعتبار کامل نشد. بازیابی خودکار را دوباره اجرا کن." }, 503, origin);
+      console.error("Bazaar purchase was consumed but credit RPC failed:", creditError);
+      return out({ ok: false, error: "خرید در بازار تکمیل شد، اما ثبت اعتبار کامل نشد. بازیابی خریدهای قبلی را اجرا کن." }, 503, origin);
     }
 
     return out({
@@ -225,7 +310,7 @@ Deno.serve(async (req: Request) => {
       diamonds_added: Number(creditResult?.diamonds_added || 0),
       coins: Number(creditResult?.coins || 0),
       diamonds: Number(creditResult?.diamonds || 0),
-      consume_required: consumptionState === 0,
+      consume_required: false,
     }, 200, origin);
   } catch (error) {
     console.error("baladi-bazaar-purchase", error);
